@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Bundle a standalone, offline-only synthetic HTML preview for local viewing."""
+from pathlib import Path
+import argparse
+import re
+
+root = Path(__file__).resolve().parent
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('output', nargs='?', default='SkyScope1090-Preview.html')
+args = parser.parse_args()
+web = root / 'web'
+html = (web/'index.html').read_text()
+css = (web/'style.css').read_text()
+modules = []
+for name in ('core','map','demo','app'):
+    source=(web/(name+'.mjs')).read_text()
+    source=re.sub(r'^import .*?;\n', '', source, flags=re.M)
+    source=re.sub(r'^export ', '', source, flags=re.M)
+    modules.append(source)
+js='\n'.join(modules)
+assert '</script' not in js.lower()
+html=html.replace('<html lang="en" data-theme="dark">','<html lang="en" data-theme="dark" data-standalone="1">')
+html=html.replace('<link rel="stylesheet" href="style.css">','<style>\n'+css+'\n</style>')
+html=html.replace('<script type="module" src="app.mjs"></script>', '<script type="module">\n'+js+'\n</script>')
+Path(args.output).write_text(html)
+print(args.output)

@@ -1,0 +1,41 @@
+"""Optional UI smoke tests against a local test server, using synthetic data and offline grid."""
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    page = browser.new_page(viewport={'width': 1600, 'height': 1000}, accept_downloads=True)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto('http://127.0.0.1:8088/?demo=1&grid=1')
+    page.wait_for_function("document.querySelector('#total').textContent === '42'")
+    assert page.locator('#gain').inner_text().startswith('38.6')
+    assert page.locator('#strongPercent').inner_text().startswith('1.88')
+    assert page.locator('#rows tr').count() == 42
+    page.locator('#filter').select_option('MLAT')
+    assert page.locator('#rows tr').count() == 6
+    page.locator('#rows tr').first.click()
+    assert page.locator('#selectedCard').is_visible()
+    page.locator('#clear').click()
+    assert not page.locator('#selectedCard').is_visible()
+    page.locator('#units').click()
+    assert '(km/h)' in page.locator('#columns').inner_text()
+    page.locator('#theme').click()
+    assert page.locator('html').get_attribute('data-theme') == 'light'
+    page.locator('#setup').click()
+    assert page.locator('#settings').is_visible()
+    page.locator('#fontSize').fill('15')
+    page.locator('#save').click()
+    assert not page.locator('#settings').is_visible()
+    with page.expect_download() as dl:
+        page.locator('#export').click()
+    assert 'demo' in dl.value.suggested_filename
+    page.locator('#filter').select_option('all')
+    page.locator('#search').fill('DEMO01')
+    assert page.locator('#rows tr').count() == 1
+    page.locator('#search').fill('')
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.wait_for_timeout(350)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+    assert not errors, errors
+    print('Browser smoke tests passed.')
+    browser.close()
