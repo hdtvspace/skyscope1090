@@ -1,0 +1,136 @@
+# SkyScope 1090
+
+A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator map renderer, and a read-only Python HTTP server. No framework, npm build, database, external JavaScript CDN, or paid software subscription is required.
+
+**Early release – v0.1.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+
+## Quick start (demo, any computer)
+
+For a no-install offline preview, build the standalone HTML with `python3 build_preview.py` and open the resulting file in your browser. The preview has synthetic traffic and offline grid only; live mode/map providers require the normal server.
+
+Requires Python 3.9+ and a modern browser. Download/extract the source ZIP or clone the eventual GitHub repository. From the project directory:
+
+```sh
+python3 server.py
+```
+
+Open <http://127.0.0.1:8088/?demo=1> for synthetic traffic, or <http://127.0.0.1:8088/?demo=1&grid=1> for a fully offline demonstration. The demo mode is clearly marked and never represents real aircraft. Switch to **Go live** to use the decoder. Press Ctrl-C to stop the server.
+
+## Raspberry Pi / Debian / Ubuntu installation
+
+On the receiver, extract the archive and enter its folder. Confirm that at least one decoder JSON directory exists:
+
+```sh
+ls -l /run/readsb/{aircraft,stats,receiver}.json
+# or:
+ls -l /run/dump1090-fa/{aircraft,stats,receiver}.json
+```
+
+Install alongside your existing tar1090, Wingbits, FR24, ADSB Exchange, etc.:
+
+```sh
+sudo bash install.sh --lan
+```
+
+Visit `http://<receiver-IP>:8088/` from a computer on your trusted LAN. The installer configures a dedicated hardened, unprivileged systemd service, starts it, and enables it after reboot. It does **not** edit the decoder, set gain, open an external port in your router, restart feeders, or change tar1090/lighttpd. If port 8088 is in use, use `--port 8089` instead. For a non-default directory, use `--data-dir /run/readsb` (or your own absolute path, readable by the service). Automatic detection prefers readsb when both are running. The web service dynamically checks for decoder data and can start before the decoder.
+
+`--lan` binds the HTTP service to all IPv4 interfaces. The app has no authentication; **do not expose it directly on the public Internet**. The default installation (omit `--lan`) binds only to localhost. For private remote access, use e.g. an SSH tunnel or an authenticated HTTPS reverse proxy. The installation does not manage a firewall. Receiver JSON may contain the receiver coordinates; only grant access to users you trust. `DynamicUser` and `ProtectHome` mean a custom decoder JSON location must be readable by unprivileged users and outside protected home directories.
+
+Manual start with an explicit decoder and LAN interface:
+
+```sh
+python3 server.py --host 0.0.0.0 --port 8088 --data-dir /run/readsb
+```
+
+Service administration:
+
+```sh
+systemctl status skyscope1090 --no-pager
+journalctl -u skyscope1090 -n 40 --no-pager
+sudo systemctl restart skyscope1090
+sudo bash uninstall.sh
+```
+
+For an update, extract the new version and rerun the installer with the same arguments. It replaces only SkyScope files and the SkyScope service configuration. The browser retains local display preferences.
+
+## Features
+
+- Live aircraft overview: callsign, ICAO, source, registration/type when included by decoder, baro/GNSS altitude, ground speed, V/S, track, squawk, range, RSSI, messages and age. Click headers to sort; search, filter sources, optionally restrict to position-bearing airplanes; select a row or map symbol. Both valid positions and aircraft without a position are counted. The recent-aircraft view excludes explicit message ages beyond 60 seconds.
+- ADS-B, MLAT, Mode-S, TIS-B, ADS-R, ADS-C and unknown/other sources; color-coded symbols, receiver-centered range rings and session-only track for selected aircraft. For older decoders with no source metadata, a position alone is not treated as proof of ADS-B. Unknown sources remain visible and filterable. Aircraft with reported position age above 60 seconds are not plotted; no artificial locations.
+- Live receiver gain (reported dB value, where available), messages/s and local messages above −3 dBFS, plus mean/peak signal and noise where supplied. 1/5/15 minute and since-start statistics. No gain changes are made.
+- Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
+- Interactive raster map with zoom, pan, fit, home, and readable attribution. A geographic grid is available offline; unavailable tiles do not block access to receiver data. Live status reports missing/stale aircraft and labels stale statistics. Map view uses a simplified Mercator projection, not a navigation product.
+
+## Map providers, cost and licensing
+
+The **application code** is MIT licensed; third-party map tiles and weather data are not included in that license. The server does not proxy, pre-download or redistribute map tiles. Browsers request visible tiles directly and use normal HTTP caching. External map services receive your browser's IP address and the requested map area.
+
+| Provider | Integration | Conditions |
+| --- | --- | --- |
+| OpenStreetMap | Default street basemap | Open data (ODbL); community raster service subject to its tile policy, no bulk/offline downloading. Use your own compliant provider at larger scale. The standard attribution is displayed. |
+| Esri/ArcGIS | Optional World Imagery | Supply a permitted, browser-restricted ArcGIS access token in Setup. Not license-free; pricing, account requirements and additional data attribution apply. Verify current provider terms before publishing. |
+| OpenAIP | Optional aviation overlay | Requires your own permitted browser key; provider terms/limits and attribution apply. Overlay starts at zoom 4. |
+| RainViewer | Optional weather overlay | Latest available past radar frame, not forecast. Intended for personal/educational/small community use per current API guidance; zoom 7 native, upscaled beyond it. Coverage may be incomplete. |
+| Offline grid | Local geographic grid | No third-party requests; no land or road boundaries. |
+
+Never commit API keys, decoder coordinates, or private network configuration into GitHub. Browser-accessible keys are necessarily visible to the browser: use provider-restricted, revocable keys, not server secrets. Custom XYZ tile URLs must contain `{z}`, `{x}`, `{y}` with attribution supplied in Setup. Check the provider's license and usage policy before use. The project does not represent that all map services are unrestricted or permanently free.
+
+Provider documentation:
+- [OSM tile usage](https://operations.osmfoundation.org/policies/tiles/)
+- [OSM copyright and license](https://www.openstreetmap.org/copyright)
+- [Esri service data](https://developers.arcgis.com/rest/basemap-styles/service-data/)
+- [Esri data attribution](https://www.esri.com/en-us/legal/terms/data-attributions)
+- [OpenAIP API docs](https://docs.openaip.net/)
+- [RainViewer API terms and FAQ](https://www.rainviewer.com/api.html)
+- [RainViewer Weather Maps API](https://www.rainviewer.com/api/weather-maps-api.html)
+
+## Decoder data contract
+
+The server presents exactly three JSON files from readsb or dump1090-fa under `/data/`. The web UI polls `aircraft.json` every second by default, stats every five seconds and receiver metadata approximately every 30 seconds. Use: [readsb JSON specification](https://github.com/wiedehopf/readsb/blob/dev/README-json.md), [dump1090 JSON specification](https://github.com/flightaware/dump1090/blob/master/README-json.md). These are separate upstream projects and are not bundled.
+
+### Strong signals
+
+The statistic is computed for the chosen completed interval, not from individual aircraft RSSI:
+
+```text
+accepted = sum(stats[period].local.accepted)
+strong_signals = stats[period].local.strong_signals
+percentage = 100 × strong_signals / accepted
+```
+
+All accepted correction buckets count toward the denominator. The numerator and denominator both come from the **local SDR**. Network-only decoders, missing `local`, missing counters, impossible counters, or accepted=0 show an unavailable value (not a misleading 0%). A reported strong count of zero with positive accepted is legitimately 0%. `strong_signals / (end-start)` is the strong-message rate. Total messages/s uses `messages / (end-start)` and is explicitly labeled all sources. Gain is independent of the chosen aggregation window: the parser checks `gain_db` at top level and recent local/period locations; if absent, it displays unavailable, not a configured or guessed value. Actual fields differ by decoder/version/SDR support.
+
+### Status and privacy
+
+Known aircraft snapshots are retained if polling temporarily fails, but flagged stale; timestamps are read from the decoder. Clock skew may also produce a stale status. Optional receiver stats and aircraft metadata are omitted gracefully when unsupported. Tracks are browser-session-only, with bounded points per aircraft and eviction after 30 minutes. No external flight metadata lookup is performed. No request is made to upload live decoder data to GitHub.
+
+## Tests and development
+
+```sh
+node --test tests/*.test.mjs
+python3 -m unittest discover -s tests -p 'test_*.py'
+bash -n install.sh uninstall.sh
+```
+
+Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8088. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles.
+
+### Project structure
+
+```text
+web/           HTML, CSS, ES modules, map renderer and demo data
+server.py      read-only HTTP server (stdlib)
+install.sh     optional systemd installation
+uninstall.sh   removes SkyScope only
+tests/         metric, geography, server and optional browser tests
+.github/       CI workflow
+LICENSE        MIT, subject to separate provider terms for map layers
+```
+
+## Roadmap
+
+- Verify against real readsb and dump1090-fa installations (including RTL-SDR, Airspy and non-local input).
+- Test all map providers with valid, restricted keys and real network access; improve attribution handling for imagery-specific coverage.
+- Longer-term reception charts and gain analysis, coverage/polar plots, permanent flight history, multi-receiver comparison, and translated UI.
+- Accessibility, large traffic loads and Safari/mobile testing.
+
+This is a development preview, not full tar1090 feature parity. Contributions and issue reports welcome once the repository is published. Please redact exact receiver locations and credentials from logs.
