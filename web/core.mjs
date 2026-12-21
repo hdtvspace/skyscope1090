@@ -1,4 +1,16 @@
 // SkyScope 1090 — decoder normalization and geographic utilities (MIT).
+
+// Default ADS-B colors are theme-aware. Migrate the original bright turquoise
+// stored by 0.1.0/0.1.1 as the automatic choice; preserve other custom colors.
+export const ADSB_COLORS = Object.freeze({dark:'#49e0c1',light:'#006b63'});
+const validColor = value => typeof value === 'string' && /^#[a-fA-F0-9]{6}$/.test(value);
+export function automaticAdsbColor(settings={}){
+  if(typeof settings.adsbAuto==='boolean') return settings.adsbAuto;
+  return !validColor(settings.adsb) || settings.adsb.toLowerCase()===ADSB_COLORS.dark;
+}
+export function resolveAdsbColor(theme, configured, automatic=true){
+  return !automatic && validColor(configured) ? configured : ADSB_COLORS[theme==='light'?'light':'dark'];
+}
 export const finite = x => typeof x === 'number' && Number.isFinite(x);
 export const coord = (lat,lon) => finite(lat)&&finite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180;
 export const rad = x => x*Math.PI/180;

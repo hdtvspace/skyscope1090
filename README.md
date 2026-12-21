@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator map renderer, and a read-only Python HTTP server. No framework, npm build, database, external JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.1.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.1.2.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 ## Quick start (demo, any computer)
 
@@ -65,7 +65,7 @@ Open the new port in your browser. The previous installation can be updated even
 - Live aircraft overview: callsign, ICAO, source, registration/type when included by decoder, baro/GNSS altitude, ground speed, V/S, track, squawk, range, RSSI, messages and age. Click headers to sort; search, filter sources, optionally restrict to position-bearing airplanes; select a row or map symbol. Both valid positions and aircraft without a position are counted. The recent-aircraft view excludes explicit message ages beyond 60 seconds.
 - ADS-B, MLAT, Mode-S, TIS-B, ADS-R, ADS-C and unknown/other sources; color-coded symbols, receiver-centered range rings and session-only track for selected aircraft. For older decoders with no source metadata, a position alone is not treated as proof of ADS-B. Unknown sources remain visible and filterable. Aircraft with reported position age above 60 seconds are not plotted; no artificial locations.
 - Live receiver gain (reported dB value, where available), messages/s and local messages above −3 dBFS, plus mean/peak signal and noise where supplied. 1/5/15 minute and since-start statistics. No gain changes are made.
-- Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
+- Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. The automatic ADS-B color is bright turquoise in dark mode and deep teal in light mode for better visibility. Choosing a custom ADS-B color in Setup disables automatic contrast; re-enable the checkbox to restore it. Existing non-default color choices are preserved. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
 - Interactive raster map with zoom, pan, fit, home, and readable attribution. A geographic grid is available offline; unavailable tiles do not block access to receiver data. Live status reports missing/stale aircraft and labels stale statistics. Map view uses a simplified Mercator projection, not a navigation product.
 
 ## Map providers, cost and licensing

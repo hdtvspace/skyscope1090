@@ -26,7 +26,7 @@ def find_data_dir(explicit=None):
     return DECODERS[0]  # handle decoder start after web server
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.1.1'
+    server_version = 'SkyScope1090/0.1.2'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)

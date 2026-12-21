@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — high-contrast aircraft in light mode
+
+- Automatic ADS-B marker color: deep teal (`#006b63`) in light mode and original bright turquoise (`#49e0c1`) in dark mode.
+- Keep the map, source badges and legend consistent across themes.
+- Migrate the previous default color automatically while preserving non-default settings and allowing an explicit custom color.
+- Add a Setup option to restore automatic contrast and regression tests.
+
 ## 0.1.1 — port conflict fix
 
 - Change the default HTTP port from 8088 (used by Wingbits Diagnostics on some receivers) to 8089.
