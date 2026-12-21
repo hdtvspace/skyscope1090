@@ -6,7 +6,7 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={'width': 1600, 'height': 1000}, accept_downloads=True)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto('http://127.0.0.1:8088/?demo=1&grid=1')
+    page.goto('http://127.0.0.1:8089/?demo=1&grid=1')
     page.wait_for_function("document.querySelector('#total').textContent === '42'")
     assert page.locator('#gain').inner_text().startswith('38.6')
     assert page.locator('#strongPercent').inner_text().startswith('1.88')

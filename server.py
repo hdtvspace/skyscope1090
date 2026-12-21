@@ -14,6 +14,7 @@ DECODERS = (Path('/run/readsb'), Path('/run/dump1090-fa'))
 JSON_NAMES = frozenset(('aircraft.json', 'stats.json', 'receiver.json'))
 ASSETS = frozenset(('index.html','style.css','app.mjs','core.mjs','map.mjs','demo.mjs'))
 MAX_BYTES = 32 * 1024 * 1024
+DEFAULT_PORT = 8089
 mimetypes.add_type('text/javascript', '.mjs')
 
 def find_data_dir(explicit=None):
@@ -25,7 +26,7 @@ def find_data_dir(explicit=None):
     return DECODERS[0]  # handle decoder start after web server
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.1'
+    server_version = 'SkyScope1090/0.1.1'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -80,11 +81,14 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--host', default=os.getenv('SKYSCOPE_HOST','127.0.0.1'))
-    p.add_argument('--port', type=int, default=int(os.getenv('SKYSCOPE_PORT','8088')))
+    p.add_argument('--port', type=int, default=int(os.getenv('SKYSCOPE_PORT', str(DEFAULT_PORT))), help='HTTP port (default: 8089)')
     p.add_argument('--data-dir', default=os.getenv('SKYSCOPE_DATA_DIR'), help='Decoder JSON directory; otherwise auto-detect')
     p.add_argument('--verbose', action='store_true')
     args = p.parse_args()
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    try:
+        server = ThreadingHTTPServer((args.host, args.port), Handler)
+    except OSError as exc:
+        p.exit(1, f'SkyScope could not listen on {args.host}:{args.port}: {exc}. Choose a free port with --port.\n')
     server.data_dir = args.data_dir
     server.verbose = args.verbose
     print(f'SkyScope 1090: http://{args.host}:{args.port}/ — decoder: {find_data_dir(args.data_dir)}', flush=True)

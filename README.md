@@ -2,19 +2,19 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator map renderer, and a read-only Python HTTP server. No framework, npm build, database, external JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.1.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.1.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 ## Quick start (demo, any computer)
 
 For a no-install offline preview, build the standalone HTML with `python3 build_preview.py` and open the resulting file in your browser. The preview has synthetic traffic and offline grid only; live mode/map providers require the normal server.
 
-Requires Python 3.9+ and a modern browser. Download/extract the source ZIP or clone the eventual GitHub repository. From the project directory:
+Requires Python 3.9+ and a modern browser. Download/extract the source ZIP or clone the GitHub repository. From the project directory:
 
 ```sh
 python3 server.py
 ```
 
-Open <http://127.0.0.1:8088/?demo=1> for synthetic traffic, or <http://127.0.0.1:8088/?demo=1&grid=1> for a fully offline demonstration. The demo mode is clearly marked and never represents real aircraft. Switch to **Go live** to use the decoder. Press Ctrl-C to stop the server.
+Open <http://127.0.0.1:8089/?demo=1> for synthetic traffic, or <http://127.0.0.1:8089/?demo=1&grid=1> for a fully offline demonstration. The demo mode is clearly marked and never represents real aircraft. Switch to **Go live** to use the decoder. Press Ctrl-C to stop the server.
 
 ## Raspberry Pi / Debian / Ubuntu installation
 
@@ -32,14 +32,14 @@ Install alongside your existing tar1090, Wingbits, FR24, ADSB Exchange, etc.:
 sudo bash install.sh --lan
 ```
 
-Visit `http://<receiver-IP>:8088/` from a computer on your trusted LAN. The installer configures a dedicated hardened, unprivileged systemd service, starts it, and enables it after reboot. It does **not** edit the decoder, set gain, open an external port in your router, restart feeders, or change tar1090/lighttpd. If port 8088 is in use, use `--port 8089` instead. For a non-default directory, use `--data-dir /run/readsb` (or your own absolute path, readable by the service). Automatic detection prefers readsb when both are running. The web service dynamically checks for decoder data and can start before the decoder.
+Visit `http://<receiver-IP>:8089/` from a computer on your trusted LAN. The installer configures a dedicated hardened, unprivileged systemd service, starts it, and enables it after reboot. It does **not** edit the decoder, set gain, open an external port in your router, restart feeders, or change tar1090/lighttpd. The default port is 8089 to avoid the Wingbits Diagnostics port 8088. If the selected port is occupied by another process, the installer aborts before changing configuration. Choose a free port with `--port 8090` (or any available port). Reinstalling on an existing SkyScope listener is supported. For a non-default directory, use `--data-dir /run/readsb` (or your own absolute path, readable by the service). Automatic detection prefers readsb when both are running. The web service dynamically checks for decoder data and can start before the decoder.
 
 `--lan` binds the HTTP service to all IPv4 interfaces. The app has no authentication; **do not expose it directly on the public Internet**. The default installation (omit `--lan`) binds only to localhost. For private remote access, use e.g. an SSH tunnel or an authenticated HTTPS reverse proxy. The installation does not manage a firewall. Receiver JSON may contain the receiver coordinates; only grant access to users you trust. `DynamicUser` and `ProtectHome` mean a custom decoder JSON location must be readable by unprivileged users and outside protected home directories.
 
 Manual start with an explicit decoder and LAN interface:
 
 ```sh
-python3 server.py --host 0.0.0.0 --port 8088 --data-dir /run/readsb
+python3 server.py --host 0.0.0.0 --port 8089 --data-dir /run/readsb
 ```
 
 Service administration:
@@ -51,7 +51,14 @@ sudo systemctl restart skyscope1090
 sudo bash uninstall.sh
 ```
 
-For an update, extract the new version and rerun the installer with the same arguments. It replaces only SkyScope files and the SkyScope service configuration. The browser retains local display preferences.
+For an update from a Git clone, pull the new version and rerun the installer. Preserve your existing options (such as `--data-dir`) as needed. To migrate v0.1.0 from port 8088 to 8089:
+
+```sh
+git pull --ff-only
+sudo bash install.sh --lan --port 8089
+```
+
+Open the new port in your browser. The previous installation can be updated even if it failed due to the Wingbits port conflict. The installer only changes the SkyScope service and files. Browser settings are stored per origin (scheme, host and port), so settings on the old port may not carry over. The installer reports success only after the new SkyScope HTTP service responds.
 
 ## Features
 
@@ -112,7 +119,7 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 bash -n install.sh uninstall.sh
 ```
 
-Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8088. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles.
+Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles.
 
 ### Project structure
 
@@ -120,6 +127,7 @@ Node 20+ is only required for development tests. CI runs automatically on GitHub
 web/           HTML, CSS, ES modules, map renderer and demo data
 server.py      read-only HTTP server (stdlib)
 install.sh     optional systemd installation
+portcheck.py   preflight port and service readiness checks
 uninstall.sh   removes SkyScope only
 tests/         metric, geography, server and optional browser tests
 .github/       CI workflow
