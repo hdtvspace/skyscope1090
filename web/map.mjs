@@ -1,5 +1,24 @@
-import {project,unproject,clamp,wrap,rad,destination,converted} from './core.mjs';
+import {project,unproject,clamp,wrap,rad,destination,converted,markerProfile} from './core.mjs';
 const px=256;
+// Original top-down silhouettes, pointing north, in a 24 x 24 coordinate space.
+// Cached Path2D objects keep each redraw cheap even on a small receiver.
+const markerPaths = {
+  prop:'M0 -12 Q2 -11 2 -7 L2 -4 11 -3 11 0 2 0 1.5 7 5 9 5 10 0 9 -5 10 -5 9 -1.5 7 -2 0 -11 0 -11 -3 -2 -4 -2 -7 Q-2 -11 0 -12 Z',
+  generic:'M0 -12 Q2.5 -11 2.5 -6 L2.5 -2 11 4 11 6 2.5 3 2 8 5.5 11 0 10 -5.5 11 -2 8 -2.5 3 -11 6 -11 4 -2.5 -2 -2.5 -6 Q-2.5 -11 0 -12 Z',
+  business:'M0 -12 Q2 -11 2 -6 L2 -2 10 4 10 6 2 2 2 6 4 6 4 8 2 9 5 11 0 10 -5 11 -2 9 -4 8 -4 6 -2 6 -2 2 -10 6 -10 4 -2 -2 -2 -6 Q-2 -11 0 -12 Z',
+  turboprop:'M0 -12 Q3 -11 3 -6 L3 -3 5 -3 5 -6 7 -6 7 -3 11 -2 11 1 7 1 7 4 5 4 5 1 3 1 2 7 6 10 6 11 0 10 -6 11 -6 10 -2 7 -3 1 -5 1 -5 4 -7 4 -7 1 -11 1 -11 -2 -7 -3 -7 -6 -5 -6 -5 -3 -3 -3 -3 -6 Q-3 -11 0 -12 Z',
+  jet:'M0 -12 Q2.6 -11 2.6 -6 L2.6 -2.5 5 -1 5 -4 7 -4 7 0 11 4 11 6 7 4 7 5 5 5 5 3 2.5 2 2 7 6 10 6 11 0 10 -6 11 -6 10 -2 7 -2.5 2 -5 3 -5 5 -7 5 -7 4 -11 6 -11 4 -7 0 -7 -4 -5 -4 -5 -1 -2.6 -2.5 -2.6 -6 Q-2.6 -11 0 -12 Z',
+  widebody:'M0 -12 Q3 -11 3 -6 L3 -3 5 -2 5 -5 7.5 -5 7.5 0 12 4 12 6 11 6 7.5 4 7.5 5 5 5 5 3 3 2 2.4 7 6.5 10 6.5 11 0 10 -6.5 11 -6.5 10 -2.4 7 -3 2 -5 3 -5 5 -7.5 5 -7.5 4 -11 6 -12 6 -12 4 -7.5 0 -7.5 -5 -5 -5 -5 -2 -3 -3 -3 -6 Q-3 -11 0 -12 Z',
+  jumbo:'M0 -12 Q3 -11 3 -6 L3 -3 4.5 -2 4.5 -5 6.5 -5 6.5 -1 8 0 8 -2 10 -2 10 2 12 4 12 6 10 5 10 6 8 6 8 4 6.5 3 6.5 4 4.5 4 4.5 2.5 3 2 2.5 7 7 10 7 11 0 10 -7 11 -7 10 -2.5 7 -3 2 -4.5 2.5 -4.5 4 -6.5 4 -6.5 3 -8 4 -8 6 -10 6 -10 5 -12 6 -12 4 -10 2 -10 -2 -8 -2 -8 0 -6.5 -1 -6.5 -5 -4.5 -5 -4.5 -2 -3 -3 -3 -6 Q-3 -11 0 -12 Z',
+  helicopter:'M0 -10 Q4 -10 4 -5 L4 -3 11 -3 11 -1 4 -1 4 1 Q4 4 1.5 5 L1.5 9 5 9 5 11 -5 11 -5 9 -1.5 9 -1.5 5 Q-4 4 -4 1 L-4 -1 -11 -1 -11 -3 -4 -3 -4 -5 Q-4 -10 0 -10 Z',
+  glider:'M0 -11 Q1.7 -10 1.7 -5 L1.7 -2 12 0 12 2 1.7 0.5 1.2 7 4 9 4 10 0 9 -4 10 -4 9 -1.2 7 -1.7 0.5 -12 2 -12 0 -1.7 -2 -1.7 -5 Q-1.7 -10 0 -11 Z',
+  vehicle:'M-5 -9 L5 -9 5 9 -5 9 Z',
+};
+const pathCache = new Map();
+function cachedMarkerPath(shape){
+  if(!pathCache.has(shape)) pathCache.set(shape,new Path2D(markerPaths[shape]));
+  return pathCache.get(shape);
+}
 export class RadarMap {
   constructor(root,canvas,select){this.root=root;this.canvas=canvas;this.ctx=canvas.getContext('2d');this.select=select;this.center=[25,0];this.zoom=3;this.cache=new Map();this.targets=[];this.frame=0;this.planes=[];this.colors={};this.opts={base:'grid'};this.lastError=0;this.resize=new ResizeObserver(()=>this.request());this.resize.observe(root);this.bind();}
   configure(opts){this.opts=opts;this.request()}
@@ -13,7 +32,7 @@ export class RadarMap {
   bind(){let drag=null;const c=this.canvas;
     c.addEventListener('pointerdown',e=>{if(e.button!==0)return;c.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false}});
     c.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>4)drag.moved=true;if(drag.moved)this.shift(-dx,-dy)});
-    c.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;if(!drag.moved){let r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let hits=this.targets.map(t=>({...t,d:Math.hypot(t.x-x,t.y-y)})).filter(t=>t.d<17).sort((a,b)=>a.d-b.d);if(hits[0])this.select(hits[0].hex)}drag=null});c.addEventListener('pointercancel',()=>drag=null);
+    c.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;if(!drag.moved){let r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let hits=this.targets.map(t=>({...t,d:Math.hypot(t.x-x,t.y-y)})).filter(t=>t.d<=t.radius).sort((a,b)=>a.d-b.d);if(hits[0])this.select(hits[0].hex)}drag=null});c.addEventListener('pointercancel',()=>drag=null);
     c.addEventListener('dblclick',e=>{let r=c.getBoundingClientRect();this.zoomAt(1,e.clientX-r.left,e.clientY-r.top)});
     let lastWheel=0;c.addEventListener('wheel',e=>{e.preventDefault();if(performance.now()-lastWheel<120)return;lastWheel=performance.now();let r=c.getBoundingClientRect();this.zoomAt(e.deltaY<0?1:-1,e.clientX-r.left,e.clientY-r.top)},{passive:false});
     this.root.addEventListener('keydown',e=>{if(e.target!==this.root)return;let handled=true;switch(e.key){case '+':case '=':this.zoomAt(1);break;case '-':this.zoomAt(-1);break;case 'ArrowLeft':this.shift(-75,0);break;case 'ArrowRight':this.shift(75,0);break;case 'ArrowUp':this.shift(0,-75);break;case 'ArrowDown':this.shift(0,75);break;default:handled=false}if(handled)e.preventDefault()});}
@@ -38,8 +57,42 @@ export class RadarMap {
     if(this.opts.base!=='grid'&&!baseResult.ready){ctx.fillStyle=muted;ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText(baseResult.waiting?'Loading map tiles…':'Map tiles unavailable · radar grid',w/2,24)}
     if(this.station){const {lat,lon}=this.station;if(this.opts.rings){const rings=this.opts.metric?[50,100,200,300,400]:[25,50,100,150,200].map(x=>x*1.852);for(let km of rings){let ring=[];for(let a=0;a<=360;a+=4)ring.push(destination(lat,lon,km,a));this.line(ring,accent+'66',1,[5,6]);const p=this.screen(...destination(lat,lon,km,65));if(p[0]>25&&p[0]<w-25&&p[1]>15&&p[1]<h-18){ctx.fillStyle=muted;ctx.font='10px system-ui';ctx.textAlign='center';ctx.fillText(`${Math.round(converted(km,'dist',this.opts.metric))} ${this.opts.metric?'km':'NM'}`,...p)}}}const [sx,sy]=this.screen(lat,lon);ctx.strokeStyle=accent;ctx.fillStyle=mapBg;ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,7,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(sx-11,sy);ctx.lineTo(sx+11,sy);ctx.moveTo(sx,sy-11);ctx.lineTo(sx,sy+11);ctx.stroke();ctx.font='bold 11px system-ui';ctx.textAlign='left';ctx.strokeStyle=mapBg;ctx.lineWidth=4;ctx.strokeText('RX',sx+12,sy+4);ctx.fillStyle=accent;ctx.fillText('RX',sx+12,sy+4)}
     if(this.opts.trail&&Array.isArray(this.trail)&&this.trail.length>1){let segment=[];for(const p of this.trail){if(segment.length&&p.time-segment.at(-1).time>90){this.line(segment.map(q=>[q.lat,q.lon]),accent,2);segment=[]}segment.push(p)}this.line(segment.map(q=>[q.lat,q.lon]),accent,2)}
-    this.targets=[];let aircraft=this.planes.filter(a=>a.position).sort((a,b)=>Number(a.hex===this.selected)-Number(b.hex===this.selected));for(const a of aircraft){const [x,y]=this.screen(a.lat,a.lon);if(x<-30||x>w+30||y<-30||y>h+30)continue;this.targets.push({hex:a.hex,x,y});const selected=a.hex===this.selected,source=a.source,fill=source==='ADS-B'?get('--adsb'):source==='MLAT'?get('--mlat'):get('--other');ctx.save();ctx.translate(x,y);if(selected){ctx.strokeStyle=accent;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,16,0,Math.PI*2);ctx.stroke()}ctx.globalAlpha=(a.seen_pos??0)>20?.5:1;ctx.fillStyle=fill;ctx.strokeStyle=mapBg;ctx.lineWidth=1.5;let heading=Number.isFinite(a.track)?a.track:Number.isFinite(a.true_heading)?a.true_heading:null;
-      if(heading===null){ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();ctx.stroke()}else{ctx.rotate(rad(heading));ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(3,-5);ctx.lineTo(3,-2);ctx.lineTo(10,4);ctx.lineTo(10,6);ctx.lineTo(3,3);ctx.lineTo(2,8);ctx.lineTo(5,11);ctx.lineTo(0,9);ctx.lineTo(-5,11);ctx.lineTo(-2,8);ctx.lineTo(-3,3);ctx.lineTo(-10,6);ctx.lineTo(-10,4);ctx.lineTo(-3,-2);ctx.lineTo(-3,-5);ctx.closePath();ctx.fill();ctx.stroke()}ctx.restore();if(selected||this.opts.labels){ctx.textAlign='left';ctx.font=`${selected?'bold ':''}11px system-ui`;ctx.strokeStyle=mapBg;ctx.lineWidth=3.5;const t=a.flight||a.hex;ctx.strokeText(t,x+13,y-8);ctx.fillStyle=selected?accent:text;ctx.fillText(t,x+13,y-8)}}
+    this.targets=[];
+    const aircraft=this.planes.filter(a=>a.position).sort((a,b)=>Number(a.hex===this.selected)-Number(b.hex===this.selected));
+    const fills={'ADS-B':get('--adsb'),MLAT:get('--mlat')}, otherFill=get('--other');
+    for(const a of aircraft){
+      const [x,y]=this.screen(a.lat,a.lon);
+      const profile=markerProfile(a), radius=profile.size/2+5;
+      if(x<-radius||x>w+radius||y<-radius||y>h+radius)continue;
+      this.targets.push({hex:a.hex,x,y,radius:Math.max(14,radius)});
+      const selected=a.hex===this.selected, fill=fills[a.source]??otherFill;
+      // Do not infer a direction when the decoder reports neither track nor heading.
+      const heading=Number.isFinite(a.track)?a.track:Number.isFinite(a.true_heading)?a.true_heading:null;
+      ctx.save();
+      ctx.translate(x,y);
+      if(selected){
+        ctx.strokeStyle=accent;ctx.lineWidth=1.5;ctx.beginPath();
+        ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
+      }
+      ctx.globalAlpha=(a.seen_pos??0)>20?.5:1;
+      ctx.fillStyle=fill;ctx.strokeStyle=mapBg;ctx.lineWidth=1.3;ctx.lineJoin='round';
+      if(profile.shape==='dot'||(heading===null&&profile.shape!=='vehicle')){
+        ctx.beginPath();ctx.arc(0,0,Math.max(4,profile.size*.22),0,Math.PI*2);ctx.fill();ctx.stroke();
+      }else{
+        if(heading!==null)ctx.rotate(rad(heading));
+        const scale=profile.size/24;
+        ctx.scale(scale,scale);ctx.lineWidth=1.3/scale;
+        const path=cachedMarkerPath(profile.shape);
+        ctx.fill(path);ctx.stroke(path);
+      }
+      ctx.restore();
+      if(selected||this.opts.labels){
+        const labelX=x+profile.size/2+4, labelY=y-profile.size/2+3;
+        ctx.textAlign='left';ctx.font=`${selected?'bold ':''}11px system-ui`;
+        ctx.strokeStyle=mapBg;ctx.lineWidth=3.5;const t=a.flight||a.hex;
+        ctx.strokeText(t,labelX,labelY);ctx.fillStyle=selected?accent:text;ctx.fillText(t,labelX,labelY);
+      }
+    }
     let kmPerPixel=Math.cos(rad(this.center[0]))*40075.016/(256*2**this.zoom);let unitPerPixel=converted(kmPerPixel,'dist',this.opts.metric);let target=unitPerPixel*110,m=10**Math.floor(Math.log10(target));let val=[1,2,5,10].map(v=>v*m).filter(v=>v<=target).at(-1)||m;let s=document.querySelector('#scale');s.replaceChildren();let bar=document.createElement('span');bar.style.width=`${Math.round(val/unitPerPixel)}px`;s.append(bar,`${Number(val.toPrecision(3))} ${this.opts.metric?'km':'NM'}`);
   }
 }

@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator map renderer, and a read-only Python HTTP server. No framework, npm build, database, external JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.1.2.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.1.3.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 ## Quick start (demo, any computer)
 
@@ -62,11 +62,19 @@ Open the new port in your browser. The previous installation can be updated even
 
 ## Features
 
+- Aircraft markers have original top-down silhouettes in graduated, fixed screen-pixel sizes: light aircraft, business jets, regional jets/turboprops, narrowbodies, widebodies, jumbos, helicopters and gliders. They turn with reported ground track (or true heading if track is unavailable). Marker size is schematic, not to scale; missing direction is shown as a dot. Colors continue to indicate the data source, not aircraft class.
 - Live aircraft overview: callsign, ICAO, source, registration/type when included by decoder, baro/GNSS altitude, ground speed, V/S, track, squawk, range, RSSI, messages and age. Click headers to sort; search, filter sources, optionally restrict to position-bearing airplanes; select a row or map symbol. Both valid positions and aircraft without a position are counted. The recent-aircraft view excludes explicit message ages beyond 60 seconds.
 - ADS-B, MLAT, Mode-S, TIS-B, ADS-R, ADS-C and unknown/other sources; color-coded symbols, receiver-centered range rings and session-only track for selected aircraft. For older decoders with no source metadata, a position alone is not treated as proof of ADS-B. Unknown sources remain visible and filterable. Aircraft with reported position age above 60 seconds are not plotted; no artificial locations.
 - Live receiver gain (reported dB value, where available), messages/s and local messages above −3 dBFS, plus mean/peak signal and noise where supplied. 1/5/15 minute and since-start statistics. No gain changes are made.
-- Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. The automatic ADS-B color is bright turquoise in dark mode and deep teal in light mode for better visibility. Choosing a custom ADS-B color in Setup disables automatic contrast; re-enable the checkbox to restore it. Existing non-default color choices are preserved. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
+- Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. Automatic colors are bright turquoise (ADS-B) and amber (MLAT) in dark mode, and deep teal and burnt orange respectively in light mode. Choosing a custom source color in Setup disables automatic contrast for that source; re-enable its checkbox to restore it. Existing non-default color choices are preserved. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
 - Interactive raster map with zoom, pan, fit, home, and readable attribution. A geographic grid is available offline; unavailable tiles do not block access to receiver data. Live status reports missing/stale aircraft and labels stale statistics. Map view uses a simplified Mercator projection, not a navigation product.
+
+## Aircraft type data
+
+SkyScope uses the ICAO type designator (`t`) already supplied by readsb or another compatible decoder, with a built-in non-exhaustive classification of common aircraft types. If no recognized type is available, the ADS-B emitter `category` is used (A1–A7, B and C categories where meaningful). When both are missing or unknown, the marker is generic. MLAT aircraft can also display type-specific markers when the decoder knows their type. No type is inferred from speed, altitude, callsign or the data-source field `type`.
+
+For installations that need additional aircraft metadata, the [Mictronics aircraft database](https://github.com/Mictronics/aircraft-database) is open data (ODC-By 1.0; attribution required); [tar1090-db](https://github.com/wiedehopf/tar1090-db) provides a readsb-compatible aircraft database. See [readsb](https://github.com/wiedehopf/readsb) for its database configuration and [JSON field documentation](https://github.com/wiedehopf/readsb/blob/dev/README-json.md). These are optional upstream sources, not bundled databases or network dependencies of SkyScope. No aircraft identifiers are sent to an aircraft database service. Decoder settings and files are unchanged.
+
 
 ## Map providers, cost and licensing
 

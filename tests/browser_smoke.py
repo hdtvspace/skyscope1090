@@ -1,8 +1,9 @@
 """Optional UI smoke tests against a local test server, using synthetic data and offline grid."""
+import os
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as p:
-    browser = p.chromium.launch()
+    browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_EXECUTABLE"))
     page = browser.new_page(viewport={'width': 1600, 'height': 1000}, accept_downloads=True)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -20,13 +21,17 @@ with sync_playwright() as p:
     page.locator('#units').click()
     assert '(km/h)' in page.locator('#columns').inner_text()
     assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--adsb').trim()") == '#49e0c1'
+    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--mlat').trim()") == '#f3b85c'
     page.locator('#theme').click()
     assert page.locator('html').get_attribute('data-theme') == 'light'
     assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--adsb').trim()") == '#006b63'
+    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--mlat').trim()") == '#9a4304'
     page.locator('#setup').click()
     assert page.locator('#settings').is_visible()
     assert page.locator('#adsbAuto').is_checked()
     assert page.locator('#adsbColor').input_value() == '#006b63'
+    assert page.locator('#mlatAuto').is_checked()
+    assert page.locator('#mlatColor').input_value() == '#9a4304'
     page.locator('#fontSize').fill('15')
     page.locator('#save').click()
     assert not page.locator('#settings').is_visible()

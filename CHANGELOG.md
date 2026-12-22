@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3 — MLAT contrast and aircraft silhouettes
+
+- Automatic MLAT color: burnt orange (`#9a4304`) in light mode and original amber (`#f3b85c`) in dark mode, with an independent Setup override.
+- Migrate the old MLAT default while retaining custom colors.
+- Add original graduated aircraft silhouettes, based on known ICAO type designators or the reported emitter category. Unknown aircraft remain generic.
+- Scale selection rings, hit targets and label offsets with marker size; preserve track orientation and data-source colors.
+- No extra database download or decoder configuration required; optional open aircraft metadata sources documented.
+
 ## 0.1.2 — high-contrast aircraft in light mode
 
 - Automatic ADS-B marker color: deep teal (`#006b63`) in light mode and original bright turquoise (`#49e0c1`) in dark mode.
