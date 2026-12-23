@@ -1,8 +1,8 @@
 # SkyScope 1090
 
-A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only Python HTTP server. No framework, npm build, database, runtime JavaScript CDN, or paid software subscription is required.
+A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.2.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.3.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 ## Quick start (demo, any computer)
 
@@ -15,7 +15,7 @@ python3 fetch_maplibre.py  # optional, enables vector maps
 python3 server.py
 ```
 
-Open <http://127.0.0.1:8089/?demo=1> for synthetic traffic, or <http://127.0.0.1:8089/?demo=1&grid=1> for a fully offline demonstration. The demo mode is clearly marked and never represents real aircraft. Switch to **Go live** to use the decoder. Press Ctrl-C to stop the server.
+Open <http://127.0.0.1:8089/?demo=1> for synthetic traffic, or <http://127.0.0.1:8089/?demo=1&grid=1> for a fully offline demonstration. The demo mode is clearly marked and never represents real aircraft. Switch to **Go live** to use the decoder. Open **Analytics** to see a synthetic history in demo mode or use `/analytics.html?demo=1&grid=1` for the offline analytics demonstration. Press Ctrl-C to stop the server.
 
 ## Raspberry Pi / Debian / Ubuntu installation
 
@@ -52,7 +52,7 @@ sudo systemctl restart skyscope1090
 sudo bash uninstall.sh
 ```
 
-For an update from a Git clone, pull the new version and rerun the installer. Preserve your existing options (such as `--data-dir`) as needed. To migrate v0.1.0 from port 8088 to 8089:
+For an update from a Git clone, pull the new version and rerun the installer. Preserve your existing options (such as `--data-dir`, retention, station coordinates and LAN/port settings) as needed. To migrate v0.1.0 from port 8088 to 8089:
 
 ```sh
 git pull --ff-only
@@ -71,8 +71,33 @@ Open the new port in your browser. The previous installation can be updated even
 - Live aircraft overview: callsign, ICAO, source, registration/type when included by decoder, baro/GNSS altitude, ground speed, V/S, track, squawk, range, RSSI, messages and age. Click headers to sort; search, filter sources, optionally restrict to position-bearing airplanes; select a row or map symbol. Both valid positions and aircraft without a position are counted. The recent-aircraft view excludes explicit message ages beyond 60 seconds.
 - ADS-B, MLAT, Mode-S, TIS-B, ADS-R, ADS-C and unknown/other sources; color-coded symbols, receiver-centered range rings and session-only track for selected aircraft. For older decoders with no source metadata, a position alone is not treated as proof of ADS-B. Unknown sources remain visible and filterable. Aircraft with reported position age above 60 seconds are not plotted; no artificial locations.
 - Live receiver gain (reported dB value, where available), messages/s and local messages above −3 dBFS, plus mean/peak signal and noise where supplied. 1/5/15 minute and since-start statistics. No gain changes are made.
+- Receiver Analytics: background recording of receiver statistics, gain change log, time-series charts, coverage heatmap and 360° range plot by altitude band and position source, with CSV export.
 - Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. Automatic colors are bright turquoise (ADS-B) and amber (MLAT) in dark mode, and deep teal and burnt orange respectively in light mode. Choosing a custom source color in Setup disables automatic contrast for that source; re-enable its checkbox to restore it. Existing non-default color choices are preserved. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
 - Interactive vector or raster map with zoom, pan, fit, home, and readable attribution. A geographic grid is available offline; unavailable tiles do not block access to receiver data. Live status reports missing/stale aircraft and labels stale statistics. Map view uses a simplified Mercator projection, not a navigation product.
+
+## Receiver Analytics
+
+Open **Analytics** in the top bar. The collector runs inside the local SkyScope service, independently of any open browser. Upgrade using the existing installation procedure; analytics is enabled by default. History starts with the first real observations **after installing**, not retroactively. The decoder and its gain settings are never modified.
+
+- Choose 1 hour, 6 hours, 24 hours, 7 days or 30 days. Charts show all-source and local SDR messages/s, local strong-signal percentage, gain (including minimum/maximum), mean signal/noise and peak levels, estimated PPM, dropped sample blocks, concurrent aircraft counts by source and maximum observed distances. The gain change log lists up to 50 most recent observed transitions, with the time between observations; it cannot tell exactly when or why gain changed. Missing measurements remain unavailable, never invented as zero.
+- Reception stats use completed, fresh `last1min` decoder intervals, deduplicated by interval end timestamp even across restarts. Strong-signal percentages use consistent accepted/strong counter pairs and a weighted denominator when aggregating. Rates divide counts by measured interval duration. Gain and frequency error are recorded only where the decoder reports them. Signal/noise chart points are averages of reported interval values, not recomputed RF power measurements. Longer chart ranges aggregate to 5-minute (7 days) or 30-minute (30 days) buckets; the latest bucket may be incomplete.
+- Aircraft snapshots are sampled every 15 seconds and combined into minute aggregates. Aircraft counts are concurrent samples, not unique daily flights. Coverage requires valid receiver coordinates and explicit position age of at most 15 seconds. The heatmap uses 0.1° geographic cells with log-scaled relative sample density, and the polar plot reports maximum observed distance in 10° bearing sectors, separated by altitude bands (ground, below 10,000 ft, 10,000–24,999 ft, at least 25,000 ft, unknown).
+- ADS-B and MLAT coverage can be selected independently. **This is observed decoder coverage, not an RF propagation model, proof of direct local antenna reception, or an exact measure of the radio horizon.** Remote network-fed ADS-B positions can be included; MLAT indicates multilateration availability. Range samples beyond 1,000 km are excluded. The map uses OpenFreeMap, OSM or offline grid. Coverage is grouped by hour, so a period may include the preceding partial hour, and coverage is displayed for the most recently recorded station location.
+- CSV exports the chart aggregates, with UTC timestamps, bucket duration and native metric distance (km). Unit and theme preferences are shared with the live dashboard. The demo has fictional traffic/history and is marked synthetic.
+
+### Local storage and configuration
+
+On a systemd installation, history is stored under `/var/lib/skyscope1090/analytics.sqlite3` (the state directory is managed by systemd); manual startup defaults to `~/.local/state/skyscope1090/analytics.sqlite3`. SQLite is part of Python's standard library. The collector uses a local database with WAL and does not upload data. Aircraft identifiers, individual flight tracks, and raw decoder JSON are not stored in history. Receiver coordinates are rounded to 0.001° for coverage grouping. Analytics and coordinates are available to anyone who can reach the unauthenticated SkyScope service; keep it on a trusted network. Map requests may still go to the selected map provider.
+
+Default retention is **30 days** for receiver/traffic statistics and **7 days** for coverage, with an hourly cleanup and a cap of 250,000 hourly coverage aggregate rows (oldest hours are dropped first; a busy receiver may have shorter coverage history). At most 12,000 highest-density geographic cells are returned to the browser. SQLite may retain previously allocated disk space for reuse. The database survives restarts, upgrades and uninstall. Configurable ranges are 1–90 days for statistics and 1–30 days for coverage.
+
+```sh
+sudo bash install.sh --lan --port 8089 --analytics-days 30 --coverage-days 7
+# Opt out of analytics (keeps existing stored history):
+sudo bash install.sh --lan --port 8089 --no-analytics
+```
+
+Receiver location normally comes from `receiver.json`. If it is unavailable, receiver history still works, but coverage requires explicit coordinates at install/start time via `--station-lat LATITUDE --station-lon LONGITUDE` (replace placeholders with your own coordinates). The browser-only Setup coordinates are not sent to the collector. Keep station overrides local and do not commit them. For manual server operation, `--analytics-db /path/to/analytics.sqlite3` overrides the storage path. An unavailable analytics database is reported without disabling live traffic.
 
 ## Aircraft type data
 
@@ -145,13 +170,14 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 bash -n install.sh uninstall.sh
 ```
 
-Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
+Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
 
 ### Project structure
 
 ```text
 web/           HTML, CSS, ES modules, map renderer and demo data
-server.py      read-only HTTP server (stdlib)
+server.py      read-only decoder HTTP server (stdlib)
+analytics.py   local SQLite receiver history and coverage aggregation
 install.sh     optional systemd installation
 portcheck.py   preflight port and service readiness checks
 fetch_maplibre.py  verified optional local MapLibre bundle
@@ -165,7 +191,7 @@ LICENSE        MIT, subject to separate provider terms for map layers
 
 - Verify against real readsb and dump1090-fa installations (including RTL-SDR, Airspy and non-local input).
 - Test all map providers with valid, restricted keys and real network access; improve attribution handling for imagery-specific coverage.
-- Longer-term reception charts and gain analysis, coverage/polar plots, permanent flight history, multi-receiver comparison, and translated UI.
+- Add optional permanent flight history, multi-receiver comparison, and translated UI; validate analytics on real receiver hardware.
 - Accessibility, large traffic loads and Safari/mobile testing.
 
 This is a development preview, not full tar1090 feature parity. Contributions and issue reports welcome. Please redact exact receiver locations and credentials from logs.

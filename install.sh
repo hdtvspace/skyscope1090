@@ -1,19 +1,38 @@
 #!/usr/bin/env bash
 # Installs/reinstalls SkyScope only. Does not stop or edit any decoder or feeder.
 set -euo pipefail
-[[ $EUID -eq 0 ]] || { echo 'Run with sudo: sudo bash install.sh [--lan] [--port PORT] [--data-dir DIR]' >&2; exit 1; }
+[[ $EUID -eq 0 ]] || { echo 'Run with sudo: sudo bash install.sh [--lan] [--port PORT] [--data-dir DIR] [--analytics-days N] [--coverage-days N] [--no-analytics]' >&2; exit 1; }
 BASE="$(cd -- "$(dirname -- "$0")" && pwd)"
-host=127.0.0.1; port=8089; data_dir=''
+host=127.0.0.1; port=8089; data_dir=''; analytics_days=30; coverage_days=7; analytics_enabled=1; station_lat=''; station_lon=''
 while (( $# )); do case "$1" in
  --lan) host=0.0.0.0; shift;;
  --port) [[ $# -ge 2 ]] || exit 2; port="$2"; shift 2;;
  --data-dir) [[ $# -ge 2 ]] || exit 2; data_dir="$2"; shift 2;;
+ --analytics-days) [[ $# -ge 2 ]] || exit 2; analytics_days="$2"; shift 2;;
+ --coverage-days) [[ $# -ge 2 ]] || exit 2; coverage_days="$2"; shift 2;;
+ --no-analytics) analytics_enabled=0; shift;;
+ --station-lat) [[ $# -ge 2 ]] || exit 2; station_lat="$2"; shift 2;;
+ --station-lon) [[ $# -ge 2 ]] || exit 2; station_lon="$2"; shift 2;;
  *) echo "Unknown argument: $1" >&2; exit 2;;
 esac; done
 [[ "$port" =~ ^[0-9]{1,5}$ ]] && (( 10#$port >= 1024 && 10#$port <= 65535 )) || { echo 'Choose a port from 1024 to 65535.' >&2; exit 1; }
 port=$((10#$port))
 [[ -z "$data_dir" || "$data_dir" =~ ^/[a-zA-Z0-9_./-]+$ ]] || { echo 'Use an absolute data directory path without spaces.' >&2; exit 1; }
 command -v python3 >/dev/null || { echo 'Install Python 3 first (sudo apt install python3).' >&2; exit 1; }
+[[ "$analytics_days" =~ ^[0-9]{1,2}$ ]] && (( 10#$analytics_days >= 1 && 10#$analytics_days <= 90 )) || { echo 'Choose analytics retention 1–90 days.' >&2; exit 1; }
+[[ "$coverage_days" =~ ^[0-9]{1,2}$ ]] && (( 10#$coverage_days >= 1 && 10#$coverage_days <= 30 )) || { echo 'Choose coverage retention 1–30 days.' >&2; exit 1; }
+analytics_days=$((10#$analytics_days)); coverage_days=$((10#$coverage_days))
+python3 - "$station_lat" "$station_lon" <<'VALIDATE'
+import sys, math
+lat,lon=sys.argv[1:]
+if not lat and not lon: sys.exit(0)
+try:
+    assert all(c in '0123456789.+-' for c in lat+lon)
+    a,b=float(lat),float(lon)
+    assert math.isfinite(a) and math.isfinite(b) and -90<=a<=90 and -180<=b<=180
+except (ValueError,AssertionError):
+    sys.exit('Provide both valid --station-lat and --station-lon')
+VALIDATE
 command -v systemctl >/dev/null || { echo 'systemd is required for this installer.' >&2; exit 1; }
 python3 -c 'import sys; assert sys.version_info >= (3,9)' || { echo 'Python 3.9 or newer required.' >&2; exit 1; }
 # Preflight before writing files or stopping any service. Permit an upgrade on
@@ -24,8 +43,8 @@ if ! python3 "$BASE/portcheck.py" --host "$host" --port "$port" --service-pid "$
     exit 1
 fi
 install -d -m 0755 /opt/skyscope1090/web /etc/skyscope1090
-install -m 0644 "$BASE/server.py" /opt/skyscope1090/server.py
-for asset in index.html style.css app.mjs core.mjs map.mjs demo.mjs vector.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
+install -m 0644 "$BASE/server.py" "$BASE/analytics.py" /opt/skyscope1090/
+for asset in index.html style.css app.mjs core.mjs map.mjs demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
 # Optional vector engine: verified local JS/CSS, no npm or browser CDN.
 # If offline or blocked, do not prevent an otherwise working installation.
 if ! python3 "$BASE/fetch_maplibre.py" --dest /opt/skyscope1090/web/vendor; then
@@ -35,16 +54,24 @@ cat > /etc/skyscope1090/server.env <<ENV
 SKYSCOPE_HOST=$host
 SKYSCOPE_PORT=$port
 SKYSCOPE_DATA_DIR=$data_dir
+SKYSCOPE_ANALYTICS_DB=/var/lib/skyscope1090/analytics.sqlite3
+SKYSCOPE_ANALYTICS_ENABLED=$analytics_enabled
+SKYSCOPE_ANALYTICS_DAYS=$analytics_days
+SKYSCOPE_COVERAGE_DAYS=$coverage_days
+SKYSCOPE_STATION_LAT=$station_lat
+SKYSCOPE_STATION_LON=$station_lon
 ENV
-chmod 0644 /etc/skyscope1090/server.env
+chmod 0600 /etc/skyscope1090/server.env
 cat > /etc/systemd/system/skyscope1090.service <<'SERVICE'
 [Unit]
-Description=SkyScope 1090 ADS-B read-only dashboard
+Description=SkyScope 1090 ADS-B dashboard and local receiver analytics
 After=network.target
 
 [Service]
 Type=simple
 DynamicUser=yes
+StateDirectory=skyscope1090
+StateDirectoryMode=0700
 EnvironmentFile=/etc/skyscope1090/server.env
 ExecStart=/usr/bin/python3 /opt/skyscope1090/server.py
 Restart=on-failure

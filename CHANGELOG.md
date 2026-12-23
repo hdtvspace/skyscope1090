@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — receiver analytics
+
+- New Receiver Analytics page with local background recording, configurable time windows and persistent SQLite history. No browser session, paid service or external database required.
+- Historical all/local messages/s, local strong-signal share, reported SDR gain and observed gain transitions, signal/noise/peak, estimated PPM, dropped blocks, sampled aircraft counts and observed range. Missing measurements are explicitly unavailable.
+- Separate ADS-B/MLAT coverage heatmap and polar range plot, altitude band filters, map controls, shared light/dark and unit preferences, CSV export and synthetic demo.
+- Aggregate positions using hourly geographic cells and sectors, without storing aircraft IDs. Deduplicate receiver intervals and snapshots; bound history with configurable retention and a coverage row cap. Preserve storage across service upgrades and uninstall.
+- Add installer settings, analytics API, collector and browser tests. Live traffic remains independent when analytics is disabled or storage unavailable.
+
 ## 0.2.0 — vector maps and map-first interface
 
 - Add optional local MapLibre GL JS, OpenFreeMap styles with automatic day/night switching, and custom OpenMapTiles-compatible MapLibre style URLs.
