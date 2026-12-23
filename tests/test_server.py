@@ -1,9 +1,10 @@
-import json, tempfile, threading, unittest
+import json, os, tempfile, threading, unittest
+from unittest.mock import patch
 from pathlib import Path
 from urllib.request import urlopen
 from urllib.error import HTTPError
 from http.server import ThreadingHTTPServer
-from server import Handler
+from server import Handler, main, analytics_db_path
 
 class ServerTests(unittest.TestCase):
     def setUp(self):
@@ -34,5 +35,62 @@ class ServerTests(unittest.TestCase):
         (self.path/'stats.json').write_text('broken')
         with self.assertRaises(HTTPError) as ctx: urlopen(self.base+'/data/stats.json')
         self.assertEqual(ctx.exception.code,503)
+
+class StartupTests(unittest.TestCase):
+    def run_without_home(self, env, args=()):
+        """Exercise main() as a service user with no resolvable home directory."""
+        with patch.dict(os.environ, env, clear=True), \
+                patch('sys.argv', ['server.py', *args]), \
+                patch('pathlib.Path.home', side_effect=RuntimeError('Could not determine home directory.')) as home, \
+                patch('server.ThreadingHTTPServer') as server_class, \
+                patch('builtins.print'):
+            main()
+            server = server_class.return_value
+            server.serve_forever.assert_called_once()
+            server.server_close.assert_called_once()
+            return server.analytics, home.call_count
+
+    def test_dynamic_user_configured_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / 'analytics.sqlite3'
+            analytics, home_calls = self.run_without_home({'SKYSCOPE_ANALYTICS_DB': str(database)})
+            self.assertEqual(home_calls, 0)
+            self.assertIsNotNone(analytics)
+            self.assertEqual(analytics.path, database)
+            self.assertTrue(database.is_file())
+
+    def test_systemd_state_directory_fallback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            analytics, home_calls = self.run_without_home({'STATE_DIRECTORY': directory})
+            self.assertEqual(home_calls, 0)
+            self.assertEqual(analytics.path, Path(directory) / 'analytics.sqlite3')
+            self.assertTrue(analytics.path.is_file())
+
+    def test_command_line_overrides_environment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'override.sqlite3'
+            analytics, home_calls = self.run_without_home(
+                {'SKYSCOPE_ANALYTICS_DB': str(Path(directory) / 'other.sqlite3')},
+                ['--analytics-db', str(path)])
+            self.assertEqual(home_calls, 0)
+            self.assertEqual(analytics.path, path)
+            self.assertTrue(path.is_file())
+            self.assertFalse((Path(directory) / 'other.sqlite3').exists())
+
+    def test_disabled_never_resolves_home(self):
+        for env, args in [({}, ['--no-analytics']), ({'SKYSCOPE_ANALYTICS_ENABLED': '0'}, [])]:
+            with self.subTest(env=env,args=args):
+                analytics, home_calls = self.run_without_home(env, args)
+                self.assertEqual(home_calls, 0)
+                self.assertIsNone(analytics)
+
+    def test_no_database_and_no_home_live_fallback(self):
+        analytics, home_calls = self.run_without_home({})
+        self.assertEqual(home_calls, 1)
+        self.assertIsNone(analytics)
+
+    def test_manual_default_path(self):
+        with patch.dict(os.environ, {}, clear=True), patch('pathlib.Path.home', return_value=Path('/home/example')):
+            self.assertEqual(analytics_db_path(), Path('/home/example/.local/state/skyscope1090/analytics.sqlite3'))
 
 if __name__=='__main__': unittest.main()

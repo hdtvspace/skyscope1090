@@ -47,7 +47,7 @@ def read_snapshots(explicit):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.3.0'
+    server_version = 'SkyScope1090/0.3.1'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -110,12 +110,23 @@ class Handler(BaseHTTPRequestHandler):
         if self.server.verbose:
             super().log_message(fmt, *args)
 
+def analytics_db_path(configured=None):
+    # DynamicUser services need not have a resolvable home directory.
+    # Never evaluate Path.home() when a database path is already configured.
+    if configured:
+        return Path(configured)
+    state_dir = os.getenv('STATE_DIRECTORY')
+    if state_dir:
+        return Path(state_dir.split(os.pathsep, 1)[0]) / 'analytics.sqlite3'
+    return Path.home() / '.local/state/skyscope1090/analytics.sqlite3'
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--host', default=os.getenv('SKYSCOPE_HOST','127.0.0.1'))
     p.add_argument('--port', type=int, default=int(os.getenv('SKYSCOPE_PORT', str(DEFAULT_PORT))), help='HTTP port (default: 8089)')
     p.add_argument('--data-dir', default=os.getenv('SKYSCOPE_DATA_DIR'), help='Decoder JSON directory; otherwise auto-detect')
-    p.add_argument('--analytics-db', default=os.getenv('SKYSCOPE_ANALYTICS_DB',str(Path.home()/'.local/state/skyscope1090/analytics.sqlite3')))
+    p.add_argument('--analytics-db', default=os.getenv('SKYSCOPE_ANALYTICS_DB') or None)
     p.add_argument('--analytics-days', type=int, default=int(os.getenv('SKYSCOPE_ANALYTICS_DAYS','30')))
     p.add_argument('--coverage-days', type=int, default=int(os.getenv('SKYSCOPE_COVERAGE_DAYS','7')))
     p.add_argument('--no-analytics', action='store_true', default=os.getenv('SKYSCOPE_ANALYTICS_ENABLED','1')=='0')
@@ -139,7 +150,7 @@ def main():
     server.analytics = None
     if not args.no_analytics:
         try:
-            analytics = Analytics(args.analytics_db,args.analytics_days,args.coverage_days,station)
+            analytics = Analytics(analytics_db_path(args.analytics_db),args.analytics_days,args.coverage_days,station)
             analytics.start(lambda: read_snapshots(args.data_dir))
             server.analytics = analytics
         except Exception as exc:

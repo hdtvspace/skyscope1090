@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 — systemd startup hotfix
+
+- Fix startup under systemd DynamicUser when no home directory is available. Resolve the configured analytics database path lazily; use systemd StateDirectory if applicable.
+- Do not resolve any analytics storage path when analytics is disabled. A missing default home or inaccessible database now disables analytics gracefully without stopping the live radar.
+- Add regression tests for startup with a configured database, systemd state directory, command-line override, disabled analytics and missing home directory.
+- Keep the installed database path and existing history unchanged.
+
 ## 0.3.0 — receiver analytics
 
 - New Receiver Analytics page with local background recording, configurable time windows and persistent SQLite history. No browser session, paid service or external database required.
