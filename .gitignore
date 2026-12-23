@@ -4,3 +4,6 @@ __pycache__/
 .env
 *.key
 *.pem
+
+web/vendor/
+SkyScope1090-Preview.html

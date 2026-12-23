@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 — vector maps and map-first interface
+
+- Add optional local MapLibre GL JS, OpenFreeMap styles with automatic day/night switching, and custom OpenMapTiles-compatible MapLibre style URLs.
+- Verify the pinned npm archive before extracting the local JS, CSS and license. No Node/npm required on the receiver; no runtime JavaScript CDN.
+- Automatically fall back to the configured raster map, then the offline grid when vector rendering or downloads fail; preserve current browser preferences and map credits.
+- Larger map, collapsible aircraft list, fullscreen and kiosk controls, compact receiver metrics.
+- Switch marker colors between source and altitude bands; adjust symbol scale independently of the aircraft class.
+- Add type-prefix, altitude and distance filters across map, table and CSV. Retain all existing decoder functionality.
+- Add vector lifecycle, integrity, filter and browser integration tests.
+
 ## 0.1.3 — MLAT contrast and aircraft silhouettes
 
 - Automatic MLAT color: burnt orange (`#9a4304`) in light mode and original amber (`#f3b85c`) in dark mode, with an independent Setup override.

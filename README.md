@@ -1,8 +1,8 @@
 # SkyScope 1090
 
-A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator map renderer, and a read-only Python HTTP server. No framework, npm build, database, external JavaScript CDN, or paid software subscription is required.
+A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only Python HTTP server. No framework, npm build, database, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.1.3.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.2.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 ## Quick start (demo, any computer)
 
@@ -11,6 +11,7 @@ For a no-install offline preview, build the standalone HTML with `python3 build_
 Requires Python 3.9+ and a modern browser. Download/extract the source ZIP or clone the GitHub repository. From the project directory:
 
 ```sh
+python3 fetch_maplibre.py  # optional, enables vector maps
 python3 server.py
 ```
 
@@ -32,7 +33,7 @@ Install alongside your existing tar1090, Wingbits, FR24, ADSB Exchange, etc.:
 sudo bash install.sh --lan
 ```
 
-Visit `http://<receiver-IP>:8089/` from a computer on your trusted LAN. The installer configures a dedicated hardened, unprivileged systemd service, starts it, and enables it after reboot. It does **not** edit the decoder, set gain, open an external port in your router, restart feeders, or change tar1090/lighttpd. The default port is 8089 to avoid the Wingbits Diagnostics port 8088. If the selected port is occupied by another process, the installer aborts before changing configuration. Choose a free port with `--port 8090` (or any available port). Reinstalling on an existing SkyScope listener is supported. For a non-default directory, use `--data-dir /run/readsb` (or your own absolute path, readable by the service). Automatic detection prefers readsb when both are running. The web service dynamically checks for decoder data and can start before the decoder.
+Visit `http://<receiver-IP>:8089/` from a computer on your trusted LAN. The installer configures a dedicated hardened, unprivileged systemd service, starts it, and enables it after reboot. It also attempts to fetch a pinned version of MapLibre GL JS from the npm registry, verifies its SHA-512 archive integrity, and serves the JS, CSS and upstream license locally. No Node/npm installation is required on the Pi. If the optional download fails, raster maps and the offline grid still work; rerun the installer when online. It does **not** edit the decoder, set gain, open an external port in your router, restart feeders, or change tar1090/lighttpd. The default port is 8089 to avoid the Wingbits Diagnostics port 8088. If the selected port is occupied by another process, the installer aborts before changing configuration. Choose a free port with `--port 8090` (or any available port). Reinstalling on an existing SkyScope listener is supported. For a non-default directory, use `--data-dir /run/readsb` (or your own absolute path, readable by the service). Automatic detection prefers readsb when both are running. The web service dynamically checks for decoder data and can start before the decoder.
 
 `--lan` binds the HTTP service to all IPv4 interfaces. The app has no authentication; **do not expose it directly on the public Internet**. The default installation (omit `--lan`) binds only to localhost. For private remote access, use e.g. an SSH tunnel or an authenticated HTTPS reverse proxy. The installation does not manage a firewall. Receiver JSON may contain the receiver coordinates; only grant access to users you trust. `DynamicUser` and `ProtectHome` mean a custom decoder JSON location must be readable by unprivileged users and outside protected home directories.
 
@@ -62,12 +63,16 @@ Open the new port in your browser. The previous installation can be updated even
 
 ## Features
 
-- Aircraft markers have original top-down silhouettes in graduated, fixed screen-pixel sizes: light aircraft, business jets, regional jets/turboprops, narrowbodies, widebodies, jumbos, helicopters and gliders. They turn with reported ground track (or true heading if track is unavailable). Marker size is schematic, not to scale; missing direction is shown as a dot. Colors continue to indicate the data source, not aircraft class.
+- Map-first layout with a collapsible aircraft list, fullscreen and kiosk modes (Esc exits kiosk), compact receiver metrics, and floating map controls.
+- OpenFreeMap vector maps (Positron in light mode, Dark in dark mode by default; several optional styles), plus custom OpenMapTiles-compatible MapLibre style URLs. Existing raster, satellite, weather, aviation and offline maps remain available.
+- Source/altitude coloring switch with a matching legend. Source colors in the table are unchanged. Aircraft symbol size adjusts from 65% to 160% in Setup.
+- Advanced aircraft filters for ICAO type prefix, minimum/maximum altitude, and maximum receiver distance. The filter values retain their physical meaning across unit switches; results apply to the map, list and CSV. Missing values are excluded only when the corresponding filter is active.
+- Aircraft markers have original top-down silhouettes in graduated, fixed screen-pixel sizes: light aircraft, business jets, regional jets/turboprops, narrowbodies, widebodies, jumbos, helicopters and gliders. They turn with reported ground track (or true heading if track is unavailable). Marker size is schematic, not to scale; missing direction is shown as a dot. Colors indicate the data source by default, or altitude bands when enabled.
 - Live aircraft overview: callsign, ICAO, source, registration/type when included by decoder, baro/GNSS altitude, ground speed, V/S, track, squawk, range, RSSI, messages and age. Click headers to sort; search, filter sources, optionally restrict to position-bearing airplanes; select a row or map symbol. Both valid positions and aircraft without a position are counted. The recent-aircraft view excludes explicit message ages beyond 60 seconds.
 - ADS-B, MLAT, Mode-S, TIS-B, ADS-R, ADS-C and unknown/other sources; color-coded symbols, receiver-centered range rings and session-only track for selected aircraft. For older decoders with no source metadata, a position alone is not treated as proof of ADS-B. Unknown sources remain visible and filterable. Aircraft with reported position age above 60 seconds are not plotted; no artificial locations.
 - Live receiver gain (reported dB value, where available), messages/s and local messages above −3 dBFS, plus mean/peak signal and noise where supplied. 1/5/15 minute and since-start statistics. No gain changes are made.
 - Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. Automatic colors are bright turquoise (ADS-B) and amber (MLAT) in dark mode, and deep teal and burnt orange respectively in light mode. Choosing a custom source color in Setup disables automatic contrast for that source; re-enable its checkbox to restore it. Existing non-default color choices are preserved. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
-- Interactive raster map with zoom, pan, fit, home, and readable attribution. A geographic grid is available offline; unavailable tiles do not block access to receiver data. Live status reports missing/stale aircraft and labels stale statistics. Map view uses a simplified Mercator projection, not a navigation product.
+- Interactive vector or raster map with zoom, pan, fit, home, and readable attribution. A geographic grid is available offline; unavailable tiles do not block access to receiver data. Live status reports missing/stale aircraft and labels stale statistics. Map view uses a simplified Mercator projection, not a navigation product.
 
 ## Aircraft type data
 
@@ -82,7 +87,9 @@ The **application code** is MIT licensed; third-party map tiles and weather data
 
 | Provider | Integration | Conditions |
 | --- | --- | --- |
-| OpenStreetMap | Default street basemap | Open data (ODbL); community raster service subject to its tile policy, no bulk/offline downloading. Use your own compliant provider at larger scale. The standard attribution is displayed. |
+| OpenFreeMap | Default for new browser profiles; key-free vector maps | Public instance or self-hosting; attribution to OpenFreeMap, OpenMapTiles and OpenStreetMap required. Provider availability is not guaranteed. |
+| OpenMapTiles | Custom vector style URL | Open vector schema (BSD + CC-BY), OSM data ODbL; supply a hosted MapLibre style and provider attribution. Hosting/download costs and usage terms depend on the provider. |
+| OpenStreetMap | Raster street basemap and automatic vector fallback | Open data (ODbL); community raster service subject to its tile policy, no bulk/offline downloading. Use your own compliant provider at larger scale. The standard attribution is displayed. |
 | Esri/ArcGIS | Optional World Imagery | Supply a permitted, browser-restricted ArcGIS access token in Setup. Not license-free; pricing, account requirements and additional data attribution apply. Verify current provider terms before publishing. |
 | OpenAIP | Optional aviation overlay | Requires your own permitted browser key; provider terms/limits and attribution apply. Overlay starts at zoom 4. |
 | RainViewer | Optional weather overlay | Latest available past radar frame, not forecast. Intended for personal/educational/small community use per current API guidance; zoom 7 native, upscaled beyond it. Coverage may be incomplete. |
@@ -90,7 +97,18 @@ The **application code** is MIT licensed; third-party map tiles and weather data
 
 Never commit API keys, decoder coordinates, or private network configuration into GitHub. Browser-accessible keys are necessarily visible to the browser: use provider-restricted, revocable keys, not server secrets. Custom XYZ tile URLs must contain `{z}`, `{x}`, `{y}` with attribution supplied in Setup. Check the provider's license and usage policy before use. The project does not represent that all map services are unrestricted or permanently free.
 
+### Vector map setup
+
+New browser profiles start with OpenFreeMap; existing saved basemap choices are preserved. Select **OpenFreeMap · Vector** in Airspace to switch an existing profile. Setup offers Auto (Positron/Dark), Positron, Liberty, Bright, Dark and Fiord. The aircraft colors still follow the UI theme, so Auto gives the intended contrast.
+
+To use your own OpenMapTiles-compatible tile server, enter its complete MapLibre style JSON URL in Setup (e.g. `https://your-map-server/styles/basic/style.json`), its attribution, and optionally a night style URL. Then select **OpenMapTiles · Custom** in Airspace. A raw XYZ tile URL or a TileJSON URL is not sufficient. Styles, sources, glyphs and sprites need to be accessible to your browser, including appropriate CORS for cross-origin assets and HTTPS when serving the dashboard over HTTPS. This feature is a client integration, not a local tile-generation server. No private server credentials should be entered.
+
+The vector layer requires browser WebGL; the decoder and Raspberry Pi do not render it. Aircraft, rings, labels and tracks remain on the existing local Canvas in a north-up, flat Mercator projection. The vector service receives map requests, not the aircraft feed. If the library or vector style cannot load, SkyScope automatically uses the configured OSM raster provider (or the geographic grid if raster tiles are also unavailable). The map status and attribution show the active provider; Retry vector map attempts the requested source again.
+
 Provider documentation:
+- [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) (separate BSD-3-Clause license, served at `vendor/maplibre-LICENSE.txt` when installed)
+- [OpenFreeMap quick start](https://openfreemap.org/quick_start/)
+- [OpenMapTiles documentation and attribution](https://openmaptiles.org/docs/)
 - [OSM tile usage](https://operations.osmfoundation.org/policies/tiles/)
 - [OSM copyright and license](https://www.openstreetmap.org/copyright)
 - [Esri service data](https://developers.arcgis.com/rest/basemap-styles/service-data/)
@@ -127,7 +145,7 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 bash -n install.sh uninstall.sh
 ```
 
-Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles.
+Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
 
 ### Project structure
 
@@ -136,6 +154,7 @@ web/           HTML, CSS, ES modules, map renderer and demo data
 server.py      read-only HTTP server (stdlib)
 install.sh     optional systemd installation
 portcheck.py   preflight port and service readiness checks
+fetch_maplibre.py  verified optional local MapLibre bundle
 uninstall.sh   removes SkyScope only
 tests/         metric, geography, server and optional browser tests
 .github/       CI workflow
@@ -149,4 +168,4 @@ LICENSE        MIT, subject to separate provider terms for map layers
 - Longer-term reception charts and gain analysis, coverage/polar plots, permanent flight history, multi-receiver comparison, and translated UI.
 - Accessibility, large traffic loads and Safari/mobile testing.
 
-This is a development preview, not full tar1090 feature parity. Contributions and issue reports welcome once the repository is published. Please redact exact receiver locations and credentials from logs.
+This is a development preview, not full tar1090 feature parity. Contributions and issue reports welcome. Please redact exact receiver locations and credentials from logs.

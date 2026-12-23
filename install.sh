@@ -25,7 +25,12 @@ if ! python3 "$BASE/portcheck.py" --host "$host" --port "$port" --service-pid "$
 fi
 install -d -m 0755 /opt/skyscope1090/web /etc/skyscope1090
 install -m 0644 "$BASE/server.py" /opt/skyscope1090/server.py
-for asset in index.html style.css app.mjs core.mjs map.mjs demo.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
+for asset in index.html style.css app.mjs core.mjs map.mjs demo.mjs vector.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
+# Optional vector engine: verified local JS/CSS, no npm or browser CDN.
+# If offline or blocked, do not prevent an otherwise working installation.
+if ! python3 "$BASE/fetch_maplibre.py" --dest /opt/skyscope1090/web/vendor; then
+    echo 'MapLibre could not be installed; raster and offline maps remain available. Retry the installer when online.' >&2
+fi
 cat > /etc/skyscope1090/server.env <<ENV
 SKYSCOPE_HOST=$host
 SKYSCOPE_PORT=$port

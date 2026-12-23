@@ -104,3 +104,30 @@ export function stats(raw,period='last1min'){
 export function units(metric){return metric?{alt:'m',speed:'km/h',vr:'m/s',dist:'km'}:{alt:'ft',speed:'kt',vr:'ft/min',dist:'NM'}}
 export function converted(v,kind,metric){if(!finite(v))return v;if(kind==='alt')return metric?v*.3048:v;if(kind==='speed')return metric?v*1.852:v;if(kind==='vr')return metric?v*.3048/60:v;if(kind==='dist')return metric?v:v/1.852;return v}
 export function sortAircraft(list,key,dir){return [...list].sort((a,b)=>{let x=a[key],y=b[key];if(key==='altitude'){if(x==='ground')x=-Infinity;if(y==='ground')y=-Infinity}const xn=x==null||x==='',yn=y==null||y==='';if(xn||yn)return xn===yn?a.hex.localeCompare(b.hex):xn?1:-1;const cmp=typeof x==='number'&&typeof y==='number'?(x===y?0:x<y?-1:1):String(x).localeCompare(String(y),undefined,{numeric:true});return cmp*dir||a.hex.localeCompare(b.hex)})}
+
+// Altitude colors are discrete, rather than implying precision where none
+// exists. Altitude is the normalized barometric/GNSS field in native feet.
+export const ALTITUDE_BANDS = Object.freeze([
+  {key:'ground',dark:'#a2abb7',light:'#566370'},
+  {key:'low',max:5000,dark:'#f6c55d',light:'#946000'},
+  {key:'lower',max:15000,dark:'#f58c5a',light:'#ac4008'},
+  {key:'upper',max:30000,dark:'#55c9ef',light:'#006d9c'},
+  {key:'high',dark:'#c6a6ff',light:'#7134ab'},
+  {key:'unknown',dark:'#a2abb7',light:'#566370'},
+]);
+export function altitudeBand(alt){
+  if(alt==='ground')return ALTITUDE_BANDS[0];
+  if(!finite(alt))return ALTITUDE_BANDS[5];
+  return ALTITUDE_BANDS.slice(1,5).find(b=>b.max===undefined||alt<b.max);
+}
+export function altitudeColor(alt,theme){return altitudeBand(alt)[theme==='light'?'light':'dark']}
+export function iconScale(value){return clamp(Number(value)||100,65,160)/100}
+export function trafficMatches(a,filters={}){
+  const type=String(filters.type||'').trim().toUpperCase();
+  if(type&&!String(a.t||'').toUpperCase().startsWith(type))return false;
+  const alt=a.altitude==='ground'?0:a.altitude;
+  if(finite(filters.minAlt)&&(!finite(alt)||alt<filters.minAlt))return false;
+  if(finite(filters.maxAlt)&&(!finite(alt)||alt>filters.maxAlt))return false;
+  if(finite(filters.maxDist)&&(!finite(a.distance)||a.distance>filters.maxDist))return false;
+  return true;
+}

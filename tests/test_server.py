@@ -20,7 +20,8 @@ class ServerTests(unittest.TestCase):
     def test_assets_and_whitelist(self):
         with urlopen(self.base+'/') as r: self.assertIn(b'SkyScope',r.read())
         with urlopen(self.base+'/app.mjs') as r: self.assertIn('javascript',r.headers['Content-Type'])
-        for p in ['/server.py','/data/../server.py','/data/%2e%2e/server.py','/data/secret.json']:
+        with urlopen(self.base+'/vector.mjs') as r: self.assertIn('javascript',r.headers['Content-Type'])
+        for p in ['/server.py','/data/../server.py','/data/%2e%2e/server.py','/data/secret.json','/vendor/.maplibre-version','/vendor/../server.py']:
             with self.assertRaises(HTTPError) as ctx: urlopen(self.base+p)
             self.assertEqual(ctx.exception.code,404)
     def test_live_and_missing(self):
