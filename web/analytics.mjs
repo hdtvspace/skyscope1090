@@ -1,5 +1,6 @@
 import {finite,coord,converted,units,clamp,project,destination} from './core.mjs';
 import {RadarMap} from './map.mjs';
+import {TerrainLayer} from './terrain.mjs';
 import {BAND_KEYS,BAND_COLORS,bandNames,maximum,latest,chartExtent,chartSegments,polarScale,demoAnalytics} from './analytics-core.mjs';
 
 const $=id=>document.getElementById(id);
@@ -9,6 +10,7 @@ try{cfg={...cfg,...JSON.parse(localStorage.getItem(storage)||'{}')}}catch{}
 let coverageBase=qs.get('grid')==='1'?'grid':(['openfree','osm','grid'].includes(cfg.base)?cfg.base:'openfree');
 let data=null,controller=null,requestId=0,timer=null,initialStation=null,lastFilter=null;
 const map=new RadarMap($('map'),$('mapCanvas'),()=>{},()=>updateAttribution());
+const terrain=new TerrainLayer(map);
 const chartNodes=[];
 const colors=()=>cfg.theme==='light'?['#006d66','#9b4a07','#3156b5','#8351a9','#526477']:['#49e0c1','#f3b85c','#8cabff','#c6a6ff','#a7bacd'];
 const fmt=(n,d=0)=>finite(n)?n.toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d}):'—';
@@ -157,6 +159,7 @@ function render(){
   txt('retention',d?'Retention: '+d.retention_days+'d receiver · '+d.coverage_days+'d coverage (row cap)':'History stays on this receiver');
   $('export').disabled=!stats.length&&!traffic.length;
   const station=d?.station&&coord(d.station.lat,d.station.lon)?{lat:d.station.lat,lon:d.station.lon}:null;
+  terrain.sync(cfg,station);
   map.setData([],station,null,[]);map.setCoverage(cov?.cells||[],cov?.grid||.1);
   $('heatEmpty').hidden=!!cov?.cells?.length;txt('heatEmpty',!station?'Receiver coordinates or coverage not available':'No coverage observations for this filter yet');
   txt('heatSubtitle',cov?fmt(cov.hits)+' position samples · '+fmt(cov.cells.length)+' cells':'Density of sampled positions · 0.1° cells');
@@ -226,4 +229,4 @@ $('refresh').onclick=()=>load();$('export').onclick=csv;
 $('zoomIn').onclick=()=>map.zoomAt(1);$('zoomOut').onclick=()=>map.zoomAt(-1);$('home').onclick=fitCoverage;
 initCharts();
 const observer=new ResizeObserver(()=>{drawPolar();chartNodes.forEach(drawChart)});observer.observe($('polar'));chartNodes.forEach(n=>observer.observe(n.canvas));
-theme();load(true);
+theme();terrain.load(demo,demo?{lat:50,lon:8}:null);load(true);

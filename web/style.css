@@ -74,3 +74,17 @@ body.kiosk .map{height:100%;min-height:0}
 .nav-button{display:inline-flex;align-items:center;text-decoration:none;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 11px;font-weight:600;white-space:nowrap;color:var(--text)}
 .nav-button:hover{border-color:var(--accent)}
 @media(max-width:640px){.headbuttons .nav-button{font-size:.8rem;padding:6px}.headbuttons{flex-wrap:wrap;justify-content:flex-start}}
+
+/* Terrain prediction is separate from traffic colors and circular range rings. */
+.terrain-control{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.terrain-control select,.terrain-control button{font-size:.77rem;padding:3px 6px;max-width:185px}
+.terrain-info{display:grid;gap:4px;padding-top:4px;border-top:1px solid var(--border);max-width:100%}
+.terrain-caption{font-size:.76rem;font-weight:650;color:var(--text)}
+.terrain-caption a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.terrain-swatches{display:flex;gap:5px 10px;flex-wrap:wrap;max-height:54px;overflow:auto}
+.terrain-swatches span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:.73rem}
+.terrain-swatches i{width:17px;border-top:2px dashed}
+.terrain-info small,.terrain-warning{color:var(--muted);font-size:.73rem;max-width:265px}
+.terrain-warning{font-weight:600}
+.terrain-only{max-width:min(330px,calc(100% - 20px))}
+@media(max-width:640px){.terrain-swatches{max-height:42px}.terrain-only{max-width:calc(100% - 20px)}}

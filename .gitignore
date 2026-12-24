@@ -11,3 +11,6 @@ SkyScope1090-Preview.html
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm
+
+# Receiver-specific terrain (do not commit panorama/location data)
+upintheair.json

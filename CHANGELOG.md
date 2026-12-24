@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — terrain-based range outlines
+
+- Add local HeyWhatsThat JSON import and an independent terrain layer on Airspace and Receiver Analytics. Select individual altitude contours, all heights or Off, and fit their extent.
+- Display theme-aware dashed contour colors, source credit and metric/aviation altitude labels. Handle longitude wrapping and draw over raster, vector and offline maps without changing traffic/range rings.
+- Discover common tar1090/SkyAware paths or accept an explicit local file. Validate bounded geometry, hide mismatched panorama/receiver coordinates when known, and leave the live radar functional if data is absent or invalid.
+- Document safe download/validation and preserve the local files across upgrades and uninstall. No background requests to HeyWhatsThat, no panorama IDs or data committed.
+- Add synthetic preview, parser, API, Canvas and optional browser integration tests.
+
 ## 0.3.1 — systemd startup hotfix
 
 - Fix startup under systemd DynamicUser when no home directory is available. Resolve the configured analytics database path lazily; use systemd StateDirectory if applicable.

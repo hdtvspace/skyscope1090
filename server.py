@@ -8,12 +8,13 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 from analytics import Analytics, coords, PERIODS, SOURCES, BANDS
+from terrain import read_terrain, find_terrain
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 DECODERS = (Path('/run/readsb'), Path('/run/dump1090-fa'))
 JSON_NAMES = frozenset(('aircraft.json', 'stats.json', 'receiver.json'))
-ASSETS = frozenset(('index.html','style.css','app.mjs','core.mjs','map.mjs','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
+ASSETS = frozenset(('index.html','style.css','app.mjs','core.mjs','map.mjs','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
 MAX_BYTES = 32 * 1024 * 1024
 DEFAULT_PORT = 8089
 mimetypes.add_type('text/javascript', '.mjs')
@@ -47,7 +48,7 @@ def read_snapshots(explicit):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.3.1'
+    server_version = 'SkyScope1090/0.4.0'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -69,6 +70,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
+        if path == '/upintheair.json':
+            try:
+                source = find_terrain(getattr(self.server, 'terrain_file', None),
+                                      find_data_dir(self.server.data_dir), ROOT)
+                payload = read_terrain(source)
+                return self.respond(200, json.dumps(payload, allow_nan=False).encode())
+            except FileNotFoundError:
+                return self.error_json(404, 'No local terrain file configured')
+            except OverflowError:
+                return self.error_json(413, 'Terrain file exceeds 4 MiB')
+            except (ValueError, UnicodeError, RecursionError):
+                return self.error_json(422, 'Invalid terrain JSON or unsupported contour')
+            except OSError:
+                return self.error_json(503, 'Terrain file cannot be read')
         if path == '/api/analytics':
             query = parse_qs(url.query)
             period = query.get('period',['24h'])[0]
@@ -126,6 +141,7 @@ def main():
     p.add_argument('--host', default=os.getenv('SKYSCOPE_HOST','127.0.0.1'))
     p.add_argument('--port', type=int, default=int(os.getenv('SKYSCOPE_PORT', str(DEFAULT_PORT))), help='HTTP port (default: 8089)')
     p.add_argument('--data-dir', default=os.getenv('SKYSCOPE_DATA_DIR'), help='Decoder JSON directory; otherwise auto-detect')
+    p.add_argument('--terrain-file', default=os.getenv('SKYSCOPE_TERRAIN_FILE') or None, help='Local upintheair.json path; otherwise auto-detect')
     p.add_argument('--analytics-db', default=os.getenv('SKYSCOPE_ANALYTICS_DB') or None)
     p.add_argument('--analytics-days', type=int, default=int(os.getenv('SKYSCOPE_ANALYTICS_DAYS','30')))
     p.add_argument('--coverage-days', type=int, default=int(os.getenv('SKYSCOPE_COVERAGE_DAYS','7')))
@@ -146,6 +162,7 @@ def main():
     except OSError as exc:
         p.exit(1, f'SkyScope could not listen on {args.host}:{args.port}: {exc}. Choose a free port with --port.\n')
     server.data_dir = args.data_dir
+    server.terrain_file = args.terrain_file
     server.verbose = args.verbose
     server.analytics = None
     if not args.no_analytics:

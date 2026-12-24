@@ -24,6 +24,38 @@ export class RadarMap {
   constructor(root,canvas,select,onVectorStatus=()=>{}){this.root=root;this.canvas=canvas;this.ctx=canvas.getContext('2d');this.select=select;this.center=[25,0];this.zoom=3;this.cache=new Map();this.targets=[];this.frame=0;this.planes=[];this.colors={};this.opts={base:'grid'};this.lastError=0;this.vector=new VectorBasemap(root.querySelector('#vectorMap'),state=>{this.request();onVectorStatus(state)});this.resize=new ResizeObserver(()=>this.request());this.resize.observe(root);this.bind();}
   configure(opts){this.opts=opts;this.vector.configure(opts,this.center,this.zoom);this.request()}
   retryVector(){this.vector.retry(this.opts,this.center,this.zoom)}
+  setTerrain(rings){this.terrain=Array.isArray(rings)?rings:[];this.request()}
+  fitTerrain(origin){
+    const rings=this.terrain||[];if(!rings.length)return;
+    const anchor=origin?.lon??this.station?.lon??rings[0].points[0][1];
+    let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity;
+    for(const ring of rings)for(const [lat,lon] of ring.points){
+      const [x,y]=project(lat,anchor+wrap(lon-anchor+180,360)-180,0);
+      west=Math.min(west,x);east=Math.max(east,x);north=Math.min(north,y);south=Math.max(south,y);
+    }
+    const w=Math.max(this.root.clientWidth-140,100),h=Math.max(this.root.clientHeight-120,100);
+    const z=Math.floor(Math.log2(Math.min(w/Math.max(.0001,east-west),h/Math.max(.0001,south-north))));
+    this.setView(...unproject((west+east)/2,(north+south)/2,0),Math.min(z,12));
+  }
+  drawTerrain(){
+    if(!this.terrain?.length)return;
+    const ctx=this.ctx,world=256*2**this.zoom;
+    ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+    for(const ring of this.terrain){
+      const pts=ring.points;ctx.beginPath();
+      let previous=null;
+      // The shortest wrapped path must not draw a false line across the globe.
+      for(let i=0;i<=pts.length;i++){
+        const xy=this.screen(...pts[i%pts.length]);
+        if(!previous||Math.abs(xy[0]-previous[0])>world/2)ctx.moveTo(...xy);else ctx.lineTo(...xy);
+        previous=xy;
+      }
+      ctx.setLineDash(ring.dash);
+      ctx.strokeStyle=this.opts.theme==='light'?'#ffffffba':'#0b111bdd';ctx.lineWidth=4;ctx.stroke();
+      ctx.strokeStyle=ring.color;ctx.lineWidth=2;ctx.stroke();
+    }
+    ctx.restore();
+  }
   setCoverage(cells,grid=.1){this.coverage=Array.isArray(cells)?cells:[];this.coverageGrid=grid;this.request()}
   drawCoverage(){
     const cells=this.coverage;
@@ -84,6 +116,7 @@ export class RadarMap {
     let baseResult={ready:0,waiting:0,errors:0};if(this.opts.base==='osm'||vectorFailed)baseResult=this.layer(this.opts.osmUrl,1,19,2,get('--tile-filter'));if(this.opts.base==='esri')baseResult=this.layer(this.opts.esriUrl,1,19);if(this.opts.aip&&this.opts.aipUrl)this.layer(this.opts.aipUrl,.85,20,4);if(this.opts.rainUrl)this.layer(this.opts.rainUrl,.57,7,2);
     if((this.opts.base==='osm'||this.opts.base==='esri'||vectorFailed)&&!baseResult.ready){ctx.fillStyle=muted;ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText(baseResult.waiting?'Loading map tiles…':'Map tiles unavailable · radar grid',w/2,24)}
     this.drawCoverage();
+    this.drawTerrain();
     if(this.station){const {lat,lon}=this.station;if(this.opts.rings){const rings=this.opts.metric?[50,100,200,300,400]:[25,50,100,150,200].map(x=>x*1.852);for(let km of rings){let ring=[];for(let a=0;a<=360;a+=4)ring.push(destination(lat,lon,km,a));this.line(ring,accent+'66',1,[5,6]);const p=this.screen(...destination(lat,lon,km,65));if(p[0]>25&&p[0]<w-25&&p[1]>15&&p[1]<h-18){ctx.fillStyle=muted;ctx.font='10px system-ui';ctx.textAlign='center';ctx.fillText(`${Math.round(converted(km,'dist',this.opts.metric))} ${this.opts.metric?'km':'NM'}`,...p)}}}const [sx,sy]=this.screen(lat,lon);ctx.strokeStyle=accent;ctx.fillStyle=mapBg;ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,7,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(sx-11,sy);ctx.lineTo(sx+11,sy);ctx.moveTo(sx,sy-11);ctx.lineTo(sx,sy+11);ctx.stroke();ctx.font='bold 11px system-ui';ctx.textAlign='left';ctx.strokeStyle=mapBg;ctx.lineWidth=4;ctx.strokeText('RX',sx+12,sy+4);ctx.fillStyle=accent;ctx.fillText('RX',sx+12,sy+4)}
     if(this.opts.trail&&Array.isArray(this.trail)&&this.trail.length>1){let segment=[];for(const p of this.trail){if(segment.length&&p.time-segment.at(-1).time>90){this.line(segment.map(q=>[q.lat,q.lon]),accent,2);segment=[]}segment.push(p)}this.line(segment.map(q=>[q.lat,q.lon]),accent,2)}
     this.targets=[];

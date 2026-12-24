@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.3.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.4.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 ## Quick start (demo, any computer)
 
@@ -52,7 +52,7 @@ sudo systemctl restart skyscope1090
 sudo bash uninstall.sh
 ```
 
-For an update from a Git clone, pull the new version and rerun the installer. Preserve your existing options (such as `--data-dir`, retention, station coordinates and LAN/port settings) as needed. To migrate v0.1.0 from port 8088 to 8089:
+For an update from a Git clone, pull the new version and rerun the installer. Preserve your existing options (such as `--data-dir`, `--terrain-file`, retention, station coordinates and LAN/port settings) as needed. To migrate v0.1.0 from port 8088 to 8089:
 
 ```sh
 git pull --ff-only
@@ -71,9 +71,56 @@ Open the new port in your browser. The previous installation can be updated even
 - Live aircraft overview: callsign, ICAO, source, registration/type when included by decoder, baro/GNSS altitude, ground speed, V/S, track, squawk, range, RSSI, messages and age. Click headers to sort; search, filter sources, optionally restrict to position-bearing airplanes; select a row or map symbol. Both valid positions and aircraft without a position are counted. The recent-aircraft view excludes explicit message ages beyond 60 seconds.
 - ADS-B, MLAT, Mode-S, TIS-B, ADS-R, ADS-C and unknown/other sources; color-coded symbols, receiver-centered range rings and session-only track for selected aircraft. For older decoders with no source metadata, a position alone is not treated as proof of ADS-B. Unknown sources remain visible and filterable. Aircraft with reported position age above 60 seconds are not plotted; no artificial locations.
 - Live receiver gain (reported dB value, where available), messages/s and local messages above −3 dBFS, plus mean/peak signal and noise where supplied. 1/5/15 minute and since-start statistics. No gain changes are made.
+- Optional HeyWhatsThat terrain-based line-of-sight contours on both the live radar and Analytics coverage map, using a local `upintheair.json`; choose all contours, a single altitude, or off.
 - Receiver Analytics: background recording of receiver statistics, gain change log, time-series charts, coverage heatmap and 360° range plot by altitude band and position source, with CSV export.
 - Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. Automatic colors are bright turquoise (ADS-B) and amber (MLAT) in dark mode, and deep teal and burnt orange respectively in light mode. Choosing a custom source color in Setup disables automatic contrast for that source; re-enable its checkbox to restore it. Existing non-default color choices are preserved. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
 - Interactive vector or raster map with zoom, pan, fit, home, and readable attribution. A geographic grid is available offline; unavailable tiles do not block access to receiver data. Live status reports missing/stale aircraft and labels stale statistics. Map view uses a simplified Mercator projection, not a navigation product.
+
+## Terrain-based range outlines (HeyWhatsThat)
+
+SkyScope can overlay theoretical terrain/line-of-sight contours from [HeyWhatsThat](https://www.heywhatsthat.com/) in both Airspace and the Analytics coverage heatmap. The **Terrain** selector in the map legend offers all available altitude contours, individual altitudes or Off; **Fit terrain** zooms to the visible contours. Colors and dashed outlines are theme-aware; altitudes follow the aviation/metric unit switch. The layer is independent of ordinary distance rings, aircraft colors and recorded coverage filters, and works over vector, raster and the offline grid. Demo mode uses clearly marked synthetic contours and never reads the real terrain file.
+
+### Reuse an existing file
+
+If you already use terrain outlines with tar1090 or SkyAware, SkyScope automatically looks for a local file in this order:
+
+1. Explicit `--terrain-file /absolute/path/upintheair.json` (or `SKYSCOPE_TERRAIN_FILE`).
+2. `/etc/skyscope1090/upintheair.json` (recommended, persists across upgrades).
+3. `upintheair.json` beside `server.py` (manual startup) or in the selected decoder JSON directory.
+4. `/usr/local/share/tar1090/html/upintheair.json`, then the SkyAware and dump1090-fa / mutability HTML directories.
+
+For a separate tar1090 instance or multiple receivers on one system, explicitly select the correct file or copy it to SkyScope's own config directory. The explicit source takes precedence even if unavailable; a malformed preferred file does not silently fall back to another receiver's geometry. For example, on a systemd installation:
+
+```sh
+sudo install -m 0644 /usr/local/share/tar1090/html/upintheair.json /etc/skyscope1090/upintheair.json
+```
+
+Alternatively name a readable path outside protected home directories during installation: `sudo bash install.sh --lan --port 8089 --terrain-file /path/to/upintheair.json`. Preserve the option on upgrades. Only SkyScope files/configuration are changed.
+
+### Generate your own contour
+
+1. Visit [HeyWhatsThat](https://www.heywhatsthat.com/), choose **New panorama**, and enter your antenna's location and elevation accurately, including mounting height. Check the panorama's privacy setting; it need not be public. The service receives the location you enter.
+2. Once the panorama is ready, copy its view ID from the panorama link (the value after `?view=`).
+3. Download a file for the desired altitudes (in metres). For example, 3,048 / 6,096 / 9,144 / 12,192 m correspond to 10,000 / 20,000 / 30,000 / 40,000 ft. The example uses a refraction factor of 0.25 as a modeling assumption; adjust it according to your requirements.
+
+Run from the SkyScope source directory on the receiver, replacing `YOUR_ID` locally:
+
+```sh
+ID=YOUR_ID
+TMP=$(mktemp)
+curl --fail --location --max-time 120 \
+  "https://www.heywhatsthat.com/api/upintheair.json?id=${ID}&refraction=0.25&alts=3048,6096,9144,12192" \
+  -o "$TMP" &&
+python3 terrain.py "$TMP" &&
+sudo install -m 0644 "$TMP" /etc/skyscope1090/upintheair.json
+rm -f "$TMP"
+```
+
+The existing file is replaced only if the downloaded file passes validation. Reload the browser; no decoder or SkyScope restart is necessary when changing the local JSON file. The map will display a missing/invalid-file state rather than fake a contour. The local read-only endpoint `/upintheair.json` serves only normalized geometry/altitude and, where available, panorama coordinates. The file and panorama ID are never bundled or committed to GitHub. Terrain data may reveal your receiving location; keep it on a trusted network. Respect the provider's terms and attribution. SkyScope does not submit your receiver coordinates or issue automatic requests to HeyWhatsThat.
+
+### Interpretation
+
+The terrain outline is a **modelled geometric visibility limit**, not a guaranteed 1090 MHz reception boundary. Antenna gain/pattern, local obstacles, buildings/trees, atmospheric conditions, installation accuracy and receiver sensitivity can all affect actual coverage. Receiver Analytics shows sampled decoder positions, separately from this theoretical layer. When the file includes panorama coordinates, SkyScope hides its contours if the configured/displayed receiver is more than 10 km away; otherwise verify the source manually. The check is only a guard against accidentally selecting another station's file, not a validation of antenna height or exact location. The importer accepts the HeyWhatsThat `rings[].alt` (metres) and `rings[].points` ([latitude, longitude]) format with a 4 MiB limit, up to 24 contours and 40,000 total points, and rejects broken or incomplete contours.
 
 ## Receiver Analytics
 
@@ -170,7 +217,7 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 bash -n install.sh uninstall.sh
 ```
 
-Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
+Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. The optional `tests/browser_terrain.py` starts a temporary local server with a synthetic terrain file and tests actual Canvas rendering, vector integration, unit/theme changes, analytics, site mismatch and error states. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
 
 ### Project structure
 
@@ -178,6 +225,7 @@ Node 20+ is only required for development tests. CI runs automatically on GitHub
 web/           HTML, CSS, ES modules, map renderer and demo data
 server.py      read-only decoder HTTP server (stdlib)
 analytics.py   local SQLite receiver history and coverage aggregation
+terrain.py     local terrain validation/discovery and CLI checker
 install.sh     optional systemd installation
 portcheck.py   preflight port and service readiness checks
 fetch_maplibre.py  verified optional local MapLibre bundle
