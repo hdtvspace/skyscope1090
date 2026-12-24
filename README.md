@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.4.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.4.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 ## Quick start (demo, any computer)
 
@@ -103,18 +103,15 @@ Alternatively name a readable path outside protected home directories during ins
 2. Once the panorama is ready, copy its view ID from the panorama link (the value after `?view=`).
 3. Download a file for the desired altitudes (in metres). For example, 3,048 / 6,096 / 9,144 / 12,192 m correspond to 10,000 / 20,000 / 30,000 / 40,000 ft. The example uses a refraction factor of 0.25 as a modeling assumption; adjust it according to your requirements.
 
-Run from the SkyScope source directory on the receiver, replacing `YOUR_ID` locally:
+With v0.4.1 or later installed, run the included importer from any directory:
 
 ```sh
-ID=YOUR_ID
-TMP=$(mktemp)
-curl --fail --location --max-time 120 \
-  "https://www.heywhatsthat.com/api/upintheair.json?id=${ID}&refraction=0.25&alts=3048,6096,9144,12192" \
-  -o "$TMP" &&
-python3 terrain.py "$TMP" &&
-sudo install -m 0644 "$TMP" /etc/skyscope1090/upintheair.json
-rm -f "$TMP"
+sudo /opt/skyscope1090/upintheair.sh
 ```
+
+Enter your panorama ID when prompted. On a source checkout, use `sudo sh /path/to/skyscope1090/upintheair.sh`. You can also specify the ID as the first argument and, optionally, a custom absolute output file as the second (for an explicit `--terrain-file` configuration). The default destination is `/etc/skyscope1090/upintheair.json`. The shipped script is POSIX shell compatible, uses the four altitude levels above, and requires Python 3 and curl.
+
+If validation fails, the importer prints the precise error and retains the private temporary download for troubleshooting. Check it with `python3 /opt/skyscope1090/terrain.py /path/to/download`; remove the temporary file when finished. Do not post private panorama IDs or coordinates in issue reports. The validator supports the real HeyWhatsThat API's altitude strings (such as `"3048"`) as well as numeric values.
 
 The existing file is replaced only if the downloaded file passes validation. Reload the browser; no decoder or SkyScope restart is necessary when changing the local JSON file. The map will display a missing/invalid-file state rather than fake a contour. The local read-only endpoint `/upintheair.json` serves only normalized geometry/altitude and, where available, panorama coordinates. The file and panorama ID are never bundled or committed to GitHub. Terrain data may reveal your receiving location; keep it on a trusted network. Respect the provider's terms and attribution. SkyScope does not submit your receiver coordinates or issue automatic requests to HeyWhatsThat.
 
@@ -214,7 +211,7 @@ Known aircraft snapshots are retained if polling temporarily fails, but flagged 
 ```sh
 node --test tests/*.test.mjs
 python3 -m unittest discover -s tests -p 'test_*.py'
-bash -n install.sh uninstall.sh
+bash -n install.sh && bash -n uninstall.sh && sh -n upintheair.sh
 ```
 
 Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. The optional `tests/browser_terrain.py` starts a temporary local server with a synthetic terrain file and tests actual Canvas rendering, vector integration, unit/theme changes, analytics, site mismatch and error states. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
@@ -226,6 +223,7 @@ web/           HTML, CSS, ES modules, map renderer and demo data
 server.py      read-only decoder HTTP server (stdlib)
 analytics.py   local SQLite receiver history and coverage aggregation
 terrain.py     local terrain validation/discovery and CLI checker
+upintheair.sh  validated HeyWhatsThat download and atomic installation
 install.sh     optional systemd installation
 portcheck.py   preflight port and service readiness checks
 fetch_maplibre.py  verified optional local MapLibre bundle

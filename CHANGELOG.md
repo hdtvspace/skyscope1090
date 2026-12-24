@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — HeyWhatsThat import hotfix
+
+- Accept the live HeyWhatsThat API's decimal-string altitudes, as well as numeric altitudes in existing local exports; normalize them to numbers in the API response. Coordinate and file limits still apply.
+- Ship an executable, working-directory-independent `upintheair.sh` importer. Validate downloads before atomic replacement; keep failed downloads for local troubleshooting and show a specific validation error.
+- Add parser, HTTP and shell regression tests. No receiver configuration or history changes.
+
 ## 0.4.0 — terrain-based range outlines
 
 - Add local HeyWhatsThat JSON import and an independent terrain layer on Airspace and Receiver Analytics. Select individual altitude contours, all heights or Off, and fit their extent.

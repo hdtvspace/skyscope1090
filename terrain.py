@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 
 MAX_TERRAIN_BYTES = 4 * 1024 * 1024
@@ -21,6 +22,19 @@ def valid_number(x, low, high):
     return type(x) in (int, float) and low <= x <= high and math.isfinite(x)
 
 
+def normalize_altitude(value):
+    # The live HeyWhatsThat API returns altitudes as decimal strings (e.g. "3048").
+    # Local/legacy exports may use JSON numbers. Do not coerce arbitrary values.
+    if isinstance(value, str) and len(value) <= 64 and re.fullmatch(
+            r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', value):
+        value = float(value)
+        if math.isfinite(value) and value.is_integer() and -500 <= value <= 60000:
+            value = int(value)
+    if not valid_number(value, -500, 60000):
+        raise ValueError('Altitude must be a finite number in metres (-500 to 60000)')
+    return value
+
+
 def coordinate(lat, lon):
     return valid_number(lat, -90, 90) and valid_number(lon, -180, 180)
 
@@ -34,25 +48,29 @@ def normalize_terrain(raw):
         raise ValueError('Expected 1–24 terrain rings')
     normalized = []
     total = 0
-    for ring in rings:
-        if not isinstance(ring, dict) or not valid_number(ring.get('alt'), -500, 60000):
-            raise ValueError('Invalid terrain altitude')
+    for index, ring in enumerate(rings, start=1):
+        if not isinstance(ring, dict):
+            raise ValueError(f'Ring {index}: expected JSON object')
+        try:
+            altitude = normalize_altitude(ring.get('alt'))
+        except ValueError as exc:
+            raise ValueError(f'Ring {index}: {exc}') from exc
         points = ring.get('points')
         if not isinstance(points, list):
-            raise ValueError('Invalid terrain points')
+            raise ValueError(f'Ring {index}: expected points array')
         if not points:  # provider may have no contour at a requested altitude
             continue
         total += len(points)
         if not 3 <= len(points) <= MAX_POINTS or total > MAX_TOTAL_POINTS:
-            raise ValueError('Terrain point limit exceeded or incomplete contour')
+            raise ValueError(f'Ring {index}: point limit exceeded or incomplete contour')
         clean = []
-        for point in points:
+        for point_index, point in enumerate(points, start=1):
             if not isinstance(point, list) or len(point) < 2 or not coordinate(*point[:2]):
-                raise ValueError('Invalid terrain coordinate')
+                raise ValueError(f'Ring {index}, point {point_index}: invalid latitude or longitude')
             clean.append(point[:2])
         if len(set(map(tuple, clean))) < 3:
-            raise ValueError('Degenerate terrain contour')
-        normalized.append({'alt': ring['alt'], 'points': clean})
+            raise ValueError(f'Ring {index}: degenerate terrain contour')
+        normalized.append({'alt': altitude, 'points': clean})
     if not normalized:
         raise ValueError('No terrain contours available')
     result = {'rings': sorted(normalized, key=lambda ring: ring['alt'])}
@@ -96,7 +114,7 @@ def main():
     try:
         data = read_terrain(args.file)
     except (OSError, ValueError, UnicodeError, OverflowError, RecursionError) as exc:
-        parser.exit(1, f'Terrain file not usable: {type(exc).__name__}\n')
+        parser.exit(1, f'Terrain file not usable: {type(exc).__name__}: {exc}\n')
     print(f"Valid terrain file: {len(data['rings'])} contours; "
           + ', '.join(f"{r['alt']} m" for r in data['rings']))
 
