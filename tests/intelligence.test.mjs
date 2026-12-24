@@ -1,0 +1,108 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {estimateLeg,aircraftName,airportFlag,SelectionLookup} from '../web/intelligence.mjs';
+import {demo,demoDetails} from '../web/demo.mjs';
+import {RadarMap} from '../web/map.mjs';
+import {normalize,converted} from '../web/core.mjs';
+
+const from={lat:50,lon:7}, to={lat:49,lon:7,iata:'XYZ'};
+const route={status:'probable',stops:[from,to]};
+const plane={hex:'AAAAAA',flight:'XYZ101',position:true,lat:49.9,lon:7,track:180,seen_pos:1,gs:200};
+const now=Date.UTC(2026,1,1,23,55);
+
+test('great circle to the destination and rough UTC estimate use knots',()=>{
+  const leg=estimateLeg(plane,{route},true,0,now);
+  assert.ok(Math.abs(leg.km-100.075)<.01);
+  assert.ok(Math.abs(converted(leg.km,'dist',false)-54.04)<.02);
+  assert.equal(leg.eta.toISOString().slice(0,16),'2026-02-02T00:11');
+  assert.deepEqual(leg.points.at(-1),[to.lat,to.lon]);
+  assert.deepEqual(leg.points[0],[plane.lat,plane.lon]);
+  assert.equal(estimateLeg({...plane,gs:0},{route},true).eta,null);
+  assert.equal(estimateLeg({...plane,gs:null},{route},true).eta,null);
+  assert.equal(estimateLeg({...plane,gs:1700},{route},true).eta,null);
+});
+
+test('suppress predictions for stale fixes, dubious, ambiguous or multi-stop routes',()=>{
+  for(const leg of [
+    estimateLeg(plane,{route},false),
+    estimateLeg(plane,{route},true,30),
+    estimateLeg(plane,{route,updated:1},true),
+    estimateLeg({...plane,position:false},{route},true),
+    estimateLeg({...plane,altitude:'ground'},{route},true),
+    estimateLeg({...plane,seen_pos:null},{route},true),
+    estimateLeg({...plane,track:0},{route},true),
+    estimateLeg({...plane,lon:40},{route},true),
+    estimateLeg(plane,{route:{status:'ambiguous'}},true),
+    estimateLeg(plane,{route:{...route,stops:[{},to]}},true),
+    estimateLeg(plane,{route:{...route,stops:[from,to,from]}},true)
+  ]){
+    assert.equal(leg.points,undefined);
+    assert.equal(leg.eta,undefined);
+    assert.equal(leg.km,undefined);
+  }
+  assert.ok(estimateLeg({...plane,track:0},{route},true).mismatch);
+});
+
+test('demo traffic has a direct, multi-leg and unknown example without lookups',()=>{
+  const planes=demo(1234).aircraft.aircraft.map(a=>normalize(a,null));
+  const [multi,unknown,direct]=planes;
+  assert.equal(demoDetails(multi).route.stops.length,4);
+  assert.equal(demoDetails(unknown).route.status,'unknown');
+  const data=demoDetails(direct);
+  assert.equal(estimateLeg(direct,data,true).to.icao,'GCLP');
+  assert.equal(aircraftName(direct,data),'Airbus A321neo');
+  assert.equal(aircraftName({...direct,desc:'Receiver description'},data),'Receiver description');
+  assert.equal(aircraftName(direct,{maker:'Airbus',model:'A-321neo'}),'Airbus A321neo');
+  assert.equal(aircraftName({t:'B789'},{maker:'Boeing'}),'Boeing 787-9');
+  assert.equal(aircraftName({t:'A20N'},{}),'Airbus A320neo');
+  assert.equal(airportFlag('DE'),'🇩🇪');
+  assert.equal(airportFlag('<x>'),'');
+});
+
+test('only the current selection can populate the card, including a callsign change',async()=>{
+  const pending=[], requests=[];
+  let changes=0;
+  const local=new SelectionLookup(url=>{
+    requests.push(url);
+    return new Promise(resolve=>pending.push(resolve));
+  },()=>changes++);
+  assert.equal(local.read(plane).status,'loading');
+  local.read(plane);
+  const next={...plane,flight:'XYZ102'};
+  local.read(next);
+  assert.deepEqual(requests,['api/intelligence?hex=AAAAAA','api/intelligence?hex=AAAAAA']);
+  pending[1]({hex:next.hex,flight:next.flight,route});
+  pending[0]({hex:plane.hex,flight:plane.flight});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(changes,1);
+  assert.equal(local.read(next).flight,'XYZ102');
+  local.read(plane);
+  pending[2]({hex:plane.hex,flight:'XYZ999'});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(local.read(plane).status,'changed');
+  local.read(next);
+  local.reset();
+  pending[3]({});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(changes,2);
+});
+
+test('dashed map overlay respects selection, visibility, setup and world wrap',()=>{
+  const segments=[],dashes=[];
+  const ctx={save(){},restore(){},beginPath(){},stroke(){},moveTo(x,y){segments.push(['M',x,y])},
+    lineTo(x,y){segments.push(['L',x,y])},setLineDash(v){dashes.push(v)},arc(){},fill(){},strokeText(){},fillText(){}};
+  const map=Object.assign(Object.create(RadarMap.prototype),{
+    ctx,selected:plane.hex,opts:{routeLine:true},planes:[plane],zoom:3,center:[0,0],w:900,h:600,
+    root:{clientWidth:900,clientHeight:600},request(){},
+    leg:{hex:plane.hex,to,points:[[2,179],[2,-179],[2,-178]]}
+  });
+  map.drawLeg('#fff','#123');
+  assert.deepEqual(segments.map(p=>p[0]),['M','M','L']);
+  assert.deepEqual(dashes,[[8,7],[]]);
+  map.fitLeg();
+  assert.ok(Math.abs(map.center[1])>175);
+  map.opts.routeLine=false;map.drawLeg('#fff','#123');
+  map.opts.routeLine=true;map.planes=[];map.drawLeg('#fff','#123');
+  map.planes=[plane];map.selected=null;map.drawLeg('#fff','#123');
+  assert.equal(segments.length,3);
+});

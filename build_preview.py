@@ -10,9 +10,12 @@ parser.add_argument('output', nargs='?', default='SkyScope1090-Preview.html')
 args = parser.parse_args()
 web = root / 'web'
 html = (web/'index.html').read_text()
+html = html.replace('href="LICENSE"', 'href="https://github.com/hdtvspace/skyscope1090/blob/main/LICENSE"')
+html = html.replace('href="THIRD_PARTY_NOTICES.md"', 'href="https://github.com/hdtvspace/skyscope1090/blob/main/THIRD_PARTY_NOTICES.md"')
+html = html.replace('<head>', '<head>\n<!--\n'+(root/'LICENSE').read_text()+'-->')
 css = (web/'style.css').read_text()
 modules = []
-for name in ('core','vector','aircraft','map','demo','terrain','app'):
+for name in ('core','vector','aircraft','intelligence','map','demo','terrain','app'):
     source=(web/(name+'.mjs')).read_text()
     source=re.sub(r'^import .*?;\n', '', source, flags=re.M)
     source=re.sub(r'^export ', '', source, flags=re.M)

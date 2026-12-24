@@ -1,15 +1,26 @@
 #!/usr/bin/env bash
 # Installs/reinstalls SkyScope only. Does not stop or edit any decoder or feeder.
 set -euo pipefail
-[[ $EUID -eq 0 ]] || { echo 'Run with sudo: sudo bash install.sh [--lan] [--port PORT] [--data-dir DIR] [--terrain-file FILE] [--analytics-days N] [--coverage-days N] [--no-analytics]' >&2; exit 1; }
+[[ $EUID -eq 0 ]] || { echo 'Run with sudo: sudo bash install.sh [--lan] [--port PORT] [--data-dir DIR] [--terrain-file FILE] [--analytics-days N] [--coverage-days N] [--no-analytics] [--no-intelligence-update] or sudo bash install.sh --upgrade' >&2; exit 1; }
 BASE="$(cd -- "$(dirname -- "$0")" && pwd)"
 host=127.0.0.1; port=8089; data_dir=''; analytics_days=30; coverage_days=7; analytics_enabled=1; station_lat=''; station_lon=''; terrain_file=''
+upgrade=0; intelligence_update=1
+if [[ "${1:-}" == --upgrade ]]; then
+    [[ $# == 1 && -f /etc/skyscope1090/server.env ]] || { echo 'Use --upgrade alone with an existing SkyScope installation.' >&2; exit 2; }
+    # Read only the listener fields for preflight, never execute the environment file.
+    host=$(sed -n 's/^SKYSCOPE_HOST=//p' /etc/skyscope1090/server.env)
+    port=$(sed -n 's/^SKYSCOPE_PORT=//p' /etc/skyscope1090/server.env)
+    [[ "$host" == 0.0.0.0 || "$host" == 127.0.0.1 ]] || { echo 'Unsupported bind address in server.env.' >&2; exit 2; }
+    upgrade=1
+    shift
+fi
 while (( $# )); do case "$1" in
  --lan) host=0.0.0.0; shift;;
  --port) [[ $# -ge 2 ]] || exit 2; port="$2"; shift 2;;
  --data-dir) [[ $# -ge 2 ]] || exit 2; data_dir="$2"; shift 2;;
  --analytics-days) [[ $# -ge 2 ]] || exit 2; analytics_days="$2"; shift 2;;
  --coverage-days) [[ $# -ge 2 ]] || exit 2; coverage_days="$2"; shift 2;;
+ --no-intelligence-update) intelligence_update=0; shift;;
  --no-analytics) analytics_enabled=0; shift;;
  --terrain-file) [[ $# -ge 2 ]] || exit 2; terrain_file="$2"; shift 2;;
  --station-lat) [[ $# -ge 2 ]] || exit 2; station_lat="$2"; shift 2;;
@@ -45,15 +56,17 @@ if ! python3 "$BASE/portcheck.py" --host "$host" --port "$port" --service-pid "$
     exit 1
 fi
 install -d -m 0755 /opt/skyscope1090/web /etc/skyscope1090
-install -m 0644 "$BASE/server.py" "$BASE/analytics.py" "$BASE/terrain.py" /opt/skyscope1090/
+install -m 0644 "$BASE/server.py" "$BASE/analytics.py" "$BASE/terrain.py" "$BASE/standing_data.py" "$BASE/intelligence.py" "$BASE/LICENSE" "$BASE/THIRD_PARTY_NOTICES.md" /opt/skyscope1090/
 install -m 0755 "$BASE/upintheair.sh" /opt/skyscope1090/upintheair.sh
-for asset in index.html style.css app.mjs core.mjs map.mjs aircraft.mjs demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
+for asset in index.html style.css app.mjs core.mjs map.mjs aircraft.mjs intelligence.mjs demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
 # Optional vector engine: verified local JS/CSS, no npm or browser CDN.
 # If offline or blocked, do not prevent an otherwise working installation.
 if ! python3 "$BASE/fetch_maplibre.py" --dest /opt/skyscope1090/web/vendor; then
     echo 'MapLibre could not be installed; raster and offline maps remain available. Retry the installer when online.' >&2
 fi
+if (( ! upgrade )); then
 cat > /etc/skyscope1090/server.env <<ENV
+SKYSCOPE_INTELLIGENCE_UPDATE=$intelligence_update
 SKYSCOPE_HOST=$host
 SKYSCOPE_PORT=$port
 SKYSCOPE_DATA_DIR=$data_dir
@@ -65,6 +78,7 @@ SKYSCOPE_COVERAGE_DAYS=$coverage_days
 SKYSCOPE_STATION_LAT=$station_lat
 SKYSCOPE_STATION_LON=$station_lon
 ENV
+fi
 chmod 0600 /etc/skyscope1090/server.env
 cat > /etc/systemd/system/skyscope1090.service <<'SERVICE'
 [Unit]
@@ -76,6 +90,8 @@ Type=simple
 DynamicUser=yes
 StateDirectory=skyscope1090
 StateDirectoryMode=0700
+Environment=SKYSCOPE_INTELLIGENCE_DB=/var/lib/skyscope1090/aircraft.sqlite3
+Environment=SKYSCOPE_INTELLIGENCE_UPDATE=1
 EnvironmentFile=/etc/skyscope1090/server.env
 ExecStart=/usr/bin/python3 /opt/skyscope1090/server.py
 Restart=on-failure

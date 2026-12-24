@@ -1,0 +1,79 @@
+# SkyScope 1090 · data sources and third-party notices
+
+SkyScope 1090 contributors license the application code and original aircraft symbols
+under the [MIT License](LICENSE). Keep the copyright and permission notice with
+copies of the software. Each external source retains its own terms. An open data
+license alone does not grant unlimited access to a hosted API, map style or tile service.
+
+## Aircraft Intelligence
+
+- [Virtual Radar Server Standing Data](https://github.com/vradarserver/standing-data)
+  by the VRS community. The public schema-01 CSV files for aircraft, model types,
+  airlines, airports and callsign routes carry the
+  [CC0 1.0 Universal dedication](https://github.com/vradarserver/standing-data/blob/main/LICENSE).
+  See the [CC0 summary](https://creativecommons.org/publicdomain/zero/1.0/).
+  SkyScope creates local SQLite tables from selected columns. Common type
+  codes also have local family labels based on the public VRS model table. The
+  [aircraft subset](https://github.com/vradarserver/standing-data/tree/main/aircraft/schema-01)
+  excludes PlaneBase records. The
+  [route schema](https://github.com/vradarserver/standing-data/tree/main/routes/schema-01)
+  describes normalization and limitations of callsign matching.
+- [OurAirports](https://ourairports.com/data/) releases its airport data to the
+  public domain. The optional airports.csv supplement fills missing names,
+  locations, IATA codes and coordinates using an exact ICAO match. No warranties
+  of accuracy or suitability are provided. The synthetic demo uses rounded public
+  airport coordinates and invented aircraft identities.
+- [readsb](https://github.com/wiedehopf/readsb) and
+  [dump1090-fa](https://github.com/flightaware/dump1090) are separately installed
+  decoders. The local decoder may supply registration, type, description or
+  other information from a separately licensed database. For example, the
+  [Mictronics Aircraft Database](https://github.com/Mictronics/aircraft-database)
+  is available under the [Open Data Commons Attribution License](https://github.com/Mictronics/aircraft-database/blob/main/LICENSE).
+  [tar1090-db](https://github.com/wiedehopf/tar1090-db) is another distribution
+  path for Mictronics data. Preserve required credits for your own decoder sources,
+  including when sharing exports. SkyScope does not install these databases.
+
+The VRS ZIP and OurAirports CSV are bulk downloads. The local cache, receiver JSON,
+analytics history and terrain file are excluded from the software distribution.
+Aircraft lookups send no callsigns, ICAO addresses or positions to a data provider.
+Routes are possible matches. The destination line and ETA are SkyScope calculations.
+Use this information for receiver monitoring only.
+
+## Map rendering and layers
+
+- [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) v5.24.2,
+  copyright (c) 2023, MapLibre contributors, BSD-3-Clause. The optional installer
+  verifies the npm archive and installs the complete upstream LICENSE.txt as
+  web/vendor/maplibre-LICENSE.txt. It includes notices for earlier Mapbox GL JS
+  code, Evan Wallace and Mike Bostock. The installed server exposes the file
+  at /vendor/maplibre-LICENSE.txt. Keep this file with any redistributed bundle.
+- [OpenFreeMap](https://openfreemap.org/quick_start/) provides the default vector
+  basemap. Its visible credits include OpenFreeMap, © OpenMapTiles and data from
+  OpenStreetMap. Custom servers may require additional attribution.
+- [OpenMapTiles](https://openmaptiles.org/) credits MapTiler.com and OpenMapTiles
+  contributors. Its [license](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md)
+  covers code under BSD-3-Clause and cartographic design under CC BY 4.0.
+  Keep the linked map credit. Check separate terms for styles, fonts, sprites,
+  datasets and hosting.
+- [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+  OpenStreetMap data is available under the Open Database License (ODbL).
+  The public raster layer is subject to the
+  [OSMF tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
+  Do not bulk download tiles or prefetch for offline use.
+- [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer)
+  requires permitted access. The map displays Powered by Esri and service credits.
+  Review [interactive map attribution](https://developers.arcgis.com/documentation/esri-and-data-attribution/interactive-maps/)
+  and [data terms](https://www.esri.com/en-us/legal/terms/data-attributions)
+  for your use and coverage.
+- [openAIP](https://www.openaip.net/) aviation tiles require an authorized key,
+  provider attribution and compliance with the applicable [API terms](https://docs.openaip.net/).
+- Weather data by [RainViewer](https://www.rainviewer.com/). Keep the visible
+  credit and link. The [public API guidance](https://www.rainviewer.com/api.html)
+  covers personal, educational and small community use. Verify separate terms
+  before commercial or high-volume use.
+- [HeyWhatsThat](https://www.heywhatsthat.com/) supplies terrain-based line-of-sight
+  estimates if the operator imports a panorama. Keep the provider credit. Obtain
+  permission for any redistribution and avoid publishing receiver coordinates or IDs.
+
+These are independent projects. No affiliation or endorsement is implied. Check
+current provider terms before distributing data or operating a public instance.

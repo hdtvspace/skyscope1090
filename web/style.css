@@ -94,3 +94,71 @@ body.kiosk .map{height:100%;min-height:0}
 .symbol-preview canvas{display:block;max-width:100%;height:auto}
 .symbol-preview figcaption{color:var(--text);font-size:.78rem;line-height:1.2;font-variant-numeric:tabular-nums}
 @media(max-width:540px){.symbol-preview{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Aircraft Intelligence. Keep the header and controls accessible while scrolling. */
+:root{--route-ink:#c6abff}
+:root[data-theme=light]{--route-ink:#6432a2}
+.bottom a,.analysis-footer a,.flight-credits a{color:inherit;text-underline-offset:2px}
+#selectedCard{
+  z-index:4;top:10px;left:58px;width:min(25rem,calc(100% - 72px));
+  max-height:calc(100% - 52px);padding:0;overscroll-behavior:contain;
+  touch-action:pan-y;overflow-wrap:anywhere;line-height:1.35;
+  border-radius:12px;box-shadow:0 12px 30px #0003,0 1px 5px #0002;
+}
+#selectedCard .sel-head{
+  position:sticky;top:0;z-index:1;gap:6px;margin:0;
+  background:var(--panel);padding:11px 13px;border-bottom:1px solid var(--border)
+}
+.sel-head>div{flex:1;min-width:0}
+.sel-head small,.flight-label>span{
+  color:var(--muted);font-size:.68rem;letter-spacing:.1em;
+  font-weight:700;text-transform:uppercase
+}
+#selectedCard .sel-head h3{line-height:1.2;font-size:1.45rem;letter-spacing:.035em}
+.sel-head button{width:30px;height:30px;flex-shrink:0;line-height:1}
+#collapseCard{font-size:1.3rem}
+.flight-type{border-radius:5px;padding:4px 7px;background:var(--panel2);font-weight:700;letter-spacing:.04em}
+.flight-identity{padding:10px 14px;display:grid;gap:2px}
+.flight-identity strong{font-size:1.1rem}
+.flight-identity small,#selectedAirline{color:var(--muted);font-size:.86rem}
+.flight-identity :empty,#routeNote:empty{display:none}
+#selectionConflict,.route-warning{font-weight:650;color:var(--mlat)}
+.flight-route{margin:0 10px;padding:10px;background:var(--panel2);border-radius:9px}
+.flight-label,.flight-estimate,.flight-credits{display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
+.flight-label strong{color:var(--route-ink);font-weight:650;font-size:.8rem}
+#itinerary{margin-top:7px;font-size:.88rem}
+.flight-ends{display:grid;grid-template-columns:minmax(0,1fr) 1.7em minmax(0,1fr);gap:3px}
+.flight-ends strong{display:block;font-size:1.32rem;letter-spacing:.02em}
+.flight-ends small,.flight-ends div span{display:block;color:var(--muted);font-size:.8rem}
+.flight-ends div:last-child{text-align:right}
+.flight-ends small{margin:1px 0 3px;font-variant-numeric:tabular-nums}
+.flight-arrow{font-size:1.42rem;text-align:center;color:var(--route-ink)}
+.flight-stops{padding:7px 0 1px;margin:0;list-style:none;font-size:.81rem}
+.flight-stops li+li{margin-top:3px}
+.flight-estimate{border-top:1px solid var(--border);padding-top:7px;margin-top:8px;font-size:.88rem;font-weight:650;font-variant-numeric:tabular-nums}
+.has-leg:before{display:inline-block;width:19px;border-top:2px dashed var(--route-ink);content:'';margin-right:5px;vertical-align:middle}
+#routeNote:not(:empty){display:block;font-size:.76rem;margin-top:4px}
+#routeNote:not(.route-warning){color:var(--muted)}
+#selectedCard dl{grid-template-columns:repeat(2,minmax(0,1fr));font-variant-numeric:tabular-nums;gap:7px 12px}
+#flightLive{padding:0 14px 11px}
+#moreFlight,.flight-credits{border-top:1px solid var(--border);padding:10px 14px}
+#moreFlight summary{font-weight:600;cursor:pointer;line-height:1.5;font-size:.88rem}
+.flight-credits{font-size:.75rem;color:var(--muted)}
+#selectedCard:not([hidden])~.legend{left:auto;right:10px;max-width:min(330px,calc(100% - 20px))}
+@media(max-width:720px){
+  #selectedCard{left:8px;top:auto;bottom:40px;width:calc(100% - 16px);max-height:min(53%,56dvh)}
+  #selectedCard:not([hidden])~.legend{display:none}
+  #selectedCard .sel-head{padding:7px 10px}
+  .sel-head button{width:34px;height:34px}
+  .flight-identity{padding:7px 12px}
+  .flight-identity strong{font-size:1rem}
+  .flight-route{padding:8px 10px}
+}
+#fitLeg{margin-top:7px;border:1px solid var(--border);background:var(--panel);color:var(--route-ink);font-size:.8rem}
+#fitLeg:hover{border-color:currentColor}
+
+.attribution{z-index:5}
+.attribution.imagery-attribution,.imagery-attribution a{
+  color:#323232;font:12px/1.3 "Avenir Next W00","Helvetica Neue",Helvetica,Arial,sans-serif
+}
+.attribution.imagery-attribution{background:rgb(255 255 255 / 92%)}

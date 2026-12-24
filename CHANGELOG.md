@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — Aircraft Intelligence
+
+- Select an Airspace aircraft or table row to see its identity, available model and engine details, airline, airport codes, countries and intermediate stops. Keep live receiver details accessible in the collapsible card.
+- Show a probable callsign match with a dashed direct-to line, straight-line distance and approximate UTC ETA when justified. Preserve the observed session trail. Suppress misleading estimates for stale, conflicting or ambiguous traffic.
+- Build a local SQLite cache from VRS Standing Data (CC0) and optional OurAirports airport records (public domain). The installed service refreshes daily in the background. There are no external calls on aircraft selection.
+- Add an installer upgrade mode that preserves server.env, an automatic download opt-out, manual offline import, demo itineraries and regression tests.
+- Publish third-party notices alongside the MIT license. Link both from Airspace and Analytics, update map attribution and include upstream license information in the local installation.
+
 ## 0.5.0 — aircraft and helicopter vectors
 
 - Redraw the traffic layer with local, cached vector silhouettes. Differentiate light twins, turboprops, business and regional jets, narrowbody and widebody families, and several rotorcraft configurations.

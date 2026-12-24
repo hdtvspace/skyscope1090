@@ -14,3 +14,9 @@ SkyScope1090-Preview.html
 
 # Receiver-specific terrain (do not commit panorama/location data)
 upintheair.json
+
+# Local bulk downloads and temporary aircraft data
+.standing-*/
+standing-data*.zip
+airports.csv
+*.sqb

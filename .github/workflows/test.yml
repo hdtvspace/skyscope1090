@@ -1,10 +1,15 @@
 name: Test
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -13,4 +18,11 @@ jobs:
           python-version: '3.12'
       - run: node --test tests/*.test.mjs
       - run: python -m unittest discover -s tests -p 'test_*.py'
-      - run: bash -n install.sh uninstall.sh
+      - run: bash -n install.sh && bash -n uninstall.sh && sh -n upintheair.sh
+      - name: Validate public data after importer changes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        run: |
+          if ! git diff --quiet HEAD^ HEAD -- standing_data.py; then
+            python standing_data.py --output "$RUNNER_TEMP/aircraft.sqlite3"
+          fi

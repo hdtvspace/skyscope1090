@@ -59,6 +59,46 @@ export class RadarMap {
     }
     ctx.restore();
   }
+  setLeg(leg){this.leg=leg;this.request()}
+  fitLeg(){
+    if(!this.leg?.points)return;
+    const origin=this.leg.points[0][1];
+    const projected=this.leg.points.map(([lat,lon])=>project(lat,origin+wrap(lon-origin+180,360)-180,0));
+    const xs=projected.map(p=>p[0]),ys=projected.map(p=>p[1]);
+    const west=Math.min(...xs),east=Math.max(...xs),north=Math.min(...ys),south=Math.max(...ys);
+    const w=Math.max(this.root.clientWidth-164,80),h=Math.max(this.root.clientHeight-245,80);
+    const zoom=Math.floor(Math.log2(Math.min(w/Math.max(.0001,east-west),h/Math.max(.0001,south-north))));
+    this.setView(...unproject((west+east)/2,(north+south)/2,0),Math.min(zoom,12));
+  }
+  drawLeg(background,ink){
+    const leg=this.leg, ctx=this.ctx;
+    if(!this.opts.routeLine || !leg?.points || leg.hex!==this.selected ||
+       !this.planes.some(p=>p.hex===leg.hex&&p.position))return;
+    ctx.save();
+    const world=256*2**this.zoom;
+    ctx.beginPath();
+    let last=null;
+    for(const point of leg.points){
+      const xy=this.screen(...point);
+      if(!last||Math.abs(xy[0]-last[0])>world/2)ctx.moveTo(...xy);
+      else ctx.lineTo(...xy);
+      last=xy;
+    }
+    ctx.lineCap='round';
+    ctx.setLineDash([8,7]);
+    ctx.strokeStyle=background;ctx.lineWidth=4;ctx.stroke();
+    ctx.strokeStyle=ink;ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);
+    const [x,y]=last;
+    if(x>-45&&x<this.w+12&&y>-12&&y<this.h+12){
+      ctx.fillStyle=background;
+      ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();ctx.stroke();
+      const label=leg.to.iata||leg.to.icao||leg.to.code;
+      ctx.font='bold 12px system-ui';ctx.textAlign='left';
+      ctx.strokeStyle=background;ctx.lineWidth=4;ctx.strokeText(label,x+10,y+4);
+      ctx.fillStyle=ink;ctx.fillText(label,x+10,y+4);
+    }
+    ctx.restore();
+  }
   setData(planes,station,selected,trail){this.planes=planes;this.station=station;this.selected=selected;this.trail=trail;this.request()}
   setView(lat,lon,z=this.zoom){this.center=[clamp(lat,-85.05,85.05),wrap(lon+180,360)-180];this.zoom=clamp(Math.round(z),2,17);this.request()}
   shift(dx,dy){const [x,y]=project(...this.center,this.zoom);this.center=unproject(x+dx,y+dy,this.zoom);this.request()}
@@ -100,6 +140,7 @@ export class RadarMap {
     this.drawCoverage();
     this.drawTerrain();
     if(this.station){const {lat,lon}=this.station;if(this.opts.rings){const rings=this.opts.metric?[50,100,200,300,400]:[25,50,100,150,200].map(x=>x*1.852);for(let km of rings){let ring=[];for(let a=0;a<=360;a+=4)ring.push(destination(lat,lon,km,a));this.line(ring,accent+'66',1,[5,6]);const p=this.screen(...destination(lat,lon,km,65));if(p[0]>25&&p[0]<w-25&&p[1]>15&&p[1]<h-18){ctx.fillStyle=muted;ctx.font='10px system-ui';ctx.textAlign='center';ctx.fillText(`${Math.round(converted(km,'dist',this.opts.metric))} ${this.opts.metric?'km':'NM'}`,...p)}}}const [sx,sy]=this.screen(lat,lon);ctx.strokeStyle=accent;ctx.fillStyle=mapBg;ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,7,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(sx-11,sy);ctx.lineTo(sx+11,sy);ctx.moveTo(sx,sy-11);ctx.lineTo(sx,sy+11);ctx.stroke();ctx.font='bold 11px system-ui';ctx.textAlign='left';ctx.strokeStyle=mapBg;ctx.lineWidth=4;ctx.strokeText('RX',sx+12,sy+4);ctx.fillStyle=accent;ctx.fillText('RX',sx+12,sy+4)}
+    if(this.leg?.points)this.drawLeg(mapBg,get('--route-ink'));
     if(this.opts.trail&&Array.isArray(this.trail)&&this.trail.length>1){let segment=[];for(const p of this.trail){if(segment.length&&p.time-segment.at(-1).time>90){this.line(segment.map(q=>[q.lat,q.lon]),accent,2);segment=[]}segment.push(p)}this.line(segment.map(q=>[q.lat,q.lon]),accent,2)}
     this.targets=[];
     const aircraft=this.planes.filter(a=>a.position).sort((a,b)=>Number(a.hex===this.selected)-Number(b.hex===this.selected));

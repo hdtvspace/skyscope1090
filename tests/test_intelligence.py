@@ -1,0 +1,185 @@
+"""Synthetic fixtures only. No external service, receiver or database required."""
+from contextlib import closing
+from http.server import ThreadingHTTPServer
+import json
+from pathlib import Path
+import tempfile
+from threading import Thread
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import urlopen
+import zipfile
+
+from intelligence import lookup, normalize_call
+from server import Handler
+import standing_data as sd
+
+
+SOURCES = {
+    'LICENSE': 'CC0 1.0 Universal',
+    'aircraft/schema-01/A/AB/ABC.csv': (
+        'ICAO,Registration,ModelICAO,Manufacturer,Model,YearBuilt,AirlineCode,Operator,SerialNumber\n'
+        'ABCDEF,X-DEMO,TEST,Test,Jet 42,2019,XYZ,Private Person,1234\n'),
+    'airports/schema-01/T/TE.csv': (
+        'Code,Name,ICAO,IATA,Location,CountryISO2,Latitude,Longitude\n'
+        'TEST,"Airport, One",TEST,AAA,Town,DE,52,10\n'
+        'TEST2,Unused,TEST2,XXX,,ZZ,0,0\n'
+        'TWOX,Airport Two,TWOX,,,ES,99,-12\n'),
+    'airlines/schema-01/airlines.csv': (
+        'Code,Name,ICAO,IATA\nXYZ,Example Air,XYZ,X1\nOTH,Other,OTH,AB\n'
+        'ABC,Example Two,ABC,AB\n'),
+    'model-type/schema-01/T.csv': (
+        'ICAO,Manufacturer,Model,Engines,EngineTypeCode,SpeciesCode,IsActive\n'
+        'TEST,Test,Jet 4,2,J,L,1\nTEST,Test,Jet 42,2,J,L,1\n'
+        'TEST,Test,Old,4,P,L,0\nHELI,Example,Helicopter,1,T,H,1\n'),
+    'routes/schema-01/X/XYZ-all.csv': (
+        'Callsign,AirlineCode,AirportCodes\nXYZ1,XYZ,TEST-TWOX\n'
+        'XYZ2,XYZ,TWOX-TEST-TWOX\nXYZ0AB,XYZ,TEST-TWOX\n'
+        'XYZ4,XYZ,TEST-TWOX\nXYZ4,XYZ,TWOX-TEST\nXYZ4,XYZ,TEST-TWOX\n')
+}
+AIRPORTS = ('icao_code,iata_code,name,municipality,iso_country,latitude_deg,longitude_deg,type\n'
+            'TEST,XXX,Other,Other,XX,1,1,large_airport\n'
+            'TWOX,BBB,Backup,Second,ES,24,-14,medium_airport\n')
+
+
+def archive(path, sources):
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        for name, value in sources.items():
+            z.writestr('standing-data-main/' + name,
+                       value.encode('utf-8-sig' if name.endswith('.csv') else 'utf-8'))
+
+
+class StandingDataTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.db = self.root / 'aircraft.sqlite3'
+        self.archive = self.root / 'snapshot.zip'
+        self.extra = self.root / 'airports.csv'
+        self.extra.write_text(AIRPORTS)
+        archive(self.archive, SOURCES)
+        limits = patch.dict(sd.MINIMUM, {name: 1 for name in sd.MINIMUM})
+        limits.start()
+        self.addCleanup(limits.stop)
+        with patch('standing_data.download', side_effect=AssertionError('offline import')):
+            sd.rebuild(self.db, self.archive, self.extra)
+
+    def test_normalization(self):
+        for value, expected in [(' xyz0001 ', ('XYZ', '1')), ('XYZ0000', ('XYZ', '0')),
+                                ('XYZ00AB', ('XYZ', '0AB')), ('X11234', ('X1', '1234')),
+                                ('XYZ12345', None), ('XYZ000ABZ', None), ('DEMO', None),
+                                ('XYZ1!', None), ('X-123', None), (None, None)]:
+            self.assertEqual(normalize_call(value), expected, value)
+
+    def test_exact_target_and_route(self):
+        data = lookup(self.db, {'hex': 'abcdef', 'flight': 'x10001  '})
+        self.assertEqual((data['registration'], data['type'], data['model'], data['year']),
+                         ('X-DEMO', 'TEST', 'Jet 42', '2019'))
+        self.assertEqual((data['engines'], data['engine']), ('2', 'Jet'))
+        route = data['route']
+        self.assertEqual((route['call'], route['airline']), ('XYZ1', 'Example Air'))
+        first, last = route['stops']
+        self.assertEqual((first['name'], first['iata'], first['lat']), ('Airport, One', 'AAA', 52))
+        self.assertEqual((last['name'], last['iata'], last['lat']), ('Airport Two', 'BBB', 24))
+        self.assertNotIn('Private Person', json.dumps(data))
+        self.assertNotIn('Private Person'.encode(), self.db.read_bytes())
+        self.assertEqual(self.db.stat().st_mode & 0o777, 0o600)
+
+    def test_ambiguity_and_conflicts(self):
+        for flight, status in [('XYZ4', 'ambiguous'), ('AB1', 'ambiguous'), ('X-DEMO', 'unknown'),
+                               ('N1234', 'unknown'), ('INVALID!', 'unknown'), ('XYZ2', 'probable')]:
+            route = lookup(self.db, {'flight': flight})['route']
+            self.assertEqual(route['status'], status)
+            if status == 'probable':
+                self.assertEqual([a['code'] for a in route['stops']], ['TWOX', 'TEST', 'TWOX'])
+            else:
+                self.assertNotIn('stops', route)
+        self.assertEqual(lookup(self.db, {'r': 'X-YZ1', 'flight': 'XYZ1'})['route']['status'], 'unknown')
+        data = lookup(self.db, {'hex': '~abcdef', 't': 'TEST'})
+        self.assertFalse(data['registration'])
+        self.assertFalse(data['model'])
+        self.assertEqual(data['engine'], 'Jet')
+        data = lookup(self.db, {'hex': 'ABCDEF', 'r': 'X-NEW', 't': 'HELI'})
+        self.assertTrue(data['conflict'])
+        self.assertEqual((data['registration'], data['model'], data['engine']), ('X-NEW', 'Helicopter', 'Turboshaft'))
+        self.assertIsNone(data['year'])
+
+    def test_failed_import_keeps_previous_cache(self):
+        before = self.db.read_bytes()
+        for bad in [dict(SOURCES, LICENSE='Other terms'),
+                    {k:v for k,v in SOURCES.items() if not k.startswith('routes/')},
+                    {k:v.replace('ICAO,Registration', 'Bad,Registration') for k,v in SOURCES.items()}]:
+            archive(self.archive, bad)
+            with self.assertRaises(ValueError):
+                sd.rebuild(self.db, self.archive)
+            self.assertEqual(self.db.read_bytes(), before)
+        self.assertFalse(list(self.root.glob('.standing-*')))
+
+    def test_refresh_uses_bulk_only_and_keeps_old_readers(self):
+        def bulk(url, target, limit):
+            if url == sd.VRS:
+                archive(target, {k:v.replace('Jet 42', 'Jet 43') for k,v in SOURCES.items()})
+            elif url == sd.AIRPORTS:
+                target.write_text(AIRPORTS)
+            else:
+                self.fail('unexpected URL')
+        with closing(sd.connect_readonly(self.db)) as reader, patch('standing_data.download', side_effect=bulk):
+            sd.rebuild(self.db)
+            self.assertEqual(reader.execute('SELECT model FROM aircraft').fetchone()[0], 'Jet 42')
+            self.assertEqual(lookup(self.db, {'hex':'ABCDEF'})['model'], 'Jet 43')
+
+    def test_invalid_optional_airports_reverts_partial_enrichment(self):
+        def bulk(url, target, limit):
+            if url == sd.VRS:
+                archive(target, SOURCES)
+            else:
+                target.write_text(AIRPORTS + 'incomplete,row')
+        with patch('standing_data.download', side_effect=bulk), patch('builtins.print'):
+            sd.rebuild(self.db)
+        data = lookup(self.db, {'flight': 'XYZ1'})
+        self.assertFalse(data['extra'])
+        self.assertEqual(data['route']['stops'][-1]['iata'], '')
+        self.assertIsNone(data['route']['stops'][-1]['lat'])
+
+    def test_receiver_http_only(self):
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        server.data_dir = self.root
+        server.verbose = False
+        path = self.root / 'aircraft.json'
+        path.write_text(json.dumps({'aircraft': [{'hex': 'abcdef', 'flight': 'XYZ1'}]}))
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = f'http://127.0.0.1:{server.server_port}/'
+        endpoint = base + 'api/intelligence?hex='
+        with urlopen(endpoint+'abcdef') as response:
+            self.assertEqual(json.load(response)['status'], 'disabled')
+        server.intelligence_db = self.db
+        with patch('standing_data.download', side_effect=AssertionError('network on click')):
+            with urlopen(endpoint+'ABCDEF') as response:
+                self.assertEqual(json.load(response)['route']['status'], 'probable')
+                self.assertEqual(response.headers['Cache-Control'], 'no-store')
+        for key, status in [('012345', 404), ('xyz', 400), ('abcdef&hex=123456', 400), ('abcdef&sql=x', 400)]:
+            with self.assertRaises(HTTPError) as err:
+                urlopen(endpoint+key)
+            err.exception.close()
+            self.assertEqual(err.exception.code, status)
+        for key in ['intelligence.py', 'standing_data.py', 'aircraft.sqlite3', 'data/aircraft.sqlite3']:
+            with self.assertRaises(HTTPError) as err:
+                urlopen(base+key)
+            err.exception.close()
+            self.assertEqual(err.exception.code, 404)
+        for key in ['intelligence.mjs', 'LICENSE', 'THIRD_PARTY_NOTICES.md']:
+            with urlopen(base+key) as response:
+                self.assertTrue(response.read())
+        self.db.write_bytes(b'bad cache')
+        with self.assertRaises(HTTPError) as err:
+            urlopen(endpoint+'abcdef')
+        err.exception.close()
+        self.assertEqual(err.exception.code, 503)
+        with urlopen(base+'data/aircraft.json') as response:
+            self.assertEqual(json.load(response)['aircraft'][0]['hex'], 'abcdef')

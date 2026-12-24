@@ -4,6 +4,10 @@ import argparse
 import json
 import mimetypes
 import os
+import re
+import sqlite3
+from intelligence import lookup
+from standing_data import start_updates
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
@@ -14,7 +18,7 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 DECODERS = (Path('/run/readsb'), Path('/run/dump1090-fa'))
 JSON_NAMES = frozenset(('aircraft.json', 'stats.json', 'receiver.json'))
-ASSETS = frozenset(('index.html','style.css','app.mjs','core.mjs','map.mjs','aircraft.mjs','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
+ASSETS = frozenset(('index.html','style.css','app.mjs','core.mjs','map.mjs','aircraft.mjs','intelligence.mjs','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
 MAX_BYTES = 32 * 1024 * 1024
 DEFAULT_PORT = 8089
 mimetypes.add_type('text/javascript', '.mjs')
@@ -48,7 +52,7 @@ def read_snapshots(explicit):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.5.0'
+    server_version = 'SkyScope1090/0.6.0'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -70,6 +74,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
+        if path in ('/LICENSE', '/THIRD_PARTY_NOTICES.md'):
+            try:
+                return self.respond(200, (ROOT / path[1:]).read_bytes(), 'text/plain; charset=utf-8', 'no-cache')
+            except OSError:
+                return self.error_json(404, 'Notice not installed')
         if path == '/upintheair.json':
             try:
                 source = find_terrain(getattr(self.server, 'terrain_file', None),
@@ -84,6 +93,33 @@ class Handler(BaseHTTPRequestHandler):
                 return self.error_json(422, 'Invalid terrain JSON or unsupported contour')
             except OSError:
                 return self.error_json(503, 'Terrain file cannot be read')
+        if path == '/api/intelligence':
+            if len(url.query) > 40:
+                return self.error_json(400, 'Invalid aircraft selection')
+            query = parse_qs(url.query, keep_blank_values=True)
+            keys = query.get('hex', [])
+            if (len(query) != 1 or len(keys) != 1 or
+                    not re.fullmatch('~?[a-fA-F0-9]{6}', keys[0])):
+                return self.error_json(400, 'Invalid aircraft selection')
+            database = getattr(self.server, 'intelligence_db', None)
+            if not database or not database.is_file():
+                status = 'pending' if getattr(self.server, 'updates', False) else 'disabled'
+                return self.respond(200, json.dumps({'status': status}).encode())
+            try:
+                # Read only a currently received target. The request never triggers a download.
+                snapshot = decoder_json(find_data_dir(self.server.data_dir), 'aircraft.json')[1]
+                target = keys[0].upper()
+                planes = snapshot.get('aircraft')
+                if not isinstance(planes, list):
+                    raise ValueError('Missing aircraft list')
+                aircraft = next((p for p in planes if isinstance(p, dict) and
+                                 str(p.get('hex')).upper() == target), None)
+                if not aircraft:
+                    return self.error_json(404, 'Aircraft no longer present')
+                payload = lookup(database, aircraft)
+                return self.respond(200, json.dumps(payload, allow_nan=False).encode())
+            except (OSError, ValueError, OverflowError, sqlite3.Error, TypeError, RecursionError):
+                return self.error_json(503, 'Aircraft details currently unavailable')
         if path == '/api/analytics':
             query = parse_qs(url.query)
             period = query.get('period',['24h'])[0]
@@ -122,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(200, payload, mime + '; charset=utf-8', 'no-cache')
     def log_message(self, fmt, *args):
         # Polling every second per browser should not fill the journal.
-        if self.server.verbose:
+        if self.server.verbose and not self.path.startswith('/api/intelligence'):
             super().log_message(fmt, *args)
 
 def analytics_db_path(configured=None):
@@ -142,6 +178,11 @@ def main():
     p.add_argument('--port', type=int, default=int(os.getenv('SKYSCOPE_PORT', str(DEFAULT_PORT))), help='HTTP port (default: 8089)')
     p.add_argument('--data-dir', default=os.getenv('SKYSCOPE_DATA_DIR'), help='Decoder JSON directory; otherwise auto-detect')
     p.add_argument('--terrain-file', default=os.getenv('SKYSCOPE_TERRAIN_FILE') or None, help='Local upintheair.json path; otherwise auto-detect')
+    p.add_argument('--intelligence-db', type=Path, default=os.getenv('SKYSCOPE_INTELLIGENCE_DB') or None,
+                   help='Local aircraft and route cache (SQLite)')
+    p.add_argument('--update-intelligence', action=argparse.BooleanOptionalAction,
+                   default=os.getenv('SKYSCOPE_INTELLIGENCE_UPDATE', '0') == '1',
+                   help='Refresh local aircraft data daily in the background')
     p.add_argument('--analytics-db', default=os.getenv('SKYSCOPE_ANALYTICS_DB') or None)
     p.add_argument('--analytics-days', type=int, default=int(os.getenv('SKYSCOPE_ANALYTICS_DAYS','30')))
     p.add_argument('--coverage-days', type=int, default=int(os.getenv('SKYSCOPE_COVERAGE_DAYS','7')))
@@ -164,6 +205,13 @@ def main():
     server.data_dir = args.data_dir
     server.terrain_file = args.terrain_file
     server.verbose = args.verbose
+    server.intelligence_db = args.intelligence_db
+    server.updates = args.update_intelligence
+    if server.updates:
+        if not server.intelligence_db:
+            server.server_close()
+            p.error('--update-intelligence requires --intelligence-db')
+        start_updates(server.intelligence_db)
     server.analytics = None
     if not args.no_analytics:
         try:
