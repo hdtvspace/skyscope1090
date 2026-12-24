@@ -32,6 +32,20 @@ with sync_playwright() as p:
     assert page.locator('#adsbColor').input_value() == '#006b63'
     assert page.locator('#mlatAuto').is_checked()
     assert page.locator('#mlatColor').input_value() == '#9a4304'
+    symbols = page.locator('#symbolPreview canvas')
+    assert symbols.count() == 6
+    def icon_pixels():
+        return symbols.evaluate_all('''canvases => canvases.map(canvas => {
+            const {width:w, height:h} = canvas;
+            const rgba=canvas.getContext('2d').getImageData(0,0,w,h).data;
+            return rgba.filter((value,i)=>i%4===3 && value>0).length;
+        })''')
+    before = icon_pixels()
+    assert min(before) > 0 and before[-1] > before[0]
+    page.locator('#iconSize').fill('160')
+    assert all(larger > old for larger, old in zip(icon_pixels(), before))
+    assert page.locator('#iconSizeLabel').inner_text() == '160%'
+    page.locator('#iconSize').fill('100')
     page.locator('#fontSize').fill('15')
     page.locator('#save').click()
     assert not page.locator('#settings').is_visible()

@@ -44,7 +44,7 @@ test('type-specific silhouettes distinguish light aircraft, jets, widebodies and
   assert.ok(sizes.every((size,i)=>i===0||size>sizes[i-1]));
   assert.equal(markerProfile({t:' b789 ',type:'mlat'}).kind,'widebody');
   assert.equal(markerProfile({t:'B748'}).shape,'jumbo');
-  assert.equal(markerProfile({t:'R44'}).shape,'helicopter');
+  assert.equal(markerProfile({t:'R44'}).shape,'lightRotor');
   assert.equal(markerProfile({t:'AT76'}).shape,'turboprop');
   assert.equal(markerProfile({t:'GLID'}).shape,'glider');
   assert.equal(markerProfile({t:'C172'}).shape,'prop');
@@ -62,4 +62,27 @@ test('metadata fallback uses emitter category, not source or speed',()=>{
   assert.equal(markerProfile({type:'A388',category:'A0',gs:500}).kind,'unknown');
   assert.equal(markerProfile({t:'constructor'}).kind,'unknown');
   assert.equal(markerProfile({}).kind,'unknown');
+});
+
+test('planforms distinguish aircraft with similar gross weight but different geometry',()=>{
+  const shape=t=>markerProfile({t}).shape;
+  const shapes=['C172','DA42','PC12','GLID','AT76','A400','C56X','CRJ7','E190',
+    'A320','B738','A21N','A333','B789','A346','MD11','B748','A388'];
+  assert.equal(new Set(shapes.map(shape)).size,shapes.length);
+  assert.equal(shape('MD90'),'rearJet');
+  assert.equal(shape('B38M'),shape('B738'));
+  assert.equal(shape('A35K'),shape('A359'));
+  assert.equal(shape('A20N'),shape('A320'));
+  assert.equal(markerProfile({t:'BE20'}).kind,'turboprop');
+  assert.equal(markerProfile({t:'A388'}).kind,'jumbo');
+});
+test('rotorcraft take precedence over a conflicting category and support A7 fallback',()=>{
+  for(const t of ['R22','R44','EC35','EC45','H145','AS50','EXPL','A139','S92','EC25','H47']){
+    assert.equal(markerProfile({t,category:'A3',type:'mlat'}).kind,'rotorcraft');
+  }
+  assert.equal(markerProfile({t:' ec35 '}).shape,markerProfile({category:'a7'}).shape);
+  const rotorcraft=['R44','EC35','S92','EC25','H47'].map(t=>markerProfile({t}));
+  assert.equal(new Set(rotorcraft.map(p=>p.shape)).size,rotorcraft.length);
+  assert.ok(rotorcraft[0].size<rotorcraft[1].size&&rotorcraft[1].size<rotorcraft[2].size);
+  assert.equal(markerProfile({type:'R44',gs:40}).kind,'unknown');
 });

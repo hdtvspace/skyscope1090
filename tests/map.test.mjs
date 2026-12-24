@@ -32,17 +32,29 @@ test('map draws class-specific sizes, source colors and orientation; no fabricat
       screen:(lat,lon)=>[lon,lat],
     });
     map.draw();
-    assert.equal(paths.length,2);
+    assert.equal(paths.length,3); // two bodies plus the large jet detail layer
     assert.notEqual(paths[0].path.path,paths[1].path.path);
     assert.equal(paths[0].fill,'#006b63');
     assert.equal(paths[1].fill,'#9a4304');
-    assert.deepEqual(scales,[[16/24,16/24],[37/24,37/24]]);
+    assert.deepEqual(scales,[[18/100,18/100],[39/100,39/100]]);
     assert.deepEqual(rotations,[Math.PI/2,Math.PI]);
-    assert.ok(arcs.includes(32*.22)); // heading unavailable: dot
-    assert.ok(arcs.includes(37/2+5)); // selected jumbo ring
+    assert.ok(arcs.includes(33*.22)); // heading unavailable: dot
+    assert.ok(arcs.includes(39/2+5)); // selected jumbo ring
     assert.ok(map.targets.find(t=>t.hex==='JUMBO').radius>map.targets.find(t=>t.hex==='SMALL').radius);
-    assert.equal(labels.find(l=>l.t==='JUMBO').x,150+37/2+4);
+    assert.equal(labels.find(l=>l.t==='JUMBO').x,150+39/2+4);
     assert.equal(map.targets.at(-1).hex,'JUMBO'); // selection rendered on top
+    assert.equal(paths[2].fill,'#ffffff'); // light keyline against dark orange
+    map.planes=[{hex:'HELI',category:'A7',true_heading:45,source:'MLAT',altitude:4000,position:true,lat:50,lon:50}];
+    map.opts={base:'grid',colorMode:'altitude',theme:'dark',iconSize:125};
+    map.draw();
+    assert.equal(paths[3].fill,'#f6c55d');
+    assert.equal(rotations.at(-1),Math.PI/4);
+    assert.deepEqual(scales.at(-1),[26*1.25/100,26*1.25/100]);
+    assert.equal(map.targets[0].radius,26*1.25/2+5);
+    map.planes[0].track=0;
+    map.draw();
+    assert.equal(rotations.at(-1),0); // a northerly track takes precedence over heading
+    assert.strictEqual(paths[3].path,paths[5].path); // reused Path2D
   }finally{
     for(const [k,desc] of Object.entries(previous)){
       if(desc)Object.defineProperty(globalThis,k,desc);else delete globalThis[k];

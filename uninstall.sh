@@ -3,7 +3,7 @@ set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo 'Run with sudo: sudo bash uninstall.sh'; exit 1; }
 systemctl disable --now skyscope1090.service 2>/dev/null || true
 rm -f /etc/systemd/system/skyscope1090.service /etc/skyscope1090/server.env /opt/skyscope1090/server.py /opt/skyscope1090/analytics.py /opt/skyscope1090/terrain.py /opt/skyscope1090/upintheair.sh
-for asset in index.html style.css app.mjs core.mjs map.mjs demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs; do rm -f "/opt/skyscope1090/web/$asset"; done
+for asset in index.html style.css app.mjs core.mjs map.mjs aircraft.mjs demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs; do rm -f "/opt/skyscope1090/web/$asset"; done
 for asset in maplibre-gl.js maplibre-gl.css maplibre-LICENSE.txt .maplibre-version; do rm -f "/opt/skyscope1090/web/vendor/$asset"; done
 rmdir /opt/skyscope1090/web/vendor 2>/dev/null || true
 rmdir /opt/skyscope1090/web /opt/skyscope1090 /etc/skyscope1090 2>/dev/null || true

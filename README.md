@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.4.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.5.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 ## Quick start (demo, any computer)
 
@@ -67,7 +67,7 @@ Open the new port in your browser. The previous installation can be updated even
 - OpenFreeMap vector maps (Positron in light mode, Dark in dark mode by default; several optional styles), plus custom OpenMapTiles-compatible MapLibre style URLs. Existing raster, satellite, weather, aviation and offline maps remain available.
 - Source/altitude coloring switch with a matching legend. Source colors in the table are unchanged. Aircraft symbol size adjusts from 65% to 160% in Setup.
 - Advanced aircraft filters for ICAO type prefix, minimum/maximum altitude, and maximum receiver distance. The filter values retain their physical meaning across unit switches; results apply to the map, list and CSV. Missing values are excluded only when the corresponding filter is active.
-- Aircraft markers have original top-down silhouettes in graduated, fixed screen-pixel sizes: light aircraft, business jets, regional jets/turboprops, narrowbodies, widebodies, jumbos, helicopters and gliders. They turn with reported ground track (or true heading if track is unavailable). Marker size is schematic, not to scale; missing direction is shown as a dot. Colors indicate the data source by default, or altitude bands when enabled.
+- Aircraft and helicopters use original, locally drawn vector silhouettes. The map shows differences in wings, nacelles, tailplanes and rotor layouts. Configure the size from 65% to 160% and preview six examples with your preferred ADS-B and MLAT colors in **Setup → Appearance**.
 - Live aircraft overview: callsign, ICAO, source, registration/type when included by decoder, baro/GNSS altitude, ground speed, V/S, track, squawk, range, RSSI, messages and age. Click headers to sort; search, filter sources, optionally restrict to position-bearing airplanes; select a row or map symbol. Both valid positions and aircraft without a position are counted. The recent-aircraft view excludes explicit message ages beyond 60 seconds.
 - ADS-B, MLAT, Mode-S, TIS-B, ADS-R, ADS-C and unknown/other sources; color-coded symbols, receiver-centered range rings and session-only track for selected aircraft. For older decoders with no source metadata, a position alone is not treated as proof of ADS-B. Unknown sources remain visible and filterable. Aircraft with reported position age above 60 seconds are not plotted; no artificial locations.
 - Live receiver gain (reported dB value, where available), messages/s and local messages above −3 dBFS, plus mean/peak signal and noise where supplied. 1/5/15 minute and since-start statistics. No gain changes are made.
@@ -147,6 +147,24 @@ Receiver location normally comes from `receiver.json`. If it is unavailable, rec
 
 SkyScope uses the ICAO type designator (`t`) already supplied by readsb or another compatible decoder, with a built-in non-exhaustive classification of common aircraft types. If no recognized type is available, the ADS-B emitter `category` is used (A1–A7, B and C categories where meaningful). When both are missing or unknown, the marker is generic. MLAT aircraft can also display type-specific markers when the decoder knows their type. No type is inferred from speed, altitude, callsign or the data-source field `type`.
 
+### Reading the symbols
+
+The silhouette represents an aircraft family. The type code in the aircraft list is the decoder's actual value. Sizes are relative screen sizes, independent of map zoom. Rotor blades are static and schematic. Shapes are shared across OpenFreeMap, OpenMapTiles, raster imagery and the offline grid. All paths are stored locally and cached by the browser.
+
+| Example designators | What to look for |
+| --- | --- |
+| C172, DA42, PC12, GLID | Single or twin propellers, single turboprop or glider wings |
+| AT76, A400 | Twin and four-engine turboprops |
+| C56X, CRJ7, E190 | Business jet, rear-mounted or wing-mounted regional jet engines |
+| A320, B738, A21N | Shorter fuselage, upturned wing tips or stretched fuselage |
+| A333, B789, A346, MD11 | Large twin, raked wing, four-engine and trijet forms |
+| B748, A388 | Two different large four-engine silhouettes |
+| R44, EC35, S92, EC25, H47 | Light, medium, large and tandem rotorcraft |
+
+- Markers point along ground track, falling back to true heading if track is unavailable. With neither value present, fixed-wing traffic appears as a dot and rotorcraft use a round rotor without a tail. This avoids implying a direction while hovering.
+- **Color by → Source** uses the configured colors. **Altitude** uses the altitude bands. An automatic light or dark outline keeps the shape visible when map and marker colors are similar.
+- For a local preview open `/?demo=1&grid=1` on your SkyScope server. This uses synthetic traffic. If real traffic looks less varied, check whether the decoder is supplying `t` and `category` in `aircraft.json`.
+
 For installations that need additional aircraft metadata, the [Mictronics aircraft database](https://github.com/Mictronics/aircraft-database) is open data (ODC-By 1.0; attribution required); [tar1090-db](https://github.com/wiedehopf/tar1090-db) provides a readsb-compatible aircraft database. See [readsb](https://github.com/wiedehopf/readsb) for its database configuration and [JSON field documentation](https://github.com/wiedehopf/readsb/blob/dev/README-json.md). These are optional upstream sources, not bundled databases or network dependencies of SkyScope. No aircraft identifiers are sent to an aircraft database service. Decoder settings and files are unchanged.
 
 
@@ -220,6 +238,7 @@ Node 20+ is only required for development tests. CI runs automatically on GitHub
 
 ```text
 web/           HTML, CSS, ES modules, map renderer and demo data
+web/aircraft.mjs  original vector silhouettes and Canvas renderer
 server.py      read-only decoder HTTP server (stdlib)
 analytics.py   local SQLite receiver history and coverage aggregation
 terrain.py     local terrain validation/discovery and CLI checker

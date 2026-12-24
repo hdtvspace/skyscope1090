@@ -22,6 +22,9 @@ class ServerTests(unittest.TestCase):
         with urlopen(self.base+'/') as r: self.assertIn(b'SkyScope',r.read())
         with urlopen(self.base+'/app.mjs') as r: self.assertIn('javascript',r.headers['Content-Type'])
         with urlopen(self.base+'/vector.mjs') as r: self.assertIn('javascript',r.headers['Content-Type'])
+        with urlopen(self.base+'/aircraft.mjs') as r:
+            self.assertIn('javascript',r.headers['Content-Type'])
+            self.assertIn(b'function drawSymbol',r.read())
         for p in ['/server.py','/data/../server.py','/data/%2e%2e/server.py','/data/secret.json','/vendor/.maplibre-version','/vendor/../server.py']:
             with self.assertRaises(HTTPError) as ctx: urlopen(self.base+p)
             self.assertEqual(ctx.exception.code,404)

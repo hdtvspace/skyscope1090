@@ -47,7 +47,7 @@ fi
 install -d -m 0755 /opt/skyscope1090/web /etc/skyscope1090
 install -m 0644 "$BASE/server.py" "$BASE/analytics.py" "$BASE/terrain.py" /opt/skyscope1090/
 install -m 0755 "$BASE/upintheair.sh" /opt/skyscope1090/upintheair.sh
-for asset in index.html style.css app.mjs core.mjs map.mjs demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
+for asset in index.html style.css app.mjs core.mjs map.mjs aircraft.mjs demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
 # Optional vector engine: verified local JS/CSS, no npm or browser CDN.
 # If offline or blocked, do not prevent an otherwise working installation.
 if ! python3 "$BASE/fetch_maplibre.py" --dest /opt/skyscope1090/web/vendor; then

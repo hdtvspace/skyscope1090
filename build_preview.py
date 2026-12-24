@@ -12,7 +12,7 @@ web = root / 'web'
 html = (web/'index.html').read_text()
 css = (web/'style.css').read_text()
 modules = []
-for name in ('core','vector','map','demo','terrain','app'):
+for name in ('core','vector','aircraft','map','demo','terrain','app'):
     source=(web/(name+'.mjs')).read_text()
     source=re.sub(r'^import .*?;\n', '', source, flags=re.M)
     source=re.sub(r'^export ', '', source, flags=re.M)

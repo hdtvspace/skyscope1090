@@ -1,25 +1,7 @@
 import {project,unproject,clamp,wrap,rad,destination,converted,markerProfile,iconScale,altitudeColor} from './core.mjs';
 import {VectorBasemap,vectorBase} from './vector.mjs';
+import {drawSymbol} from './aircraft.mjs';
 const px=256;
-// Original top-down silhouettes, pointing north, in a 24 x 24 coordinate space.
-// Cached Path2D objects keep each redraw cheap even on a small receiver.
-const markerPaths = {
-  prop:'M0 -12 Q2 -11 2 -7 L2 -4 11 -3 11 0 2 0 1.5 7 5 9 5 10 0 9 -5 10 -5 9 -1.5 7 -2 0 -11 0 -11 -3 -2 -4 -2 -7 Q-2 -11 0 -12 Z',
-  generic:'M0 -12 Q2.5 -11 2.5 -6 L2.5 -2 11 4 11 6 2.5 3 2 8 5.5 11 0 10 -5.5 11 -2 8 -2.5 3 -11 6 -11 4 -2.5 -2 -2.5 -6 Q-2.5 -11 0 -12 Z',
-  business:'M0 -12 Q2 -11 2 -6 L2 -2 10 4 10 6 2 2 2 6 4 6 4 8 2 9 5 11 0 10 -5 11 -2 9 -4 8 -4 6 -2 6 -2 2 -10 6 -10 4 -2 -2 -2 -6 Q-2 -11 0 -12 Z',
-  turboprop:'M0 -12 Q3 -11 3 -6 L3 -3 5 -3 5 -6 7 -6 7 -3 11 -2 11 1 7 1 7 4 5 4 5 1 3 1 2 7 6 10 6 11 0 10 -6 11 -6 10 -2 7 -3 1 -5 1 -5 4 -7 4 -7 1 -11 1 -11 -2 -7 -3 -7 -6 -5 -6 -5 -3 -3 -3 -3 -6 Q-3 -11 0 -12 Z',
-  jet:'M0 -12 Q2.6 -11 2.6 -6 L2.6 -2.5 5 -1 5 -4 7 -4 7 0 11 4 11 6 7 4 7 5 5 5 5 3 2.5 2 2 7 6 10 6 11 0 10 -6 11 -6 10 -2 7 -2.5 2 -5 3 -5 5 -7 5 -7 4 -11 6 -11 4 -7 0 -7 -4 -5 -4 -5 -1 -2.6 -2.5 -2.6 -6 Q-2.6 -11 0 -12 Z',
-  widebody:'M0 -12 Q3 -11 3 -6 L3 -3 5 -2 5 -5 7.5 -5 7.5 0 12 4 12 6 11 6 7.5 4 7.5 5 5 5 5 3 3 2 2.4 7 6.5 10 6.5 11 0 10 -6.5 11 -6.5 10 -2.4 7 -3 2 -5 3 -5 5 -7.5 5 -7.5 4 -11 6 -12 6 -12 4 -7.5 0 -7.5 -5 -5 -5 -5 -2 -3 -3 -3 -6 Q-3 -11 0 -12 Z',
-  jumbo:'M0 -12 Q3 -11 3 -6 L3 -3 4.5 -2 4.5 -5 6.5 -5 6.5 -1 8 0 8 -2 10 -2 10 2 12 4 12 6 10 5 10 6 8 6 8 4 6.5 3 6.5 4 4.5 4 4.5 2.5 3 2 2.5 7 7 10 7 11 0 10 -7 11 -7 10 -2.5 7 -3 2 -4.5 2.5 -4.5 4 -6.5 4 -6.5 3 -8 4 -8 6 -10 6 -10 5 -12 6 -12 4 -10 2 -10 -2 -8 -2 -8 0 -6.5 -1 -6.5 -5 -4.5 -5 -4.5 -2 -3 -3 -3 -6 Q-3 -11 0 -12 Z',
-  helicopter:'M0 -10 Q4 -10 4 -5 L4 -3 11 -3 11 -1 4 -1 4 1 Q4 4 1.5 5 L1.5 9 5 9 5 11 -5 11 -5 9 -1.5 9 -1.5 5 Q-4 4 -4 1 L-4 -1 -11 -1 -11 -3 -4 -3 -4 -5 Q-4 -10 0 -10 Z',
-  glider:'M0 -11 Q1.7 -10 1.7 -5 L1.7 -2 12 0 12 2 1.7 0.5 1.2 7 4 9 4 10 0 9 -4 10 -4 9 -1.2 7 -1.7 0.5 -12 2 -12 0 -1.7 -2 -1.7 -5 Q-1.7 -10 0 -11 Z',
-  vehicle:'M-5 -9 L5 -9 5 9 -5 9 Z',
-};
-const pathCache = new Map();
-function cachedMarkerPath(shape){
-  if(!pathCache.has(shape)) pathCache.set(shape,new Path2D(markerPaths[shape]));
-  return pathCache.get(shape);
-}
 export class RadarMap {
   constructor(root,canvas,select,onVectorStatus=()=>{}){this.root=root;this.canvas=canvas;this.ctx=canvas.getContext('2d');this.select=select;this.center=[25,0];this.zoom=3;this.cache=new Map();this.targets=[];this.frame=0;this.planes=[];this.colors={};this.opts={base:'grid'};this.lastError=0;this.vector=new VectorBasemap(root.querySelector('#vectorMap'),state=>{this.request();onVectorStatus(state)});this.resize=new ResizeObserver(()=>this.request());this.resize.observe(root);this.bind();}
   configure(opts){this.opts=opts;this.vector.configure(opts,this.center,this.zoom);this.request()}
@@ -137,16 +119,7 @@ export class RadarMap {
         ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
       }
       ctx.globalAlpha=(a.seen_pos??0)>20?.5:1;
-      ctx.fillStyle=fill;ctx.strokeStyle=mapBg;ctx.lineWidth=1.3;ctx.lineJoin='round';
-      if(profile.shape==='dot'||(heading===null&&profile.shape!=='vehicle')){
-        ctx.beginPath();ctx.arc(0,0,Math.max(4,size*.22),0,Math.PI*2);ctx.fill();ctx.stroke();
-      }else{
-        if(heading!==null)ctx.rotate(rad(heading));
-        const scale=size/24;
-        ctx.scale(scale,scale);ctx.lineWidth=1.3/scale;
-        const path=cachedMarkerPath(profile.shape);
-        ctx.fill(path);ctx.stroke(path);
-      }
+      drawSymbol(ctx,profile,size,fill,heading);
       ctx.restore();
       if(selected||this.opts.labels){
         const labelX=x+size/2+4, labelY=y-size/2+3;

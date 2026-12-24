@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — aircraft and helicopter vectors
+
+- Redraw the traffic layer with local, cached vector silhouettes. Differentiate light twins, turboprops, business and regional jets, narrowbody and widebody families, and several rotorcraft configurations.
+- Expand the local type lookup while keeping emitter-category fallbacks. Use a direction-neutral rotor when both track and true heading are missing.
+- Outline symbols according to their fill color. Keep existing color, altitude, size, selection, stale-position and track behavior.
+- Add a live preview of size and source-color edits in Setup. Expand synthetic traffic and cover marker paths, rendering, metadata and delivery in tests.
+- Bundle the new module in systemd installs and the standalone demo. No new runtime dependency or external aircraft data request.
+
 ## 0.4.1 — HeyWhatsThat import hotfix
 
 - Accept the live HeyWhatsThat API's decimal-string altitudes, as well as numeric altitudes in existing local exports; normalize them to numbers in the API response. Coordinate and file limits still apply.

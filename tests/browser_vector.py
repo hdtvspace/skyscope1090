@@ -32,7 +32,8 @@ with sync_playwright() as p:
     assert 'Ground' in page.locator('#legendItems').inner_text()
     page.locator('.advanced-filters summary').click()
     page.locator('#filterType').fill('A388')
-    assert page.locator('#rows tr').count() == 3
+    assert page.locator('#rows tr').count() == 2
+    assert all('A388' in row for row in page.locator('#rows tr').all_text_contents())
     page.locator('#clearFilters').click()
     assert page.locator('#rows tr').count() == 42
     page.locator('#toggleTraffic').click()

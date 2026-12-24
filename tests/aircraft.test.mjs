@@ -1,0 +1,79 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {markerProfile,iconScale} from '../web/core.mjs';
+import {drawSymbol,symbolOutline} from '../web/aircraft.mjs';
+import {demo} from '../web/demo.mjs';
+
+// Canvas calls are recorded in Node. Browser smoke tests also check pixels.
+function record(profile,heading,percent=100,fill='#49e0c1'){
+  const paths=[], rotations=[], layers=[], arcs=[];
+  let scale=1;
+  const old=globalThis.Path2D;
+  globalThis.Path2D=class {
+    constructor(d){
+      assert.match(d,/^M.+Z$/);
+      assert.doesNotMatch(d,/NaN|undefined|Infinity/);
+      this.d=d;
+    }
+  };
+  const ctx={
+    rotate(angle){rotations.push(angle)},
+    scale(x,y){assert.equal(x,y);scale=x},
+    beginPath(){},arc(...args){arcs.push(args)},
+    stroke(path){layers.push({stroke:this.strokeStyle,width:this.lineWidth*scale,path})},
+    fill(path){paths.push(path);layers.push({fill:this.fillStyle,path})},
+  };
+  try{drawSymbol(ctx,profile,profile.size*iconScale(percent),fill,heading)}
+  finally{if(old===undefined)delete globalThis.Path2D;else globalThis.Path2D=old}
+  return {paths,rotations,layers,arcs,scale};
+}
+
+test('aircraft profiles use distinct, cached vector paths at all symbol sizes',()=>{
+  const types=['C172','DA42','PC12','GLID','AT76','A400','C56X','CRJ7','E190','A320',
+    'B738','A21N','A333','B789','A346','MD11','B748','A388','R44','EC35','S92','EC25','H47','ZZZZ'];
+  const outlines=new Set();
+  for(const t of types){
+    const p=markerProfile({t});
+    const {paths,rotations,scale,layers}=record(p,135,65);
+    const large=record(p,0,160);
+    assert.equal(scale,p.size*.65/100);
+    assert.strictEqual(paths[0],large.paths[0]);
+    assert.strictEqual(layers[0].path,paths[0]);
+    assert.ok(layers[0].width>=1.99&&layers[0].width<=2.41);
+    assert.deepEqual(rotations,[135*Math.PI/180]);
+    assert.equal(layers[1].fill,'#49e0c1');
+    outlines.add(paths[0].d);
+  }
+  assert.equal(outlines.size,types.length);
+});
+test('a neutral rotor without a tail replaces a helicopter with no direction',()=>{
+  const missing=record(markerProfile({category:'A7'}),null);
+  const unknown=record(markerProfile({t:'H47'}),NaN);
+  const tracked=record(markerProfile({t:'EC35'}),90);
+  assert.strictEqual(missing.paths[0],unknown.paths[0]);
+  assert.notStrictEqual(missing.paths[0],tracked.paths[0]);
+  assert.deepEqual(missing.rotations,[]);
+  assert.equal(missing.arcs.length,0);
+  assert.equal(record(markerProfile({t:'A320'}),null).arcs.length,1);
+  assert.equal(record(markerProfile({category:'B2'}),90).arcs.length,1);
+  assert.ok(record(markerProfile({category:'C2'}),null).paths[0]);
+});
+test('marker borders contrast with source colors and user overrides',()=>{
+  for(const color of ['#006b63','#9a4304','#000000','#7134ab']){
+    assert.equal(symbolOutline(color),'#ffffff');
+  }
+  for(const color of ['#49e0c1','#f3b85c','#FFFFFF','#a8a6e9']){
+    assert.equal(symbolOutline(color),'#081522');
+  }
+  const {layers}=record(markerProfile({t:'A388'}),0,100,'#123456');
+  assert.equal(layers[0].stroke,'#ffffff');
+  assert.equal(layers[1].fill,'#123456');
+});
+test('synthetic traffic includes both rotorcraft and fixed-wing MLAT examples',()=>{
+  const records=demo(1000).aircraft.aircraft;
+  assert.equal(records.length,42);
+  const mlat=records.filter(a=>a.type==='mlat');
+  assert.ok(mlat.some(a=>markerProfile(a).kind==='rotorcraft'));
+  assert.ok(mlat.some(a=>markerProfile(a).kind==='jumbo'));
+  assert.ok(records.filter(a=>a.lat!=null).every(a=>markerProfile(a).kind!=='unknown'));
+});
