@@ -5,6 +5,14 @@ under the [MIT License](LICENSE). Keep the copyright and permission notice with
 copies of the software. Each external source retains its own terms. An open data
 license alone does not grant unlimited access to a hosted API, map style or tile service.
 
+## Gain Analyzer and Hardware A/B
+
+The analysis code, charts and synthetic examples are original SkyScope software
+under the MIT license. Calculations use existing local receiver measurements and
+aggregated decoder positions. Hardware labels are user entries stored in the
+browser. Exports can contain these labels and notes. No external hardware
+catalogue, analytics provider or additional runtime library is used.
+
 ## Weather Center
 
 - **Source © Deutscher Wetterdienst (DWD)**. [Open weather data](https://opendata.dwd.de/weather/)

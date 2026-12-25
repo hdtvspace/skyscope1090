@@ -19,6 +19,7 @@ const clock=t=>finite(t)?new Date(t*1000).toISOString().slice(11,19):'—';
 const value=(n,kind,d=0)=>finite(n)?fmt(converted(n,kind,cfg.metric),d)+' '+units(cfg.metric)[kind]:'—';
 const dataMode=demo?'?demo=1'+(qs.get('grid')==='1'?'&grid=1':''):'';
 $('liveLink').href='/'+dataMode;
+$('gainLink').href='gain.html'+dataMode;
 $('analyticsLink').href='analytics.html'+dataMode;
 $('demoLink').href=demo?'history.html':'history.html?demo=1&grid=1';
 txt('demoLink',demo?'Go to local history':'Demo');

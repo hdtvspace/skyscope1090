@@ -2,8 +2,8 @@
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo 'Run with sudo: sudo bash uninstall.sh'; exit 1; }
 systemctl disable --now skyscope1090.service 2>/dev/null || true
-rm -f /etc/systemd/system/skyscope1090.service /etc/skyscope1090/server.env /opt/skyscope1090/server.py /opt/skyscope1090/flight_history.py /opt/skyscope1090/intelligence.py /opt/skyscope1090/standing_data.py /opt/skyscope1090/mictronics_data.py /opt/skyscope1090/weather.py /opt/skyscope1090/weather_sources.py /opt/skyscope1090/weather-setup.sh /opt/skyscope1090/LICENSE /opt/skyscope1090/THIRD_PARTY_NOTICES.md /opt/skyscope1090/analytics.py /opt/skyscope1090/terrain.py /opt/skyscope1090/upintheair.sh
-for asset in index.html style.css app.mjs core.mjs map.mjs aircraft.mjs intelligence.mjs weather.mjs weather.css demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs history.html history.css history.mjs history-core.mjs; do rm -f "/opt/skyscope1090/web/$asset"; done
+rm -f /etc/systemd/system/skyscope1090.service /etc/skyscope1090/server.env /opt/skyscope1090/server.py /opt/skyscope1090/flight_history.py /opt/skyscope1090/intelligence.py /opt/skyscope1090/standing_data.py /opt/skyscope1090/mictronics_data.py /opt/skyscope1090/weather.py /opt/skyscope1090/weather_sources.py /opt/skyscope1090/weather-setup.sh /opt/skyscope1090/LICENSE /opt/skyscope1090/THIRD_PARTY_NOTICES.md /opt/skyscope1090/analytics.py /opt/skyscope1090/gain_analyzer.py /opt/skyscope1090/terrain.py /opt/skyscope1090/upintheair.sh
+for asset in index.html style.css app.mjs core.mjs map.mjs aircraft.mjs intelligence.mjs weather.mjs weather.css demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs history.html history.css history.mjs history-core.mjs gain.html gain.css gain.mjs gain-core.mjs; do rm -f "/opt/skyscope1090/web/$asset"; done
 for asset in maplibre-gl.js maplibre-gl.css maplibre-LICENSE.txt .maplibre-version; do rm -f "/opt/skyscope1090/web/vendor/$asset"; done
 rmdir /opt/skyscope1090/web/vendor 2>/dev/null || true
 rmdir /opt/skyscope1090/web /opt/skyscope1090 /etc/skyscope1090 2>/dev/null || true

@@ -2,13 +2,13 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.8.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.9.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
 ## Screenshots
 
-[Aircraft Intelligence](#aircraft-intelligence) · [Weather Center](#weather-center) · [Receiver Analytics](#receiver-analytics) · [Flight History & Replay](#flight-history--replay) · [Display setup](#display-setup)
+[Aircraft Intelligence](#aircraft-intelligence) · [Weather Center](#weather-center) · [Receiver Analytics](#receiver-analytics) · [Gain Analyzer](#gain-analyzer) · [Flight History & Replay](#flight-history--replay) · [Display setup](#display-setup)
 
 [![SkyScope Airspace in dark mode over the Canary Islands with airport weather markers, wind arrows, a terrain contour and the aircraft list sorted by range](docs/screenshots/airspace-dark.png)](docs/screenshots/airspace-dark.png)
 
@@ -25,7 +25,7 @@ python3 fetch_maplibre.py  # optional, enables vector maps
 python3 server.py
 ```
 
-Open <http://127.0.0.1:8089/?demo=1> for synthetic traffic, or <http://127.0.0.1:8089/?demo=1&grid=1> for a fully offline demonstration. The demo mode is clearly marked and never represents real aircraft. Switch to **Go live** to use the decoder. Open **Analytics** to see a synthetic history in demo mode or use `/analytics.html?demo=1&grid=1` for the offline analytics demonstration. Open **History** or `/history.html?demo=1&grid=1` for a completely synthetic offline replay. Press Ctrl-C to stop the server.
+Open <http://127.0.0.1:8089/?demo=1> for synthetic traffic, or <http://127.0.0.1:8089/?demo=1&grid=1> for a fully offline demonstration. The demo mode is clearly marked and never represents real aircraft. Switch to **Go live** to use the decoder. Open **Analytics** to see a synthetic history in demo mode or use `/analytics.html?demo=1&grid=1` for the offline analytics demonstration. Open **History** or `/history.html?demo=1&grid=1` for a completely synthetic offline replay. Try [Gain Analyzer](http://127.0.0.1:8089/gain.html?demo=1) and [Hardware A/B](http://127.0.0.1:8089/gain.html?demo=1#hardware) with synthetic receiver windows. Press Ctrl-C to stop the server.
 
 ## Raspberry Pi / Debian / Ubuntu installation
 
@@ -99,6 +99,7 @@ Open the new port in your browser. The previous installation can be updated even
 - Live receiver gain (reported dB value, where available), messages/s and local messages above −3 dBFS, plus mean/peak signal and noise where supplied. 1/5/15 minute and since-start statistics. No gain changes are made.
 - Optional HeyWhatsThat terrain-based line-of-sight contours on both the live radar and Analytics coverage map, using a local `upintheair.json`; choose all contours, a single altitude, or off.
 - Receiver Analytics: background recording of receiver statistics, gain change log, time-series charts, coverage heatmap and 360° range plot by altitude band and position source, with CSV export.
+- **Gain Analyzer and Hardware A/B** compare stable SDR gain levels, local message rates, strong signals, signal and noise, and observed range by bearing. Save hardware profiles in the browser and export results to CSV.
 - Flight History & Replay: a local observation logbook, search by aircraft identity, source filters, time slider, replay speeds, altitude profile and track CSV. Independent, bounded SQLite storage.
 - Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. Automatic colors are bright turquoise (ADS-B) and amber (MLAT) in dark mode, and deep teal and burnt orange respectively in light mode. Choosing a custom source color in Setup disables automatic contrast for that source; re-enable its checkbox to restore it. Existing non-default color choices are preserved. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
 - Interactive vector or raster map with zoom, pan, fit, home, and readable attribution. A geographic grid is available offline; unavailable tiles do not block access to receiver data. Live status reports missing/stale aircraft and labels stale statistics. Map view uses a simplified Mercator projection, not a navigation product.
@@ -222,6 +223,34 @@ sudo bash install.sh --lan --port 8089 --no-analytics
 ```
 
 Receiver location normally comes from `receiver.json`. If it is unavailable, receiver history still works, but coverage requires explicit coordinates at install/start time via `--station-lat LATITUDE --station-lon LONGITUDE` (replace placeholders with your own coordinates). The browser-only Setup coordinates are not sent to the collector. Keep station overrides local and do not commit them. For manual server operation, `--analytics-db /path/to/analytics.sqlite3` overrides the storage path. An unavailable analytics database is reported without disabling live traffic.
+
+## Gain Analyzer
+
+Open **Gain** from Live Traffic, Analytics or History. The analyzer uses the existing Receiver Analytics database and never writes to the decoder or changes automatic gain. It requires no additional service, key or database migration. The installed service records measurements with Analytics enabled. For the demo, open `/gain.html?demo=1` on your SkyScope server. This mode uses only synthetic measurements and a separate set of browser profiles.
+
+1. Choose the last hour, 6 hours, 24 hours, 7 days, 30 days or a saved hardware window. Use **Refresh** to include newly recorded intervals.
+2. Inspect **Gain response** and the table for each gain reported in dB. The selector switches between local accepted messages per second with strong signal share, and mean signal with noise. Move across the chart or inspect the corresponding table row for exact values.
+3. Set a **Strong signal ceiling**. The initial 5% is an editable analysis preference, not a universal SDR limit. **Gain to test** is an observational suggestion for a controlled experiment. Auto-gain, traffic changes, interference and hardware changes can influence it. No setting is applied.
+4. Use **CSV** to export stable measurement time, valid paired time, signal and noise, peak, local rate, strong share, matched rates, ceiling and assessment. Empty numeric fields indicate missing measurements.
+
+### What qualifies as a measurement
+
+The summary uses complete decoder intervals inside the selected window, ordered by end time. The analyzer skips overlapping intervals so rolling one-minute reports do not inflate duration or totals. Gain rows use a separate pass over eligible intervals. Reports must indicate the same gain from at least the start of the interval through its end. Changes, missing gain reports and gaps longer than the interval plus two seconds (minimum 30 seconds) reset this check. Changes between observations may go undetected. Short samples are listed even when a suggestion would be unreliable.
+
+Local rate is accepted messages divided by measured seconds with counts. Strong share is the sum of valid strong counts above −3 dBFS divided by their paired local accepted counts. Invalid pairs and empty denominators are excluded. Reported signal, noise and mean gain use duration-weighted averages of the readings. Peak uses the highest reported value. These metrics do not use network message totals.
+
+Each candidate must have at least **30 minutes** of valid paired observations within the selected strong-share ceiling. To limit traffic bias, the analyzer compares only UTC hours with at least three minutes per eligible setting. It requires at least two common hours and 15 matched minutes per setting. Each interval belongs to the hour containing its final included second. Each shared hour has equal weight in the matched rate. At least two settings must still meet the ceiling across matched data. The highest matched rate wins only if distinct at 0.1 msg/s precision. A fixed-gain receiver, disjoint trials, fast gain changes or insufficient data can legitimately produce **No recommendation**.
+
+### Hardware A/B
+
+Open **Gain → Hardware A/B**. Choose separate past UTC windows up to 30 days each. The defaults are the two preceding 24-hour periods ending on the last full hour. Use the same station and similar times of day and traffic. Record when you changed the hardware and vary one component at a time. For example, compare the same SDR and antenna before and after adding a filter.
+
+- **Save profile** associates the selected dates with a name, SDR, antenna, amplifier / LNA, filter, cable and notes. SkyScope cannot detect which hardware was connected. **Edit profile** updates the saved window and details. **Save as new** keeps the old profile. Profiles are kept in this browser for this server origin. Clearing browser storage removes them. A profile stores labels and dates only, so export results before the underlying history expires.
+- **Compare windows** reports B minus A. Strong signal differences are percentage points. The comparison includes complete, non-overlapping receiver intervals even when gain changes or the decoder provides no gain. Duration and coverage warnings highlight uneven samples. A higher rate or a longer maximum range by itself cannot establish a hardware improvement.
+- **Directional range** uses maximum observed ADS-B distance in 36 ten-degree sectors. Only complete UTC hour buckets contained in the selected window are eligible. Coverage has its own retention and row cap (default up to 7 days). Missing bearings have no arc. A window containing multiple recorded sites has its ranges suppressed. Cross-site differences and the combined plot are hidden when locations differ. Positions can include network feeds. A receiver window cannot prove local RF coverage.
+- **CSV** exports both profile descriptions, windows, measurements, differences and sectors in the selected distance units. The export can include personal notes. Check before sharing.
+
+The read-only `/api/gain` endpoint accepts `period` or integer Unix seconds `start` and `end`, optionally paired with `startB` and `endB`. Other options are `limit` (0–100 percent, one decimal place) and `demo=1`. Profile names and notes stay in browser storage. Live mode returns HTTP 503 if Analytics is unavailable. The synthetic mode works without any receiver or Analytics database.
 
 ## Flight History & Replay
 
@@ -428,7 +457,7 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 bash -n install.sh && bash -n uninstall.sh && bash -n weather-setup.sh && sh -n upintheair.sh
 ```
 
-Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. A push to main changing standing_data.py or mictronics_data.py also checks the respective public bulk import in the temporary runner directory. The downloaded data is never committed or uploaded as an artifact. The Python suite also exercises the aircraft card, weather controls and analytics plots at two viewport widths if Google Chrome is installed or `CHROMIUM_EXECUTABLE` is set. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. The optional `tests/browser_terrain.py` starts a temporary local server with a synthetic terrain file and tests actual Canvas rendering, vector integration, unit/theme changes, analytics, site mismatch and error states. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
+Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. A push to main changing standing_data.py or mictronics_data.py also checks the respective public bulk import in the temporary runner directory. The downloaded data is never committed or uploaded as an artifact. The Python suite also exercises the aircraft card, weather controls, gain and hardware comparison, and analytics plots at two viewport widths if Google Chrome is installed or `CHROMIUM_EXECUTABLE` is set. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. The optional `tests/browser_terrain.py` starts a temporary local server with a synthetic terrain file and tests actual Canvas rendering, vector integration, unit/theme changes, analytics, site mismatch and error states. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
 
 ### Project structure
 
@@ -444,6 +473,7 @@ weather.py     regional selection, background cache and on-demand radar
 weather_sources.py   DWD, AEMET, NOAA and RainViewer adapters
 weather-setup.sh     local profile and optional AEMET key
 analytics.py   local SQLite receiver history and coverage aggregation
+gain_analyzer.py   stable gain and hardware comparisons using stored observations
 terrain.py     local terrain validation/discovery and CLI checker
 upintheair.sh  validated HeyWhatsThat download and atomic installation
 install.sh     optional systemd installation

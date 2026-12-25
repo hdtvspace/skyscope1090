@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 — Gain Analyzer and Hardware A/B
+
+- Add a dedicated Gain view and read-only analysis API over existing Receiver Analytics data. No decoder configuration or schema changes.
+- Compare stable, non-overlapping gain samples and display local message rate, strong share, noise, signal and peak. Suggest a test gain only with adequate shared-hour data and an adjustable strong-signal ceiling.
+- Save browser-local hardware profiles with UTC windows. Compare measurements and observed range across 36 ADS-B bearing sectors, with incomplete coverage and site-change warnings.
+- Include gain and A/B CSV exports, synthetic examples, metric and aviation units, dark and light themes, installation support and regression tests.
+
 ## 0.8.1 — Expanded aircraft identification
 
 - Automatically supplement the VRS aircraft subset with the original Mictronics Aircraft Database (ODC-By 1.0), refreshed weekly in a separate atomic SQLite cache.

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="color-scheme" content="dark light">
+  <title>SkyScope 1090 · Gain Analyzer</title>
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="analytics.css"><link rel="stylesheet" href="gain.css">
+  <script type="module" src="gain.mjs"></script>
+</head>
+<body class="analytics-page gain-page">
+<header class="topbar">
+  <div class="brand"><div class="brandmark" aria-hidden="true"><span></span><i></i></div><div><h1>SkyScope<span>1090</span></h1><p>RECEIVER ANALYTICS</p></div></div>
+  <div class="station"><span class="status-dot" id="statusDot"></span><div><b id="stationName">Local receiver</b><small id="collectorStatus" role="status">Loading measurements…</small></div></div>
+  <div class="headbuttons"><a class="nav-button" id="liveLink" href="/">← Live traffic</a><a class="nav-button" id="analyticsLink" href="analytics.html">Analytics</a><a class="nav-button" id="historyLink" href="history.html">History</a><button id="units">Aviation · NM / ft</button><button id="theme" class="iconbutton" aria-label="Toggle dark / light mode">☀</button></div>
+</header>
+<main class="analysis-main">
+  <section class="analysis-title">
+    <div><h2 id="pageTitle">Gain Analyzer</h2><p id="subtitle">Local SDR measurements</p></div>
+    <div class="analysis-tools">
+      <select id="period" aria-label="Measurement window">
+        <option value="1h">Last hour</option><option value="6h">Last 6 hours</option><option value="24h" selected>Last 24 hours</option>
+        <option value="7d">Last 7 days</option><option value="30d">Last 30 days</option>
+        <optgroup label="Saved hardware windows" id="savedWindows" disabled></optgroup>
+      </select>
+      <button id="refresh">↻ Refresh</button><button id="export" disabled>↓ CSV</button>
+    </div>
+  </section>
+  <div class="toggle-row">
+    <nav aria-label="Receiver tools"><a href="#gain" aria-current="page" id="gainTab">Gain Analyzer</a><a href="#hardware" id="hardwareTab">Hardware A/B</a></nav>
+    <a id="demoLink" href="?demo=1">Try demo</a>
+  </div>
+  <div id="banner" class="analysis-banner" hidden role="status"></div>
+  <div id="gainView" class="stacked" hidden>
+    <section class="readings" aria-label="Window totals">
+      <div><small>Local message rate</small><strong id="rate">—</strong><span>Accepted by this SDR</span></div>
+      <div><small>Strong signals &gt; −3 dBFS</small><strong id="strong">—</strong><span>Share of local messages</span></div>
+      <div><small>Noise floor</small><strong id="noise">—</strong><span>Mean reported level</span></div>
+      <div><small>Stable gain time</small><strong id="stable">—</strong><span id="stableHint"></span></div>
+    </section>
+    <section class="response-grid">
+      <article class="analysis-card chart-panel">
+        <header class="analysis-card-head"><h3>Gain response</h3>
+          <select id="metric" aria-label="Chart measurements"><option value="rate">Rate &amp; strong signals</option><option value="noise">Signal &amp; noise</option></select>
+        </header>
+        <div class="key"><span id="barKey"></span><span id="lineKey"></span></div>
+        <div class="plot-box"><canvas id="response" aria-label="Measurements by gain, values listed in the table below"></canvas><p class="empty" id="emptyChart" hidden></p></div>
+        <output class="readout" id="inspect"></output>
+      </article>
+      <article class="analysis-card advice">
+        <div>
+          <h3>Gain to test</h3>
+          <strong id="candidate"></strong>
+          <p id="reason"></p>
+        </div>
+        <div>
+          <label class="ceiling">Strong signal ceiling
+            <select id="limit"><option value="1">1%</option><option value="2">2%</option><option value="3">3%</option><option value="5" selected>5%</option><option value="10">10%</option><option value="15">15%</option><option value="20">20%</option><option value="100">No limit</option></select>
+          </label>
+          <p id="matched"></p>
+          <small>Screening preference only. Auto-gain and traffic can bias results. SkyScope never changes your gain.</small>
+        </div>
+      </article>
+    </section>
+    <article class="analysis-card">
+      <header class="analysis-card-head"><h3>Measurements by gain</h3><span class="small-tag" id="gainCount"></span></header>
+      <div class="table-wrap">
+        <table aria-label="Gain statistics"><thead><tr><th>Gain (dB)</th><th>Stable time</th><th>Local msg/s</th><th>Strong (%)</th><th>Signal (dBFS)</th><th>Noise (dBFS)</th><th>Peak (dBFS)</th><th>Matched msg/s</th><th>Assessment</th></tr></thead><tbody id="levels"></tbody></table>
+      </div>
+      <p class="explain" id="excluded"></p>
+    </article>
+    <details class="analysis-card notes">
+      <summary>How the gain estimate works</summary>
+      <p>The summary uses complete, non-overlapping receiver windows. Each gain row requires unchanged gain reports spanning the window. Changes between samples can go undetected. Signal and noise are time-weighted averages of reported dBFS readings.</p>
+      <p>Each candidate needs 30 minutes with valid local counts and a strong share within the selected ceiling. At least two gains must share two UTC hours with three measured minutes per gain in each hour and 15 matched minutes per gain in total.</p>
+      <p>Matched msg/s gives each shared hour equal weight. SkyScope checks the ceiling again on the matched hours and suggests the highest qualifying rate for a controlled test. Ties at 0.1 msg/s are inconclusive. The ceiling is an adjustable filter, not a hardware specification.</p>
+    </details>
+  </div>
+  <div class="stacked" id="hardwareView" hidden>
+    <form id="compareForm" class="stacked">
+      <div class="profile-grid" id="slots"></div>
+      <div class="compare-actions">
+        <small>Assign hardware manually. Use separate windows of up to 30 days with similar traffic and equal duration.</small>
+        <button type="submit" class="primary" id="compare">Compare windows</button>
+      </div>
+    </form>
+    <div id="comparison" class="stacked" hidden>
+      <div id="caution" class="analysis-banner" hidden></div>
+      <section class="comparison-grid">
+        <article class="analysis-card">
+          <header class="analysis-card-head"><h3>Receiver measurements</h3><small>Difference is B minus A</small></header>
+          <div class="table-wrap"><table aria-label="Compared receiver measurements"><thead><tr><th>Measurement</th><th class="toneA">A</th><th class="toneB">B</th><th>Difference</th></tr></thead><tbody id="differences"></tbody></table></div>
+          <p class="explain">Includes windows with changing or missing gain. Strong signal differences are in percentage points (pp). Missing values stay blank in CSV.</p>
+        </article>
+        <article class="analysis-card">
+          <header class="analysis-card-head"><h3>Directional range</h3><small id="rangeUnit"></small></header>
+          <div class="key"><span id="legendA"></span><span id="legendB"></span></div>
+          <div class="plot-box"><canvas id="rose" aria-label="Maximum observed ADS-B distance per 10-degree sector"></canvas><p class="empty" id="emptyRose" hidden></p></div>
+          <p class="explain" id="rangeNote"></p>
+        </article>
+      </section>
+      <details class="analysis-card notes">
+        <summary>Range by bearing · 36 sectors</summary>
+        <div class="table-wrap"><table aria-label="Compared sector ranges"><thead><tr><th>True bearing</th><th class="toneA" id="aUnit">A</th><th class="toneB" id="bUnit">B</th><th>B − A</th><th>Samples A</th><th>Samples B</th></tr></thead><tbody id="sectors"></tbody></table></div>
+      </details>
+    </div>
+  </div>
+  <footer class="analysis-footer"><span>SkyScope 1090 v0.9.0 · <a href="LICENSE">MIT</a> · <a href="THIRD_PARTY_NOTICES.md">Data &amp; licenses</a></span><span id="retention">Receiver monitoring only</span></footer>
+</main>
+<template id="profileSlot">
+  <article class="analysis-card slot">
+    <header class="analysis-card-head"><h3></h3><button type="button" class="save"></button></header>
+    <div class="hardware-fields">
+      <select class="profile"></select>
+      <p class="components"></p>
+      <div class="dates"><label>Start · UTC<input type="datetime-local" class="start" required></label><label>End · UTC<input type="datetime-local" class="end" required></label></div>
+    </div>
+  </article>
+</template>
+<dialog id="editor" aria-labelledby="editorTitle">
+  <form id="profileForm">
+    <header class="analysis-card-head"><h3 id="editorTitle">Hardware profile</h3><button type="button" id="close" aria-label="Close">×</button></header>
+    <div class="hardware-fields">
+      <label>Profile name<input required maxlength="54" id="name" placeholder="e.g. Roof antenna with filter"></label>
+      <label>SDR<input id="sdr" maxlength="80" placeholder="Receiver model"></label>
+      <div class="dates">
+        <label>Antenna<input id="antenna" maxlength="80"></label><label>Amplifier / LNA<input id="lna" maxlength="80"></label>
+        <label>Filter<input id="filter" maxlength="80"></label><label>Cable<input id="cable" maxlength="80"></label>
+      </div>
+      <label>Notes<input id="notes" maxlength="160" placeholder="Gain mode, installation changes…"></label>
+      <p id="saveWindow"></p>
+      <small>This profile and its selected UTC window stay in this browser. Saving does not preserve measurements beyond receiver retention.</small>
+      <p class="toneB" id="formError" role="alert"></p>
+      <div class="editor-actions"><button type="button" id="remove">Delete</button><button class="primary" type="submit" id="saveProfile">Save profile</button><button type="submit" id="duplicate">Save as new</button></div>
+    </div>
+  </form>
+</dialog>
+</body></html>

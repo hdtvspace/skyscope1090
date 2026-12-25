@@ -64,10 +64,10 @@ if ! python3 "$BASE/portcheck.py" --host "$host" --port "$port" --service-pid "$
     exit 1
 fi
 install -d -m 0755 /opt/skyscope1090/web /etc/skyscope1090
-install -m 0644 "$BASE/server.py" "$BASE/flight_history.py" "$BASE/analytics.py" "$BASE/terrain.py" "$BASE/weather.py" "$BASE/weather_sources.py" "$BASE/standing_data.py" "$BASE/mictronics_data.py" "$BASE/intelligence.py" "$BASE/LICENSE" "$BASE/THIRD_PARTY_NOTICES.md" /opt/skyscope1090/
+install -m 0644 "$BASE/server.py" "$BASE/flight_history.py" "$BASE/analytics.py" "$BASE/gain_analyzer.py" "$BASE/terrain.py" "$BASE/weather.py" "$BASE/weather_sources.py" "$BASE/standing_data.py" "$BASE/mictronics_data.py" "$BASE/intelligence.py" "$BASE/LICENSE" "$BASE/THIRD_PARTY_NOTICES.md" /opt/skyscope1090/
 install -m 0755 "$BASE/weather-setup.sh" /opt/skyscope1090/weather-setup.sh
 install -m 0755 "$BASE/upintheair.sh" /opt/skyscope1090/upintheair.sh
-for asset in index.html style.css app.mjs core.mjs map.mjs aircraft.mjs intelligence.mjs weather.mjs weather.css demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs history.html history.css history.mjs history-core.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
+for asset in index.html style.css app.mjs core.mjs map.mjs aircraft.mjs intelligence.mjs weather.mjs weather.css demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs history.html history.css history.mjs history-core.mjs gain.html gain.css gain.mjs gain-core.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
 # Optional vector engine: verified local JS/CSS, no npm or browser CDN.
 # If offline or blocked, do not prevent an otherwise working installation.
 if ! python3 "$BASE/fetch_maplibre.py" --dest /opt/skyscope1090/web/vendor; then

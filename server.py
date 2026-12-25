@@ -6,7 +6,9 @@ import mimetypes
 import os
 import re
 import sqlite3
+import time
 import weather
+import gain_analyzer
 from flight_history import FlightHistory, PERIODS as HISTORY_PERIODS, SOURCES as HISTORY_SOURCES
 from intelligence import lookup, enrich_snapshot
 from standing_data import start_updates
@@ -21,7 +23,7 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 DECODERS = (Path('/run/readsb'), Path('/run/dump1090-fa'))
 JSON_NAMES = frozenset(('aircraft.json', 'stats.json', 'receiver.json'))
-ASSETS = frozenset(('index.html','style.css','app.mjs','core.mjs','map.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','history.html','history.css','history.mjs','history-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
+ASSETS = frozenset(('gain.html','gain.css','gain.mjs','gain-core.mjs','index.html','style.css','app.mjs','core.mjs','map.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','history.html','history.css','history.mjs','history-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
 MAX_BYTES = 32 * 1024 * 1024
 DEFAULT_PORT = 8089
 mimetypes.add_type('text/javascript', '.mjs')
@@ -55,7 +57,7 @@ def read_snapshots(explicit):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.8.1'
+    server_version = 'SkyScope1090/0.9.0'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -174,6 +176,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, json.dumps(data, allow_nan=False).encode())
             except (OSError, sqlite3.Error, ValueError):
                 return self.error_json(503, 'Flight history database currently unavailable')
+        if path == '/api/gain':
+            now = int(time.time())
+            try:
+                demo, limit, windows = gain_analyzer.filters(url.query, now)
+            except ValueError:
+                return self.error_json(400, 'Invalid gain filters or overlapping measurement windows')
+            analytics = getattr(self.server, 'analytics', None)
+            if not demo and analytics is None:
+                return self.error_json(503, 'Receiver Analytics is disabled or unavailable')
+            try:
+                result = gain_analyzer.analyze(analytics, demo, limit, windows, now)
+                return self.respond(200, json.dumps(result, allow_nan=False).encode())
+            except (OSError, sqlite3.Error, ValueError, OverflowError):
+                return self.error_json(503, 'Receiver measurements unavailable')
         if path == '/api/analytics':
             query = parse_qs(url.query)
             period = query.get('period',['24h'])[0]
