@@ -6,6 +6,14 @@ A small, independent, modern web interface for **readsb** and **dump1090-fa** re
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
+## Screenshots
+
+[Aircraft Intelligence](#aircraft-intelligence) · [Weather Center](#weather-center) · [Receiver Analytics](#receiver-analytics) · [Display setup](#display-setup)
+
+[![SkyScope Airspace in dark mode over the Canary Islands with airport weather markers, wind arrows, a terrain contour and the aircraft list sorted by range](docs/screenshots/airspace-dark.png)](docs/screenshots/airspace-dark.png)
+
+**Airspace over the Canary Islands.** The aircraft colours show altitude. The dashed yellow outline shows the theoretical reception limit at 12,192 m. Select any screenshot in this guide to view it at full resolution.
+
 ## Quick start (demo, any computer)
 
 For a no-install offline preview, build the standalone HTML with `python3 build_preview.py` and open the resulting file in your browser. The preview has synthetic traffic and offline grid only; live mode/map providers require the normal server.
@@ -94,6 +102,14 @@ Open the new port in your browser. The previous installation can be updated even
 - Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. Automatic colors are bright turquoise (ADS-B) and amber (MLAT) in dark mode, and deep teal and burnt orange respectively in light mode. Choosing a custom source color in Setup disables automatic contrast for that source; re-enable its checkbox to restore it. Existing non-default color choices are preserved. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
 - Interactive vector or raster map with zoom, pan, fit, home, and readable attribution. A geographic grid is available offline; unavailable tiles do not block access to receiver data. Live status reports missing/stale aircraft and labels stale statistics. Map view uses a simplified Mercator projection, not a navigation product.
 
+### Display setup
+
+Open **Setup** and use the symbol preview to compare aircraft sizes as you move the slider. Under **Map providers**, choose an OpenFreeMap style or enter your own tile server settings. Select **Save settings** to keep these choices in the current browser.
+
+| Appearance and receiver | Map providers |
+| --- | --- |
+| [![Aircraft symbol preview, font size, source colours, automatic contrast and receiver settings](docs/screenshots/setup-appearance.png)](docs/screenshots/setup-appearance.png) | [![OpenFreeMap style, OpenMapTiles style URLs, custom raster tiles and optional provider credentials](docs/screenshots/setup-map-providers.png)](docs/screenshots/setup-map-providers.png) |
+
 ## Terrain-based range outlines (HeyWhatsThat)
 
 SkyScope can overlay theoretical terrain/line-of-sight contours from [HeyWhatsThat](https://www.heywhatsthat.com/) in both Airspace and the Analytics coverage heatmap. The **Terrain** selector in the map legend offers all available altitude contours, individual altitudes or Off; **Fit terrain** zooms to the visible contours. Colors and dashed outlines are theme-aware; altitudes follow the aviation/metric unit switch. The layer is independent of ordinary distance rings, aircraft colors and recorded coverage filters, and works over vector, raster and the offline grid. Demo mode uses clearly marked synthetic contours and never reads the real terrain file.
@@ -141,6 +157,12 @@ The terrain outline is a **modelled geometric visibility limit**, not a guarante
 
 Open **Weather ↗** above the map or select a coloured airport marker. The flight category comes from recent airport observations. An unknown or stale category is grey. Wind arrows point downwind. Directions in the detail view indicate where the wind comes from. Use the existing units button for speeds, heights and distances. Temperature stays in °C, precipitation in mm and pressure in hPa. Times on this panel use UTC.
 
+**Gran Canaria example.** Select **GCLP** in the airport menu to see the decoded METAR and the original METAR and TAF. The coastal forecast above it covers Playa de Maspalomas. The warnings below give the affected area and validity period.
+
+<p align="center">
+  <a href="docs/screenshots/weather-center.png"><img src="docs/screenshots/weather-center.png" width="620" alt="Weather Center with the AEMET forecast for Maspalomas, a Gran Canaria Airport METAR classified as MVFR, the TAF and two dust warnings"></a>
+</p>
+
 For an existing systemd installation, [upgrade](#upgrade-an-existing-systemd-installation) first. Choose **one** profile per receiver, from the Git checkout or from /opt/skyscope1090.
 
 ```sh
@@ -174,6 +196,18 @@ Open **Analytics** in the top bar. The collector runs inside the local SkyScope 
 - ADS-B and MLAT coverage can be selected independently. **This is observed decoder coverage, not an RF propagation model, proof of direct local antenna reception, or an exact measure of the radio horizon.** Remote network-fed ADS-B positions can be included; MLAT indicates multilateration availability. Range samples beyond 1,000 km are excluded. The map uses OpenFreeMap, OSM or offline grid. Coverage is grouped by hour, so a period may include the preceding partial hour, and coverage is displayed for the most recently recorded station location.
 - CSV exports the chart aggregates, with UTC timestamps, bucket duration and native metric distance (km). Unit and theme preferences are shared with the live dashboard. The demo has fictional traffic/history and is marked synthetic.
 
+### Reading the coverage and history charts
+
+Select a **Time range**, **Position source** and **Altitude** band. The 360° plot shows the farthest observed position in each direction. The heatmap shows where the decoder recorded the most position samples. The dashed terrain contour gives a separate estimate for the selected altitude.
+
+[![Receiver Analytics in light mode with a 24-hour ADS-B range plot and a coverage heatmap around the Canary Islands](docs/screenshots/receiver-coverage.png)](docs/screenshots/receiver-coverage.png)
+
+Move the pointer over a history chart to read an interval. Compare the message rate and strong signals with SDR gain, then check the gain change log for the times when the receiver reported a new value.
+
+| Signal and gain history | Traffic, range and gain changes |
+| --- | --- |
+| [![Message rate, signals above −3 dBFS, SDR gain and signal and noise levels over time](docs/screenshots/receiver-signals.png)](docs/screenshots/receiver-signals.png) | [![Estimated frequency error, aircraft counts, observed ADS-B and MLAT range, dropped blocks and the gain change log](docs/screenshots/receiver-range-and-gain.png)](docs/screenshots/receiver-range-and-gain.png) |
+
 ### Local storage and configuration
 
 On a systemd installation, history is stored under `/var/lib/skyscope1090/analytics.sqlite3` (the state directory is managed by systemd); manual startup defaults to `~/.local/state/skyscope1090/analytics.sqlite3`. SQLite is part of Python's standard library. The collector uses a local database with WAL and does not upload data. Aircraft identifiers, individual flight tracks, and raw decoder JSON are not stored in history. Receiver coordinates are rounded to 0.001° for coverage grouping. Analytics and coordinates are available to anyone who can reach the unauthenticated SkyScope service; keep it on a trusted network. Map requests may still go to the selected map provider.
@@ -196,6 +230,10 @@ Click a map symbol or select a table row with a mouse or the Enter key. The card
 - **Direct distance and approximate ETA** use the current fix, a great-circle distance and current ground speed. Distances follow the aviation/metric switch. Time is UTC, with +1d for a rollover. This ignores routing constraints, changes in wind, descent and holding. An unknown leg, ground contact, stale position, strong track mismatch or geographical mismatch suppresses the projection. No ETA is calculated outside 50–900 kt or beyond 24 hours.
 - **Dashed line** shows the direct connection to a possible destination. The solid accent trail comes from positions received during this browser session. **Show direct line on map** fits the connection into the map. Toggle these layers independently in **Setup → Appearance**.
 - **Try it offline** with `/?demo=1&grid=1`. Select **DEMO03** for a synthetic Airbus A321neo flight from Hamburg to Gran Canaria. **DEMO01** includes Fuerteventura and **DEMO02** has no known route. No receiver or reference download is needed for these examples.
+
+**Example from v0.6.0.** Selecting **TAM8078** highlights the Boeing 787-9 in the list and opens its details on the map. The **Probable · callsign** label identifies São Paulo (GRU) to Amsterdam (AMS) as a possible route.
+
+[![Light-mode Airspace map and aircraft list with the TAM8078 detail card showing a Boeing 787-9, its probable GRU to AMS route and receiver measurements](docs/screenshots/aircraft-intelligence.png)](docs/screenshots/aircraft-intelligence.png)
 
 ### Local reference data
 
