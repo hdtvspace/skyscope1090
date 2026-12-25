@@ -17,7 +17,7 @@ DWD = 'https://opendata.dwd.de/weather/'
 AEMET = 'https://opendata.aemet.es/opendata/api/'
 AWC = 'https://aviationweather.gov/api/'
 KEY_HOST = 'opendata.aemet.es'
-USER_AGENT = 'SkyScope1090/0.7.0 (https://github.com/hdtvspace/skyscope1090)'
+USER_AGENT = 'SkyScope1090/0.7.1 (https://github.com/hdtvspace/skyscope1090)'
 MIB = 1024 * 1024
 AIRPORTS = {
     'north': [('EDDH', 'Hamburg', 53.6304, 9.9882), ('EDHI', 'Hamburg Finkenwerder', 53.5353, 9.8356),

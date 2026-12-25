@@ -11,7 +11,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 import zipfile
 
-from intelligence import lookup, normalize_call
+from intelligence import lookup, normalize_call, enrich_snapshot, REFERENCE
 from server import Handler
 import standing_data as sd
 
@@ -106,6 +106,57 @@ class StandingDataTests(unittest.TestCase):
         self.assertEqual((data['registration'], data['model'], data['engine']), ('X-NEW', 'Helicopter', 'Turboshaft'))
         self.assertIsNone(data['year'])
 
+    def test_general_aviation_exact_icao24_offline_and_with_cache(self):
+        for hex_id, (reg, typ, maker, model, year, serial, engines) in REFERENCE.items():
+            for path in (None, self.db):
+                with self.subTest(hex=hex_id, path=path):
+                    data = lookup(path, {'hex': hex_id.lower(), 'flight': 'XYZ1', 't': 'ZZZZ'})
+                    self.assertEqual((data['registration'], data['type'], data['maker'], data['model']),
+                                     (reg, typ, maker, model))
+                    self.assertEqual((data['year'], data['serial'], data['engines'], data['engine']),
+                                     (year, serial, engines, 'Piston'))
+                    self.assertTrue(data['reference'])
+                    self.assertEqual(data['category'], 'General aviation')
+                    self.assertEqual(data['route'], {'status': 'general-aviation'})
+            for plane in ({'hex': '~'+hex_id}, {'hex': hex_id, 'r': 'F-OTHER'},
+                          {'hex': hex_id, 't': 'B738'}, {'hex': '000001', 'flight': reg}):
+                data = lookup(None, plane)
+                self.assertFalse(data.get('reference'), plane)
+                self.assertNotIn('serial', data)
+        # Later registration/type evidence in standing data supersedes the
+        # curated gap-fill. A same-address different aircraft is never merged.
+        import sqlite3
+        with sqlite3.connect(self.db) as db:
+            db.execute("INSERT INTO aircraft VALUES ('394C6C','F-NEW','C172','Cessna','172','2015','')")
+        data = lookup(self.db, {'hex': '394C6C'})
+        self.assertEqual((data['type'], data['registration']), ('C172', 'F-NEW'))
+        self.assertFalse(data.get('reference'))
+        self.assertNotIn('serial', data)
+
+    def test_snapshot_enrichment_keeps_decoder_fields_and_falls_back(self):
+        snapshot = {'now': 1234, 'aircraft': [
+            {'hex': '394c6c', 'flight': 'FGTDM5', 't': 'ZZZZ', 'r': 'unknown', 'lat': 10, 'rssi': -15},
+            {'hex': '34334A', 't': 'B738'},
+            {'hex': 'ABCDEF'},
+            {'hex': '~398268'},
+            {'hex': '398268', 'r': 'F-HATI', 't': 'PIVI'},
+            {'hex': '000001', 'type': 'mlat'}]}
+        before = json.dumps(snapshot)
+        result = enrich_snapshot(self.db, snapshot)
+        first = result['aircraft'][0]
+        self.assertEqual((first['t'], first['r'], first['identity_source']), ('C206','F-GTDM','reference'))
+        self.assertEqual((first['lat'], first['rssi'], result['now']), (10, -15, 1234))
+        self.assertEqual(result['aircraft'][2]['t'], 'TEST')
+        self.assertEqual(result['aircraft'][2]['identity_source'], 'vrs')
+        for i in (1, 3, 4, 5):
+            self.assertEqual(result['aircraft'][i], snapshot['aircraft'][i])
+        self.assertEqual(json.dumps(snapshot), before)
+        self.db.write_bytes(b'broken')
+        for path in (self.db, None):
+            result = enrich_snapshot(path, snapshot)
+            self.assertEqual(result['aircraft'][0]['t'], 'C206')
+            self.assertNotIn('t', result['aircraft'][2])
+
     def test_failed_import_keeps_previous_cache(self):
         before = self.db.read_bytes()
         for bad in [dict(SOURCES, LICENSE='Other terms'),
@@ -158,6 +209,18 @@ class StandingDataTests(unittest.TestCase):
         endpoint = base + 'api/intelligence?hex='
         with urlopen(endpoint+'abcdef') as response:
             self.assertEqual(json.load(response)['status'], 'disabled')
+        original = json.dumps({'aircraft': [{'hex': 'abcdef', 'flight': 'XYZ1'},
+                                             {'hex': '3472CA', 'flight': 'CNA10'}]})
+        path.write_text(original)
+        with urlopen(endpoint+'3472CA') as response:
+            data = json.load(response)
+            self.assertEqual(data['type'], 'P208')
+            self.assertTrue(data['reference'])
+            self.assertEqual(data['route']['status'], 'general-aviation')
+        with urlopen(base+'api/aircraft') as response:
+            self.assertEqual(json.load(response)['aircraft'][1]['r'], 'EC-NUV')
+        with urlopen(base+'data/aircraft.json') as response:
+            self.assertEqual(response.read(), original.encode())
         server.intelligence_db = self.db
         with patch('standing_data.download', side_effect=AssertionError('network on click')):
             with urlopen(endpoint+'ABCDEF') as response:
@@ -177,6 +240,10 @@ class StandingDataTests(unittest.TestCase):
             with urlopen(base+key) as response:
                 self.assertTrue(response.read())
         self.db.write_bytes(b'bad cache')
+        with urlopen(endpoint+'3472CA') as response:
+            self.assertEqual(json.load(response)['type'], 'P208')
+        with urlopen(base+'api/aircraft') as response:
+            self.assertEqual(json.load(response)['aircraft'][1]['t'], 'P208')
         with self.assertRaises(HTTPError) as err:
             urlopen(endpoint+'abcdef')
         err.exception.close()

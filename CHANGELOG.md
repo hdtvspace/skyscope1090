@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1 — General aviation identification
+
+- Fill absent aircraft type and registration in a dedicated live UI snapshot from compatible local VRS data and an exact ICAO24 reference supplement. Keep the original decoder endpoint unchanged.
+- Add four community-reported aircraft (C206, P208, P68 and PIVI) with verified address associations, precise model, build year and serial number; available even while the database is unavailable.
+- Add general aviation family labels and correct light piston/twin piston silhouettes. Distinguish an unverified general aviation route from an unknown aircraft. Never fabricate a destination.
+- Document data provenance and extend offline, identity-conflict, HTTP and marker regression tests.
+
 ## 0.7.0 — Weather Center and ground stations
 
 - Add regional DWD and AEMET profiles, airport METAR and TAF, SIGMET and weather warnings, wind arrows and optional radar. Cache observations on the receiver. Keep the optional AEMET key in a separate root-only configuration file.

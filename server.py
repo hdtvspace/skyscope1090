@@ -7,7 +7,7 @@ import os
 import re
 import sqlite3
 import weather
-from intelligence import lookup
+from intelligence import lookup, enrich_snapshot, REFERENCE
 from standing_data import start_updates
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -53,7 +53,7 @@ def read_snapshots(explicit):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.7.0'
+    server_version = 'SkyScope1090/0.7.1'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -96,6 +96,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.error_json(422, 'Invalid terrain JSON or unsupported contour')
             except OSError:
                 return self.error_json(503, 'Terrain file cannot be read')
+        if path == '/api/aircraft':
+            # Keep /data/aircraft.json byte-for-byte identical to the decoder.
+            try:
+                payload, snapshot = decoder_json(find_data_dir(self.server.data_dir), 'aircraft.json')
+                data = enrich_snapshot(getattr(self.server, 'intelligence_db', None), snapshot)
+                return self.respond(200, json.dumps(data, allow_nan=False).encode())
+            except OverflowError:
+                return self.error_json(413, 'Decoder JSON exceeds 32 MiB')
+            except (OSError, ValueError, UnicodeError, TypeError, RecursionError):
+                return self.error_json(503, 'Aircraft data currently unavailable')
         if path == '/api/intelligence':
             if len(url.query) > 40:
                 return self.error_json(400, 'Invalid aircraft selection')
@@ -105,9 +115,8 @@ class Handler(BaseHTTPRequestHandler):
                     not re.fullmatch('~?[a-fA-F0-9]{6}', keys[0])):
                 return self.error_json(400, 'Invalid aircraft selection')
             database = getattr(self.server, 'intelligence_db', None)
-            if not database or not database.is_file():
-                status = 'pending' if getattr(self.server, 'updates', False) else 'disabled'
-                return self.respond(200, json.dumps({'status': status}).encode())
+            ready = database and database.is_file()
+            status = 'pending' if getattr(self.server, 'updates', False) else 'disabled'
             try:
                 # Read only a currently received target. The request never triggers a download.
                 snapshot = decoder_json(find_data_dir(self.server.data_dir), 'aircraft.json')[1]
@@ -119,7 +128,15 @@ class Handler(BaseHTTPRequestHandler):
                                  str(p.get('hex')).upper() == target), None)
                 if not aircraft:
                     return self.error_json(404, 'Aircraft no longer present')
-                payload = lookup(database, aircraft)
+                try:
+                    payload = lookup(database if ready else None, aircraft)
+                except (OSError, sqlite3.Error):
+                    if target not in REFERENCE:
+                        raise
+                    payload = lookup(None, aircraft)
+                    payload['status'] = 'unavailable'
+                if not ready:
+                    payload['status'] = status
                 return self.respond(200, json.dumps(payload, allow_nan=False).encode())
             except (OSError, ValueError, OverflowError, sqlite3.Error, TypeError, RecursionError):
                 return self.error_json(503, 'Aircraft details currently unavailable')

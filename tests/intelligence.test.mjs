@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {estimateLeg,aircraftName,airportFlag,SelectionLookup} from '../web/intelligence.mjs';
+import {estimateLeg,aircraftName,airportFlag,SelectionLookup,drawItinerary} from '../web/intelligence.mjs';
 import {demo,demoDetails} from '../web/demo.mjs';
 import {RadarMap} from '../web/map.mjs';
 import {normalize,converted} from '../web/core.mjs';
@@ -118,4 +118,31 @@ test('regional and military labels work without a database and A20N needs varian
   assert.equal(aircraftName({t:'A20N'},{model:'A320-271N'}),'Airbus A320-271N (A320neo)');
   assert.equal(aircraftName({t:'A20N'},{maker:'Airbus'}),'Airbus A320neo');
   assert.equal(aircraftName({flight:'7777xcan',desc:'Aircraft'}),'ADS-B ground station');
+});
+
+test('general aviation families, precise supplied models and generic receiver description',()=>{
+  const families={C206:'Cessna 206 Stationair',P208:'Tecnam P2008',P68:'Partenavia P.68',PIVI:'Pipistrel Virus family'};
+  for(const [type,name] of Object.entries(families)){
+    assert.equal(aircraftName({t:type}),name);
+    assert.equal(aircraftName({t:type,desc:'Aircraft type unknown'}),name);
+    assert.equal(aircraftName({},{type}),name);
+  }
+  for(const [type,maker,model] of [
+    ['C206','Cessna','U206F Stationair'],
+    ['P208','Tecnam','P2008JC MkII'],
+    ['P68','Partenavia','P.68 Observer'],
+    ['PIVI','Pipistrel','Explorer (Virus SW 121A)']
+  ]){
+    assert.equal(aircraftName({t:type,desc:type},{type,maker,model,reference:true}),maker+' '+model);
+  }
+  assert.equal(aircraftName({t:'C206',desc:'Decoder specific variant'}),'Decoder specific variant');
+  assert.equal(estimateLeg(plane,{route:{status:'general-aviation'}},true).points,undefined);
+});
+
+test('general aviation route explanation stays visible even while bulk data is pending',()=>{
+  const container={textContent:'',replaceChildren(){this.textContent=''}};
+  drawItinerary(container,{status:'pending',route:{status:'general-aviation'}});
+  assert.equal(container.textContent,'No verified route · general aviation');
+  drawItinerary(container,{status:'disabled',route:{status:'unknown'}});
+  assert.equal(container.textContent,'Local route data not configured');
 });

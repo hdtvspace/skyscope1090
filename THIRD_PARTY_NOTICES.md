@@ -38,6 +38,23 @@ license alone does not grant unlimited access to a hosted API, map style or tile
   excludes PlaneBase records. The
   [route schema](https://github.com/vradarserver/standing-data/tree/main/routes/schema-01)
   describes normalization and limitations of callsign matching.
+- The small **SkyScope general aviation reference supplement** in
+  `intelligence.py` contains four community-reported individual factual
+  records (registration, model, year and serial supplied by the project
+  contributor). The ICAO24 associations were individually cross-checked against
+  public aircraft pages: [F-GTDM](https://www.flightradar24.com/data/aircraft/f-gtdm),
+  [EC-NUV](https://www.airnavradar.com/data/mode-s/3472CA),
+  [EC-GHS](https://www.planetrack.ai/aircraft/ec-ghs) and
+  [F-HATI](https://de.airnavradar.com/data/registration/F-HATI).
+  [Pipistrel's Explorer description](https://www.pipistrel-aircraft.com/products/explorer/)
+  and [ICAO Doc 8643](https://www.icao.int/operational-safety/doc-8643-aircraft-type-designators)
+  support the model-family terminology. All four designators are also present
+  in the CC0 VRS model-type tables. No external proprietary database, history,
+  photos, artwork, subscription or API is bundled or queried by this feature.
+  These links identify factual cross-checks, not an open licence grant for the
+  linked websites. The records are an independently maintained local gap-fill,
+  not a substitute for an aircraft registry. Decoder and compatible VRS
+  identity fields take precedence. No personal owner information is included.
 - [OurAirports](https://ourairports.com/data/) releases its airport data to the
   public domain. The optional airports.csv supplement fills missing names,
   locations, IATA codes and coordinates using an exact ICAO match. No warranties

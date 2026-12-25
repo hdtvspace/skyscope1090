@@ -40,7 +40,7 @@ MINIMUM = {'aircraft': 100, 'models': 500, 'airlines': 100, 'airports': 1000, 'r
 
 
 def download(url, target, limit):
-    request = urllib.request.Request(url, headers={'User-Agent': 'SkyScope1090/0.7.0'})
+    request = urllib.request.Request(url, headers={'User-Agent': 'SkyScope1090/0.7.1'})
     with urllib.request.urlopen(request, timeout=40) as response, target.open('wb') as out:
         if not response.geturl().startswith('https://'):
             raise ValueError('HTTPS required')

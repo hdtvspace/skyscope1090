@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.7.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.7.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -224,7 +224,7 @@ Receiver location normally comes from `receiver.json`. If it is unavailable, rec
 
 ## Aircraft Intelligence
 
-Click a map symbol or select a table row with a mouse or the Enter key. The card keeps the callsign, model, airline, registration, year built, engine count and type where known. Open **Receiver & flight details** for Mode-S, GNSS, signal and avionics values. Use the minus button to collapse the card or Esc to close it. The sortable list and CSV continue to describe decoder observations.
+Click a map symbol or select a table row with a mouse or the Enter key. The card keeps the callsign, model, airline, registration, year built, engine count and type where known. Open **Receiver & flight details** for Mode-S, GNSS, signal and avionics values. Use the minus button to collapse the card or Esc to close it. The sortable list and CSV describe decoder observations, with missing type and registration filled from local reference data where available.
 
 - **Route** shows airports in order, including intermediate stops, IATA and ICAO identifiers, flags and names where available. A match comes from the transmitted callsign and a public reference table. It cannot confirm a filed flight plan, actual destination, schedule or diversion. A registration callsign, a reused flight number, a missing position or a private flight may have little or no useful route information.
 - **Direct distance and approximate ETA** use the current fix, a great-circle distance and current ground speed. Distances follow the aviation/metric switch. Time is UTC, with +1d for a rollover. This ignores routing constraints, changes in wind, descent and holding. An unknown leg, ground contact, stale position, strong track mismatch or geographical mismatch suppresses the projection. No ETA is calculated outside 50–900 kt or beyond 24 hours.
@@ -240,9 +240,26 @@ Click a map symbol or select a table row with a mouse or the Enter key. The card
 The systemd service uses `/var/lib/skyscope1090/aircraft.sqlite3`, separate from the analytics database. No extra web port, database server or API key is needed. The first import may take several minutes on a Pi. The dashboard starts immediately and the selected card retries a pending lookup automatically. Check progress in `journalctl -u skyscope1090 -n 40 --no-pager` for `Aircraft Intelligence ready` or a refresh error.
 
 1. The installer enables a background worker in the SkyScope service. On an empty cache and subsequently about every 24 hours it retrieves the [VRS Standing Data](https://github.com/vradarserver/standing-data) GitHub ZIP from codeload.github.com. It imports versioned CSV tables into a private local cache. The [CC0 aircraft records](https://github.com/vradarserver/standing-data/tree/main/aircraft/schema-01) cover only a subset of aircraft. Decoder registration and type take precedence. No conflicting airframe details are merged. Ambiguous model variants only contribute shared attributes.
-2. [OurAirports](https://ourairports.com/data/) provides a public-domain airports.csv supplement via davidmegginson.github.io. It only fills gaps on matching ICAO codes. The selected columns exclude private owners, serial numbers and airline regular expressions.
+2. [OurAirports](https://ourairports.com/data/) provides a public-domain airports.csv supplement via davidmegginson.github.io. It only fills gaps on matching ICAO codes. The bulk importer excludes private owners, serial numbers and airline regular expressions.
 3. The worker checks the archive license marker, expected columns, record counts and SQLite integrity. A successful build replaces the old cache atomically. During refresh allow space for the existing database, its replacement and compressed downloads. A failed build leaves the last working cache available and retries after one hour. The displayed date is the local import date. Estimates pause after seven days without an import.
-4. Only the selected target is requested from the SkyScope server via `/api/intelligence?hex=…`. The server matches the current receiver snapshot and looks up this aircraft locally. It normalizes callsigns, preserves significant suffixes and rejects ambiguous airline aliases. No aircraft identifiers, receiver coordinates or flight histories go to these data providers. After import the lookup works offline. Map layers have separate network requirements.
+4. The live UI requests `/api/aircraft`, a copy of the current decoder snapshot with missing type and registration filled from compatible local references. The original `/data/aircraft.json` remains unchanged. Full details for the selected target are requested via `/api/intelligence?hex=…`, which matches the current receiver snapshot and looks up that aircraft locally. It normalizes callsigns, preserves significant suffixes and rejects ambiguous airline aliases. No aircraft identifiers, receiver coordinates or flight histories go to these data providers. After import the lookup works offline. Map layers have separate network requirements.
+
+### General aviation reference supplement (v0.7.1)
+
+The ICAO type reference table can contain a model family even when no individual airframe exists in the public VRS aircraft subset. ADS-B broadcasts a 24-bit address; registration and model generally come from separate reference data. Missing type/registration can therefore also affect the map silhouette and aircraft filter.
+
+Four individual community-reported airframes are available immediately, even before a bulk import:
+
+| ICAO24 | Registration | Type | Model |
+|---|---|---|---|
+| 394C6C | F-GTDM | C206 | Cessna U206F Stationair |
+| 3472CA | EC-NUV | P208 | Tecnam P2008JC MkII |
+| 34334A | EC-GHS | P68 | Partenavia P.68 Observer |
+| 398268 | F-HATI | PIVI | Pipistrel Explorer (Virus SW 121A) |
+
+The reference includes the community-supplied build year and serial number for these four records. A precise six-digit ICAO24 match is required; a callsign alone is never used to assign an identity. Compatible decoder and VRS fields take precedence, and conflicting registrations or types suppress the supplement. P68 uses a light twin-piston silhouette; C206, P208 and PIVI use small single-piston silhouettes. Other aircraft with these type codes get family names, not an asserted exact variant. The supplement is disclosed in the card's data credit (see [data notices](THIRD_PARTY_NOTICES.md)).
+
+For these general aviation examples the card shows **No verified route · general aviation**. Training, parachute and other local flights may have no scheduled route to resolve. No origin, destination, mission or ETA is inferred from their registration or callsign. The received session trail is still available.
 
 ### Manual or disconnected operation
 
@@ -271,7 +288,7 @@ The exact identifier `7777XCAN` (callsign or registration, ignoring case and sur
 
 ### Reading the symbols
 
-The silhouette represents an aircraft family. The type code in the aircraft list is the decoder's actual value. Sizes are relative screen sizes, independent of map zoom. Rotor blades are static and schematic. Shapes are shared across OpenFreeMap, OpenMapTiles, raster imagery and the offline grid. All paths are stored locally and cached by the browser.
+The silhouette represents an aircraft family. The type code in the aircraft list comes from the decoder or compatible local identity data when the decoder does not supply it. Sizes are relative screen sizes, independent of map zoom. Rotor blades are static and schematic. Shapes are shared across OpenFreeMap, OpenMapTiles, raster imagery and the offline grid. All paths are stored locally and cached by the browser.
 
 | Example designators | What to look for |
 | --- | --- |

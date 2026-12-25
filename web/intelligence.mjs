@@ -15,7 +15,7 @@ export class SelectionLookup {
     this.current=slot;
     this.fetchJSON('api/intelligence?hex='+encodeURIComponent(a.hex)).then(data=>{
       if(this.current!==slot)return;
-      if(!data.status && (data.hex!==a.hex || data.flight!==a.flight.toUpperCase())){
+      if((!data.status||data.hex) && (data.hex!==a.hex || data.flight!==a.flight.toUpperCase())){
         // The decoder changed between the UI snapshot and the server read.
         slot.value={status:'changed'};
         slot.until=Date.now()+2500;
@@ -72,6 +72,7 @@ export function estimateLeg(a,data,fresh,age=0,now=Date.now()){
 // Broad families for common designators with multiple active VRS model names.
 // Display no specific subvariant, owner or airline based solely on a type.
 const modelFamilies=new Map(Object.entries({
+  C206:'Cessna 206 Stationair',P208:'Tecnam P2008',P68:'Partenavia P.68',PIVI:'Pipistrel Virus family',
   AT75:'ATR 72-500',AT76:'ATR 72-600',E295:'Embraer E195-E2',
   A400:'Airbus A400M Atlas',A400M:'Airbus A400M Atlas',
   A19N:'Airbus A319neo',A20N:'Airbus A320neo',A21N:'Airbus A321neo',
@@ -94,7 +95,7 @@ export function aircraftName(a,data={}){
     }
   }
   if(['AT75','AT76','E295','A400','A400M'].includes(type))return modelFamilies.get(type);
-  if(typeof a.desc==='string' && a.desc.trim())return a.desc.trim();
+  if(typeof a.desc==='string' && a.desc.trim() && !/^(?:aircraft type )?unknown$|^n\/a$|^[-?]$/i.test(a.desc.trim()) && !data.reference)return a.desc.trim();
   const maker=data.maker||'';
   const model=maker==='Airbus'?data.model?.replace(/^A-(\d)/,'A$1'):data.model;
   if(model)return !maker||model.toUpperCase().startsWith(maker.toUpperCase())?model:maker+' '+model;
@@ -123,11 +124,12 @@ export function drawItinerary(container, data){
   const missing={
     loading:'Looking up local data…', pending:'Local database pending · retrying automatically',
     disabled:'Local route data not configured', unavailable:'Local lookup unavailable',
-    changed:'Flight identification changed', ambiguous:'Ambiguous callsign · no route shown'
+    changed:'Flight identification changed', ambiguous:'Ambiguous callsign · no route shown',
+    'general-aviation':'No verified route · general aviation'
   };
   container.replaceChildren();
   if(route?.status!=='probable'){
-    container.textContent=missing[data.status||route?.status]||'No known route for this callsign';
+    container.textContent=missing[route?.status==='general-aviation'?route.status:data.status||route?.status]||'No known route for this callsign';
     return;
   }
   const ends=document.createElement('div'), connector=document.createElement('span');

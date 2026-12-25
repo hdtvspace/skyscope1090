@@ -92,3 +92,12 @@ test('7777XCAN is a fixed mast, even with no track or a misleading aircraft type
     assert.equal(markerProfile({flight,t:'AT76',alt_baro:'ground'}).shape,'turboprop');
   }
 });
+
+test('general aviation uses small single and twin piston silhouettes',()=>{
+  for(const t of ['C206','P208','PIVI']){
+    assert.equal(markerProfile({t}).shape,'prop');
+    assert.ok(markerProfile({t}).size<markerProfile({t:'B789'}).size);
+  }
+  assert.equal(markerProfile({t:'P68'}).shape,'twinProp');
+  assert.ok(markerProfile({t:'P68'}).size<markerProfile({t:'A320'}).size);
+});
