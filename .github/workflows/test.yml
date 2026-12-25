@@ -26,3 +26,10 @@ jobs:
           if ! git diff --quiet HEAD^ HEAD -- standing_data.py; then
             python standing_data.py --output "$RUNNER_TEMP/aircraft.sqlite3"
           fi
+      - name: Check public weather formats after provider changes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        timeout-minutes: 4
+        run: |
+          if ! git diff --quiet HEAD^ HEAD -- weather_sources.py tests/weather_providers.py; then
+            python tests/weather_providers.py
+          fi
