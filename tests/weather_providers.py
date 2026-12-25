@@ -17,7 +17,7 @@ def check(product, get):
 def station():
     obs = wx.dwd_observation()
     print('DWD fields', [k for k,v in obs.items() if v is not None])
-    if any(obs[k] is None for k in ('temp','humidity','wind','rain','pressure')):
+    if obs['temp'] is None or obs['wind'] is None:
         fields = wx.decode(wx.fetch(wx.DWD+'weather_reports/poi/10142-BEOB.csv')).splitlines()
         print('DWD field specification', fields[:2])
     return obs
@@ -25,7 +25,10 @@ def station():
 
 def radar():
     try:
-        return wx.image_data(wx.fetch(wx.dwd_tile(7,67,41)))[1]
+        tile=wx.fetch(wx.dwd_tile(7,67,41))
+        if tile.startswith(b'<'):
+            print('DWD radar response',wx.decode(tile)[:420])
+        return wx.image_data(tile)[1]
     except ValueError:
         raw = wx.fetch('https://maps.dwd.de/geoserver/wms?service=WMS&request=GetCapabilities', 8*wx.MIB)
         names = wx.re.findall(r'<Name>(.*?[Rr]adar.*?)</Name>',wx.decode(raw))
@@ -35,12 +38,16 @@ def radar():
 
 def coastal():
     result = wx.beach_forecast()
+    if result['rows'][0].get('high') is None:
+        doc = wx.xml(wx.fetch('https://www.aemet.es/xml/playas/play_v2_3501901.xml'))
+        day = doc.find('.//dia')
+        print('AEMET forecast fields', [(c.tag,list(c.attrib)) for c in day])
     return result['rows'][:1]
 
 
 def airports(region):
     products = wx.metars(region)
-    return {code:[k for k,v in row.items() if v is not None] for code,row in list(products.items())[:1]}
+    return {code:m['category'] for code,m in products.items()}
 
 
 if __name__ == '__main__':

@@ -138,9 +138,9 @@ def dwd_observation():
             return observation('10142', 'Itzehoe · DWD', dt.timestamp(), 53.99, 9.57,
                 get('drybulbtemperatureat2m', 'airtemperatureat2m', 'temperatureat2m'),
                 get('relativehumidity'), get('meanwindspeed', 'windspeed', speed=True),
-                get('meanwinddirection', 'winddirection'), get('maximumwindspeed', 'maximumwindgust', 'maxwindgust', speed=True),
+                get('meanwinddirection', 'winddirection'), get('maximumwindspeedlasthour', 'maximumwindgust', 'maxwindgust', speed=True),
                 get('pressuremeansealevel', 'pressurereduced', 'airpressure', 'pressureatstation'),
-                get('precipitationamountlast1h', 'totalprecipitationlast1h', 'precipitationlast1h'), 60)
+                get('precipitationamountlasthour', 'precipitationamountlast1h', 'totalprecipitationlast1h', 'precipitationlast1h'), 60)
         except ValueError:
             continue
     raise ValueError('Missing DWD observation')
@@ -236,10 +236,12 @@ def aviation(product, region):
             if isinstance(rows, list):
                 return rows
         except HTTPError as exc:
-            if exc.code not in (404, 405):
+            if exc.code not in (404,405,500,502,503,504) or prefix=='data/':
                 raise
-        except ValueError:
-            pass
+        except (OSError,ValueError):
+            if prefix=='data/':
+                raise
+        time.sleep(1)
     raise ValueError('Unexpected aviation product')
 
 
@@ -390,7 +392,7 @@ def rain_frame():
     meta = json.loads(fetch('https://api.rainviewer.com/public/weather-maps.json', MIB))
     frame = meta['radar']['past'][-1]
     if not re.fullmatch(r'https://[a-z0-9-]+\.rainviewer\.com',meta['host']) or not re.fullmatch(
-            r'/v2/radar/[0-9]{9,12}',frame['path']):
+            r'/v2/radar/[0-9a-f]{9,64}',frame['path']):
         raise ValueError('Invalid radar frame')
     return int(frame['time']), meta['host']+frame['path']
 
@@ -400,7 +402,7 @@ def dwd_tile(z,x,y):
     edge = 20037508.342789244
     step = 2*edge/(2**z)
     bbox = (x*step-edge,edge-(y+1)*step,(x+1)*step-edge,edge-y*step)
-    options = dict(service='WMS', version='1.1.1', request='GetMap', layers='dwd:Radar_wn-product',
+    options = dict(service='WMS', version='1.1.1', request='GetMap', layers='dwd:Radar_wn-analysis_1x1km_ger',
                    styles='', srs='EPSG:3857', format='image/png', transparent='true',
                    width=256, height=256, bbox=','.join(f'{v:.4f}' for v in bbox))
     return 'https://maps.dwd.de/geoserver/wms?'+urlencode(options)

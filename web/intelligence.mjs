@@ -1,5 +1,5 @@
 // Local aircraft selection, conservative route estimates and presentation (MIT).
-import {coord,finite,haversine,rad,longitude,destination,clamp} from './core.mjs';
+import {isGroundStation,coord,finite,haversine,rad,longitude,destination,clamp} from './core.mjs';
 
 export class SelectionLookup {
   constructor(fetchJSON, changed) {
@@ -72,6 +72,8 @@ export function estimateLeg(a,data,fresh,age=0,now=Date.now()){
 // Broad families for common designators with multiple active VRS model names.
 // Display no specific subvariant, owner or airline based solely on a type.
 const modelFamilies=new Map(Object.entries({
+  AT75:'ATR 72-500',AT76:'ATR 72-600',E295:'Embraer E195-E2',
+  A400:'Airbus A400M Atlas',A400M:'Airbus A400M Atlas',
   A19N:'Airbus A319neo',A20N:'Airbus A320neo',A21N:'Airbus A321neo',
   A318:'Airbus A318',A319:'Airbus A319',A320:'Airbus A320',A321:'Airbus A321',
   A332:'Airbus A330 family',A333:'Airbus A330-300',A339:'Airbus A330-900',
@@ -81,12 +83,21 @@ const modelFamilies=new Map(Object.entries({
   B77W:'Boeing 777-300ER',B788:'Boeing 787-8',B789:'Boeing 787-9',B78X:'Boeing 787-10'
 }));
 
-export function aircraftName(a,data){
+export function aircraftName(a,data={}){
+  if(isGroundStation(a))return 'ADS-B ground station';
+  const type=String(a.t||data.type||'').trim().toUpperCase();
+  // A20N also includes other engine variants. Require a specific airframe record.
+  if(type==='A20N'){
+    for(const label of [a.desc,a.model,data.model]){
+      const variant=/\bA[- ]?320[- ]?(25[123]|27[123])N\b/i.exec(label||'');
+      if(variant)return 'Airbus A320-'+variant[1]+'N (A320neo)';
+    }
+  }
+  if(['AT75','AT76','E295','A400','A400M'].includes(type))return modelFamilies.get(type);
   if(typeof a.desc==='string' && a.desc.trim())return a.desc.trim();
   const maker=data.maker||'';
   const model=maker==='Airbus'?data.model?.replace(/^A-(\d)/,'A$1'):data.model;
   if(model)return !maker||model.toUpperCase().startsWith(maker.toUpperCase())?model:maker+' '+model;
-  const type=a.t||data.type;
   const family=modelFamilies.get(type);
   if(family&&(!maker||family.toUpperCase().startsWith(maker.toUpperCase())))return family;
   return [maker,type].filter(Boolean).join(' ')||'Aircraft type unknown';

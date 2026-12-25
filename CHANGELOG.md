@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 — Weather Center and ground stations
+
+- Add regional DWD and AEMET profiles, airport METAR and TAF, SIGMET and weather warnings, wind arrows and optional radar. Cache observations on the receiver. Keep the optional AEMET key in a separate root-only configuration file.
+- Compare local weather and receiver history in Analytics. Preserve previous measurements and keep observation sites separate.
+- Identify AT75, AT76, E295, A400 and the A20N family locally. Show specific A320neo variants when the underlying record supports them.
+- Show 7777XCAN as a fixed transmitter on Gran Canaria with its own radio mast and receiver details. Exclude it from new aircraft counts and coverage.
+- Extend the offline examples, provider notices and automated tests.
+
 ## 0.6.0 — Aircraft Intelligence
 
 - Select an Airspace aircraft or table row to see its identity, available model and engine details, airline, airport codes, countries and intermediate stops. Keep live receiver details accessible in the collapsible card.

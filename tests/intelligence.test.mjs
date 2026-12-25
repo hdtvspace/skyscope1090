@@ -106,3 +106,16 @@ test('dashed map overlay respects selection, visibility, setup and world wrap',(
   map.planes=[plane];map.selected=null;map.drawLeg('#fff','#123');
   assert.equal(segments.length,3);
 });
+
+test('regional and military labels work without a database and A20N needs variant evidence',()=>{
+  for(const [t,name] of Object.entries({AT75:'ATR 72-500',AT76:'ATR 72-600',
+    E295:'Embraer E195-E2',A400:'Airbus A400M Atlas',A400M:'Airbus A400M Atlas'})){
+    assert.equal(aircraftName({t:t.toLowerCase()}),name);
+    assert.equal(aircraftName({},{type:t}),name);
+  }
+  assert.equal(aircraftName({t:'A20N',desc:'Airbus A320-251N'}),'Airbus A320-251N (A320neo)');
+  assert.equal(aircraftName({t:'A20N',desc:'A320neo'},{model:'A-320-251N'}),'Airbus A320-251N (A320neo)');
+  assert.equal(aircraftName({t:'A20N'},{model:'A320-271N'}),'Airbus A320-271N (A320neo)');
+  assert.equal(aircraftName({t:'A20N'},{maker:'Airbus'}),'Airbus A320neo');
+  assert.equal(aircraftName({flight:'7777xcan',desc:'Aircraft'}),'ADS-B ground station');
+});

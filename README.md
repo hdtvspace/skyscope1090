@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.6.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.7.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -56,14 +56,16 @@ sudo bash uninstall.sh
 
 ### Upgrade an existing systemd installation
 
-From your Git clone, run the following on each receiver. The new `--upgrade` option reuses the existing `/etc/skyscope1090/server.env` without rewriting it. This keeps the bind address, port, decoder path, terrain, station and retention settings. It does not erase receiver history or change feeder services.
+From your Git clone, run the following on each receiver. The `--upgrade` option reuses the existing `/etc/skyscope1090/server.env` without rewriting it. This keeps the bind address, port, decoder path, terrain, station and retention settings. It does not erase receiver history or change feeder services.
 
 ```sh
 git pull --ff-only
 sudo bash install.sh --upgrade
 ```
 
-**New in 0.6.0** · The installed service automatically downloads public reference files in the background on first use and once per day. For an offline upgrade add `SKYSCOPE_INTELLIGENCE_UPDATE=0` to the existing `/etc/skyscope1090/server.env` before running the upgrade. On a new installation use `--no-intelligence-update`. A regular installation without `--upgrade` writes a fresh environment file, so repeat your custom arguments if you choose that mode.
+**Weather in 0.7.0** · The installed service selects a regional profile locally when coordinates are available. See [Weather Center](#weather-center) for setup and offline operation. To opt out before upgrading, set `SKYSCOPE_WEATHER=off` in the existing server.env if no separate weather.env is present.
+
+**Aircraft data since 0.6.0** · The installed service automatically downloads public reference files in the background on first use and once per day. For an offline upgrade add `SKYSCOPE_INTELLIGENCE_UPDATE=0` to the existing `/etc/skyscope1090/server.env` before running the upgrade. On a new installation use `--no-intelligence-update`. A regular installation without `--upgrade` writes a fresh environment file, so repeat your custom arguments if you choose that mode.
 
 To migrate a legacy installation from port 8088 to 8089, supply all intended options instead of using `--upgrade`. For example,
 
@@ -75,6 +77,8 @@ sudo bash install.sh --lan --port 8089
 Open the new port in your browser. The previous installation can be updated even if it failed due to the Wingbits port conflict. The installer only changes the SkyScope service and files. Browser settings are stored per origin (scheme, host and port), so settings on the old port may not carry over. The installer reports success only after the new SkyScope HTTP service responds.
 
 ## Features
+
+- [Weather Center](#weather-center) in Airspace with regional observations, selectable airport reports, wind, radar, warnings and a receiver history comparison.
 
 - [Aircraft Intelligence](#aircraft-intelligence) in Airspace. Select a symbol or row to inspect the aircraft, a possible route and estimates calculated locally. Try **DEMO03** for a direct flight or **DEMO01** for an itinerary with stops.
 - Map-first layout with a collapsible aircraft list, fullscreen and kiosk modes (Esc exits kiosk), compact receiver metrics, and floating map controls.
@@ -132,6 +136,33 @@ The existing file is replaced only if the downloaded file passes validation. Rel
 ### Interpretation
 
 The terrain outline is a **modelled geometric visibility limit**, not a guaranteed 1090 MHz reception boundary. Antenna gain/pattern, local obstacles, buildings/trees, atmospheric conditions, installation accuracy and receiver sensitivity can all affect actual coverage. Receiver Analytics shows sampled decoder positions, separately from this theoretical layer. When the file includes panorama coordinates, SkyScope hides its contours if the configured/displayed receiver is more than 10 km away; otherwise verify the source manually. The check is only a guard against accidentally selecting another station's file, not a validation of antenna height or exact location. The importer accepts the HeyWhatsThat `rings[].alt` (metres) and `rings[].points` ([latitude, longitude]) format with a 4 MiB limit, up to 24 contours and 40,000 total points, and rejects broken or incomplete contours.
+
+## Weather Center
+
+Open **Weather ↗** above the map or select a coloured airport marker. The flight category comes from recent airport observations. An unknown or stale category is grey. Wind arrows point downwind. Directions in the detail view indicate where the wind comes from. Use the existing units button for speeds, heights and distances. Temperature stays in °C, precipitation in mm and pressure in hPa. Times on this panel use UTC.
+
+For an existing systemd installation, [upgrade](#upgrade-an-existing-systemd-installation) first. Choose **one** profile per receiver, from the Git checkout or from /opt/skyscope1090.
+
+```sh
+sudo bash weather-setup.sh north     # Itzehoe and the Hamburg area
+sudo bash weather-setup.sh canary    # Maspalomas and the Canary Islands
+sudo bash weather-setup.sh auto      # determine the supported region locally
+sudo bash weather-setup.sh off       # disable weather requests and radar
+```
+
+- **North** uses DWD Itzehoe (10142), an hourly MOSMIX outlook for the next 12 hours, Steinburg district warnings and nearby airport reports. Select **DWD radar** for precipitation over Germany.
+- **Canary** uses AEMET Maspalomas (C689E), Gran Canaria Airport (C649I), the Playa de Maspalomas coastal forecast, warnings for east, south and west Gran Canaria (659004) and reports from eight Canary airports. AEMET regional radar opens as a separate original image with its own timestamp. The map can use **RainViewer** where coverage exists.
+- **Both** use NOAA Aviation Weather Center METAR, raw TAF when available and regional SIGMET candidates. The SIGMET screen uses bounding box overlap. The **Airports**, **Wind** and **Alerts** switches control presentation. Map outlines require a supplied polygon. Weather can be incomplete, delayed or unavailable. Check official aviation briefings for flight decisions.
+
+[Request an AEMET OpenData key](https://opendata.aemet.es/centrodedescargas/obtencionAPIKey) for direct observations and the regional radar. Enter it at the hidden prompt on the receiver. Enter keeps the current key. Enter a single minus sign to remove it. Select `canary` again to renew an expired key. Without a key the coastal forecast, zone bulletin and airport reports can still load. The strip identifies the actual source, including an alternate airport observation if the primary station is unavailable.
+
+The setup script writes /etc/skyscope1090/weather.env with mode 0600 and restarts only SkyScope. This file overrides weather settings in server.env and survives upgrades and uninstall. Remove it separately if decommissioning the host. Never put a key into browser settings, Git, screenshots, issue reports or command arguments. The server sends it only to AEMET OpenData. The weather endpoint exposes a configuration flag.
+
+The installed service defaults to `auto`. Only the supported parts of northern Germany and southern Gran Canaria select a region. This uses server coordinates or receiver.json. A browser location override changes the map only. Manual startup accepts `python3 server.py --weather north` or `--weather canary` with an optional `SKYSCOPE_AEMET_KEY` environment variable. Manual startup without a profile permits on-demand radar only. Use `--weather off` to disable both.
+
+The server refreshes products about every ten minutes in a background thread, even with no open browser. **Refresh** rereads the local cache. Radar images are fetched on demand. Requests carry fixed weather site identifiers or the visible radar tile area. Aircraft and exact receiver coordinates are never sent as weather parameters. The demo supplies synthetic weather and disables radar downloads in that browser. For disconnected installations also disable server weather, reference updates and online map layers.
+
+In **Analytics → Weather & reception**, select one observation site at a time. Compare temperature or pressure with maximum ADS-B range, humidity with mean signal, precipitation with message rate, or temperature with estimated PPM. Observations are stored once per source timestamp using the receiver history retention period. Only overlapping receiver measurements within the selected period are paired. The first pairs may take an observation cycle to appear. Missing values and periods before installation stay empty.
 
 ## Receiver Analytics
 
@@ -196,6 +227,10 @@ The second command reads an existing database without updating it. Use a recent 
 
 SkyScope uses the ICAO type designator (`t`) already supplied by readsb or another compatible decoder, with a built-in non-exhaustive classification of common aircraft types. If no recognized type is available, the ADS-B emitter `category` is used (A1–A7, B and C categories where meaningful). When both are missing or unknown, the marker is generic. MLAT aircraft can also display type-specific markers when the decoder knows their type. No type is inferred from speed, altitude, callsign or the data-source field `type`.
 
+The local display includes AT75 (ATR 72-500), AT76 (ATR 72-600), E295 (Embraer E195-E2), A400 (Airbus A400M Atlas military transport) and A20N (Airbus A320neo). The A320-251N variant is shown when a matching decoder or aircraft record supplies the detail. A20N alone covers multiple variants.
+
+The exact identifier `7777XCAN` (callsign or registration, ignoring case and surrounding whitespace) identifies a fixed ADS-B transmitter on Gran Canaria. It has an upright radio mast, receiver details and no flight route. It remains selectable in the target list and on the map when a position is available. New aircraft totals, trails and coverage samples exclude this station. Existing aggregate history is preserved.
+
 ### Reading the symbols
 
 The silhouette represents an aircraft family. The type code in the aircraft list is the decoder's actual value. Sizes are relative screen sizes, independent of map zoom. Rotor blades are static and schematic. Shapes are shared across OpenFreeMap, OpenMapTiles, raster imagery and the offline grid. All paths are stored locally and cached by the browser.
@@ -203,9 +238,9 @@ The silhouette represents an aircraft family. The type code in the aircraft list
 | Example designators | What to look for |
 | --- | --- |
 | C172, DA42, PC12, GLID | Single or twin propellers, single turboprop or glider wings |
-| AT76, A400 | Twin and four-engine turboprops |
-| C56X, CRJ7, E190 | Business jet, rear-mounted or wing-mounted regional jet engines |
-| A320, B738, A21N | Shorter fuselage, upturned wing tips or stretched fuselage |
+| AT75, AT76, A400 | Twin and four-engine turboprops |
+| C56X, CRJ7, E190, E295 | Business jet, rear-mounted or wing-mounted regional jet engines |
+| A320, A20N, B738, A21N | Shorter fuselage, upturned wing tips or stretched fuselage |
 | A333, B789, A346, MD11 | Large twin, raked wing, four-engine and trijet forms |
 | B748, A388 | Two different large four-engine silhouettes |
 | R44, EC35, S92, EC25, H47 | Light, medium, large and tandem rotorcraft |
@@ -219,7 +254,7 @@ For installations that need additional aircraft metadata, the [Mictronics aircra
 
 ## Map providers, cost and licensing
 
-The **application code** uses the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for software, aircraft and airport data, terrain, map services and weather terms. The server does not proxy, pre-download or redistribute map tiles. Browsers request visible tiles directly and use normal HTTP caching. External map services receive your browser's IP address and the requested map area.
+The **application code** uses the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for software, aircraft and airport data, terrain, map services and weather terms. Browsers request visible basemap and aviation tiles directly and use normal HTTP caching. External map services receive the browser's IP address and requested map area. Radar is fetched through the Pi on demand with a bounded in-memory cache. Radar providers receive the server address and requested tile area.
 
 | Provider | Integration | Conditions |
 | --- | --- | --- |
@@ -228,6 +263,9 @@ The **application code** uses the [MIT License](LICENSE). See [third-party notic
 | OpenStreetMap | Raster street basemap and automatic vector fallback | Open data (ODbL); community raster service subject to its tile policy, no bulk/offline downloading. Use your own compliant provider at larger scale. The standard attribution is displayed. |
 | Esri/ArcGIS | Optional World Imagery | Supply a permitted, browser-restricted ArcGIS access token in Setup. Not license-free; pricing, account requirements and additional data attribution apply. Verify current provider terms before publishing. |
 | OpenAIP | Optional aviation overlay | Requires your own permitted browser key; provider terms/limits and attribution apply. Overlay starts at zoom 4. |
+| DWD | Observations, forecast, district warnings and optional radar | Deutscher Wetterdienst, see the linked reuse terms. |
+| AEMET | Coastal weather and optional regional radar | Fuente: AEMET. Authentication required for station records and regional radar. |
+| NOAA Aviation Weather Center | METAR, TAF, SIGMET | Public API with request limits. |
 | RainViewer | Optional weather overlay | Latest available past radar frame, not forecast. Intended for personal/educational/small community use per current API guidance; zoom 7 native, upscaled beyond it. Coverage may be incomplete. |
 | Offline grid | Local geographic grid | Grid layer is local. Disable online overlays and automatic reference downloads for disconnected use. |
 
@@ -278,10 +316,10 @@ Known aircraft snapshots are retained if polling temporarily fails, but flagged 
 ```sh
 node --test tests/*.test.mjs
 python3 -m unittest discover -s tests -p 'test_*.py'
-bash -n install.sh && bash -n uninstall.sh && sh -n upintheair.sh
+bash -n install.sh && bash -n uninstall.sh && bash -n weather-setup.sh && sh -n upintheair.sh
 ```
 
-Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. A push to main changing standing_data.py also checks the public bulk import in the temporary runner directory. The downloaded data is never committed or uploaded as an artifact. The Python suite also exercises the aircraft card at two viewport widths if Google Chrome is installed or `CHROMIUM_EXECUTABLE` is set. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. The optional `tests/browser_terrain.py` starts a temporary local server with a synthetic terrain file and tests actual Canvas rendering, vector integration, unit/theme changes, analytics, site mismatch and error states. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
+Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. A push to main changing standing_data.py also checks the public bulk import in the temporary runner directory. The downloaded data is never committed or uploaded as an artifact. The Python suite also exercises the aircraft card, weather controls and analytics plots at two viewport widths if Google Chrome is installed or `CHROMIUM_EXECUTABLE` is set. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. The optional `tests/browser_terrain.py` starts a temporary local server with a synthetic terrain file and tests actual Canvas rendering, vector integration, unit/theme changes, analytics, site mismatch and error states. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
 
 ### Project structure
 
@@ -292,6 +330,9 @@ web/intelligence.mjs  selection, local itinerary and direct-distance estimates
 standing_data.py  public bulk file import and daily cache replacement
 intelligence.py   local aircraft, airline and callsign matching
 server.py      read-only decoder HTTP server (stdlib)
+weather.py     regional selection, background cache and on-demand radar
+weather_sources.py   DWD, AEMET, NOAA and RainViewer adapters
+weather-setup.sh     local profile and optional AEMET key
 analytics.py   local SQLite receiver history and coverage aggregation
 terrain.py     local terrain validation/discovery and CLI checker
 upintheair.sh  validated HeyWhatsThat download and atomic installation

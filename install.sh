@@ -56,9 +56,10 @@ if ! python3 "$BASE/portcheck.py" --host "$host" --port "$port" --service-pid "$
     exit 1
 fi
 install -d -m 0755 /opt/skyscope1090/web /etc/skyscope1090
-install -m 0644 "$BASE/server.py" "$BASE/analytics.py" "$BASE/terrain.py" "$BASE/standing_data.py" "$BASE/intelligence.py" "$BASE/LICENSE" "$BASE/THIRD_PARTY_NOTICES.md" /opt/skyscope1090/
+install -m 0644 "$BASE/server.py" "$BASE/analytics.py" "$BASE/terrain.py" "$BASE/weather.py" "$BASE/weather_sources.py" "$BASE/standing_data.py" "$BASE/intelligence.py" "$BASE/LICENSE" "$BASE/THIRD_PARTY_NOTICES.md" /opt/skyscope1090/
+install -m 0755 "$BASE/weather-setup.sh" /opt/skyscope1090/weather-setup.sh
 install -m 0755 "$BASE/upintheair.sh" /opt/skyscope1090/upintheair.sh
-for asset in index.html style.css app.mjs core.mjs map.mjs aircraft.mjs intelligence.mjs demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
+for asset in index.html style.css app.mjs core.mjs map.mjs aircraft.mjs intelligence.mjs weather.mjs weather.css demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
 # Optional vector engine: verified local JS/CSS, no npm or browser CDN.
 # If offline or blocked, do not prevent an otherwise working installation.
 if ! python3 "$BASE/fetch_maplibre.py" --dest /opt/skyscope1090/web/vendor; then
@@ -92,7 +93,9 @@ StateDirectory=skyscope1090
 StateDirectoryMode=0700
 Environment=SKYSCOPE_INTELLIGENCE_DB=/var/lib/skyscope1090/aircraft.sqlite3
 Environment=SKYSCOPE_INTELLIGENCE_UPDATE=1
+Environment=SKYSCOPE_WEATHER=auto
 EnvironmentFile=/etc/skyscope1090/server.env
+EnvironmentFile=-/etc/skyscope1090/weather.env
 ExecStart=/usr/bin/python3 /opt/skyscope1090/server.py
 Restart=on-failure
 RestartSec=3

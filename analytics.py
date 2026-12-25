@@ -92,6 +92,8 @@ def parse_aircraft(raw, station, now):
     for a in raw['aircraft']:
         if not isinstance(a, dict) or not isinstance(a.get('hex'), str) or not a['hex']:
             continue
+        if any(str(a.get(key, '')).strip().upper() == '7777XCAN' for key in ('flight','r')):
+            continue  # Fixed ground transmitter, excluded from aircraft counts and range.
         seen = number(a.get('seen'))
         if seen is not None and not 0 <= seen <= 60:
             continue
@@ -142,6 +144,10 @@ CREATE TABLE IF NOT EXISTS coverage (
  PRIMARY KEY(hour,site,source,band,sector,ilat,ilon)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS coverage_site_hour ON coverage(site,hour,source,band);
+CREATE TABLE IF NOT EXISTS weather (
+  ts INTEGER, station TEXT, name TEXT, period INTEGER, temp REAL, humidity REAL,
+  wind REAL, gust REAL, direction REAL, pressure REAL, rain REAL, PRIMARY KEY(ts,station)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value REAL);
 """
 
@@ -216,8 +222,18 @@ class Analytics:
         self.last_poll = now
         self.error = False
 
+    def weather_observation(self, obs, now):
+        # Deduplicate the source timestamp. Polls do not count as new measurements.
+        ts = number(obs.get('time'))
+        if ts is None or not -120 <= now-ts <= 5400 or obs.get('period') not in (10,60):
+            return
+        with self.connect() as conn:
+            conn.execute('INSERT OR REPLACE INTO weather VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                         (int(ts),obs['id'],obs['name'],obs['period'],
+                          *(number(obs.get(k)) for k in ('temp','humidity','wind','gust','direction','pressure','rain'))))
+
     def prune(self, conn, now):
-        for table in ('receiver','traffic'):
+        for table in ('receiver','traffic','weather'):
             conn.execute(f'DELETE FROM {table} WHERE ts<?', (int(now-self.days*86400),))
         conn.execute('DELETE FROM coverage WHERE hour<?',(int((now-self.coverage_days*86400)//3600)*3600,))
         # Hard cap, drop oldest full hours (including both position sources).
@@ -298,13 +314,22 @@ class Analytics:
                 cells = [dict(r) for r in data[:MAX_RETURN_CELLS]]
                 polar = [dict(r) for r in conn.execute(f"""SELECT band,sector,max(max_km) AS max_km,sum(hits) AS hits
                   FROM coverage {where} GROUP BY band,sector ORDER BY band,sector""",args)]
+            # Compare only the measured interval ending at each observation.
+            # Separate aggregates avoid multiplying counts by joining two time series.
+            weather = conn.execute("""SELECT w.ts AS time,w.station,w.name,w.period,w.temp,w.humidity,
+                w.wind,w.gust,w.direction,w.pressure,w.rain,avg(r.signal) AS signal,avg(r.ppm) AS ppm,
+                sum(r.messages)/nullif(sum(CASE WHEN r.messages IS NOT NULL THEN r.seconds END),0) AS rate,
+                (SELECT max(t.max_adsb) FROM traffic t WHERE t.ts>=max(?,w.ts-w.period*60) AND t.ts<w.ts) AS range_km
+                FROM weather w LEFT JOIN receiver r ON r.ts>max(?,w.ts-w.period*60) AND r.ts<=w.ts
+                WHERE w.ts BETWEEN ? AND ? GROUP BY w.ts,w.station ORDER BY w.ts""",
+                (since,since,since,int(now))).fetchall()
             last_stats = conn.execute('SELECT max(ts) FROM receiver').fetchone()[0]
             last_traffic = conn.execute('SELECT max(ts) FROM traffic').fetchone()[0]
         return dict(enabled=True, now=now, since=since, bucket=bucket, period=period,
                     retention_days=self.days, coverage_days=self.coverage_days, last_poll=self.last_poll,
                     collector_error=self.error, last_stats=last_stats,last_traffic=last_traffic,
                     stats=[dict(r) for r in rows], traffic=[dict(r) for r in traffic],
-                    gain_changes=[dict(r) for r in changes],
+                    weather=[dict(r) for r in weather],gain_changes=[dict(r) for r in changes],
                     station=dict(lat=site['lat'],lon=site['lon'],last_seen=site['last_seen']) if site else None,
                     coverage=dict(source=src,band=band,grid=GRID,sector_degrees=10,max_range_km=MAX_RANGE_KM,
                                   since=cov_since,first_hour=coverage_start,hits=coverage_count,

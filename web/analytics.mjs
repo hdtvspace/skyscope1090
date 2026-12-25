@@ -148,6 +148,81 @@ function drawChart(node){
   readout.textContent=hovered?fullTime(hovered.time)+' · '+c.series.map(([k,label])=>label+': '+withUnit(hovered[k],unit,c.unit==='%'||c.unit==='ppm'?2:1)).join('  ·  '):
     node.hover!==null?'No sample near this time':any?'Move over the chart to inspect an interval':'Measurements are not reported or not yet collected.';
 }
+function weatherStation(){
+  const select=$('wxHistoryStation'),selected=select.value;
+  const sites=new Map((data?.weather||[]).map(r=>[r.station,r.name]));
+  select.replaceChildren();
+  for(const [code,name] of sites)select.add(new Option(name+' · '+code,code));
+  select.hidden=!sites.size;
+  if(sites.has(selected))select.value=selected;
+  else if(sites.size)select.value=data.weather.at(-1).station;
+  drawWeatherPlot();
+}
+
+function drawWeatherPlot(){
+  const canvas=$('wxPlot'),s=surface(canvas);
+  if(!s)return;
+  const {ctx,w,h,text,muted,border}=s;
+  const records=(data?.weather||[]).filter(r=>r.station===$('wxHistoryStation').value);
+  const range='Max ADS-B range ('+units(cfg.metric).dist+')';
+  const [x,y,xName,yName]={
+    temp:['temp','range_km','Temperature (°C)',range],
+    humidity:['humidity','signal','Humidity (%)','Mean signal (dBFS)'],
+    rain:['rain','rate','Rainfall (mm)','Messages / second'],
+    pressure:['pressure','range_km','Pressure (hPa)',range],
+    ppm:['temp','ppm','Temperature (°C)','Estimated PPM']
+  }[$('wxPair').value];
+  const points=records.filter(r=>finite(r[x])&&finite(r[y])).map(r=>({
+    time:r.time,x:r[x],y:y==='range_km'?converted(r[y],'dist',cfg.metric):r[y]
+  }));
+  const detail=points.length?'Select a point for the observation time and values':'';
+  txt('wxReadout',detail);
+  txt('wxSamples',fmt(points.length)+' paired observations'+(records.length?' · '+records[0].period+' min intervals':''));
+  canvas.onpointermove=canvas.onpointerdown=null;
+  ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillStyle=muted;
+  if(!points.length){
+    ctx.fillText(records.length?'No overlapping measurements for this pair':'Waiting for weather and receiver history',w/2,h/2,w-18);
+    return;
+  }
+  const limits=k=>{
+    let lo=Infinity,hi=-Infinity;
+    for(const p of points){lo=Math.min(lo,p[k]);hi=Math.max(hi,p[k])}
+    const pad=(hi-lo)*.08||.5;
+    return [lo-pad,hi+pad];
+  };
+  const [x0,x1]=limits('x'),[y0,y1]=limits('y'),left=64,right=w-26,base=h-44,top=32;
+  const X=v=>left+(right-left)*(v-x0)/(x1-x0),Y=v=>base-(base-top)*(v-y0)/(y1-y0);
+  ctx.fillStyle=text;ctx.fillText(xName,w/2,h-4);
+  ctx.textAlign='left';ctx.fillText(yName,5,18);
+  ctx.fillStyle=muted;ctx.strokeStyle=border;ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const v=y0+i*(y1-y0)/4;
+    ctx.beginPath();ctx.moveTo(left,Y(v));ctx.lineTo(right,Y(v));ctx.stroke();
+    ctx.textAlign='right';ctx.fillText(fmt(v,y1-y0<1?3:1),left-6,Y(v)+4);
+  }
+  ctx.textAlign='center';
+  const n=Math.max(2,Math.floor((right-left)/86));
+  for(let i=0;i<=n;i++){
+    const v=x0+i*(x1-x0)/n;
+    ctx.fillText(fmt(v,x1-x0<1?2:1),X(v),base+17);
+  }
+  ctx.fillStyle=colors()[0];ctx.globalAlpha=points.length>250?.38:.82;
+  for(const p of points){
+    ctx.beginPath();ctx.arc(X(p.x),Y(p.y),points.length>250?2.4:3.5,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  canvas.onpointerdown=canvas.onpointermove=e=>{
+    const rect=canvas.getBoundingClientRect();
+    let closest=null,distance=18;
+    for(const p of points){
+      const d=Math.hypot(X(p.x)+rect.left-e.clientX,Y(p.y)+rect.top-e.clientY);
+      if(d<distance){distance=d;closest=p}
+    }
+    txt('wxReadout',closest?fullTime(closest.time)+' · '+xName+' '+fmt(closest.x,1)+' · '+yName+' '+fmt(closest.y,2):detail);
+  };
+}
+$('wxPair').onchange=$('wxHistoryStation').onchange=drawWeatherPlot;
+
 function render(){
   const d=data,stats=d?.stats||[],traffic=d?.traffic||[],cov=d?.coverage;
   txt('kpiRate',withUnit(last('rate'),'msg/s',0));txt('kpiGain',withUnit(last('gain'),'dB'));
@@ -172,7 +247,7 @@ function render(){
   if(!changes.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.textContent='No observed gain changes for this period.';tr.append(td);body.append(tr)}
   for(const r of changes){const tr=document.createElement('tr'),delta=r.new_gain-r.previous_gain;
     for(const v of [fullTime(r.time),withUnit(r.previous_gain,'dB'),withUnit(r.new_gain,'dB'),(delta>0?'+':'')+withUnit(delta,'dB'),fmt(r.observation_gap/60,1)+' min'+(r.observation_gap>180?' · data gap':'')]){const td=document.createElement('td');td.textContent=v;tr.append(td)}body.append(tr)}
-  drawPolar();chartNodes.forEach(drawChart);
+  drawPolar();chartNodes.forEach(drawChart);weatherStation();
 }
 function report(){
   const d=data,now=Date.now()/1000;
@@ -228,5 +303,5 @@ for(const id of ['range','coverageSource','coverageBand'])$(id).onchange=()=>loa
 $('refresh').onclick=()=>load();$('export').onclick=csv;
 $('zoomIn').onclick=()=>map.zoomAt(1);$('zoomOut').onclick=()=>map.zoomAt(-1);$('home').onclick=fitCoverage;
 initCharts();
-const observer=new ResizeObserver(()=>{drawPolar();chartNodes.forEach(drawChart)});observer.observe($('polar'));chartNodes.forEach(n=>observer.observe(n.canvas));
+const observer=new ResizeObserver(()=>{drawPolar();chartNodes.forEach(drawChart);drawWeatherPlot()});observer.observe($('wxPlot'));observer.observe($('polar'));chartNodes.forEach(n=>observer.observe(n.canvas));
 theme();terrain.load(demo,demo?{lat:50,lon:8}:null);load(true);

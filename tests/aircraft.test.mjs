@@ -77,3 +77,18 @@ test('synthetic traffic includes both rotorcraft and fixed-wing MLAT examples',(
   assert.ok(mlat.some(a=>markerProfile(a).kind==='jumbo'));
   assert.ok(records.filter(a=>a.lat!=null).every(a=>markerProfile(a).kind!=='unknown'));
 });
+
+test('7777XCAN is a fixed mast, even with no track or a misleading aircraft type',()=>{
+  const station=markerProfile({flight:' 7777xcan ',t:'B738',category:'A7'});
+  assert.equal(station.shape,'mast');
+  assert.equal(markerProfile({r:'7777XCAN'}),station);
+  for(const heading of [undefined,0,165]){
+    const drawing=record(station,heading);
+    assert.deepEqual(drawing.rotations,[]);
+    assert.equal(drawing.paths.length,1);
+    assert.equal(drawing.arcs.length,0);
+  }
+  for(const flight of ['7777XCA','777XCAN','7777XCANX','XCAN','']){
+    assert.equal(markerProfile({flight,t:'AT76',alt_baro:'ground'}).shape,'turboprop');
+  }
+});

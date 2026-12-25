@@ -5,6 +5,26 @@ under the [MIT License](LICENSE). Keep the copyright and permission notice with
 copies of the software. Each external source retains its own terms. An open data
 license alone does not grant unlimited access to a hosted API, map style or tile service.
 
+## Weather Center
+
+- **Source © Deutscher Wetterdienst (DWD)**. [Open weather data](https://opendata.dwd.de/weather/)
+  and [DWD geoservices](https://maps.dwd.de/geoserver/web/) supply observations,
+  MOSMIX forecasts, CAP warnings and radar. Retain the source credit, applicable
+  [reuse conditions](https://www.dwd.de/copyright) and
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) attribution where applicable.
+- **Fuente: AEMET · © AEMET**. [AEMET OpenData](https://opendata.aemet.es/),
+  [coastal forecasts](https://www.aemet.es/es/eltiempo/prediccion/playas) and
+  [regional warnings](https://www.aemet.es/es/rss_info/avisos/coo) are subject to
+  [AEMET reuse terms](https://www.aemet.es/es/nota_legal). Preserve source names,
+  update dates and the logo on original radar imagery.
+- **NOAA / National Weather Service, Aviation Weather Center**. The
+  [Data API](https://aviationweather.gov/data/api/) supplies international METAR,
+  TAF and SIGMET products. Observe access limits and underlying provider terms.
+- SkyScope selects regional records, converts units, reformats reports and joins
+  observations to local analytics. Displayed products can be delayed or incomplete.
+  These derived views are for receiver monitoring. Use official flight briefings.
+  RainViewer credit and access guidance appear in the map section below.
+
 ## Aircraft Intelligence
 
 - [Virtual Radar Server Standing Data](https://github.com/vradarserver/standing-data)

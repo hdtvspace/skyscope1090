@@ -41,7 +41,7 @@ const markerProfiles = Object.freeze(Object.fromEntries([
   ['highPerformance',21,'generic'], ['rotorcraft',26,'helicopter'],
   ['lightRotor',23,'lightRotor','rotorcraft'], ['heavyRotor',30,'heavyRotor','rotorcraft'],
   ['fiveRotor',30,'fiveRotor','rotorcraft'], ['tandem',32,'tandem','rotorcraft'], ['glider',23,'glider'],
-  ['vehicle',16,'vehicle'], ['other',14,'dot'], ['unknown',23,'generic'],
+  ['station',29,'mast'], ['vehicle',16,'vehicle'], ['other',14,'dot'], ['unknown',23,'generic'],
 ].map(([key,size,shape,kind=key])=>[key,Object.freeze({kind,size,shape})])));
 const typeGroups = {
   light:'C150 C152 C162 C170 C172 C175 C177 C180 C182 C185 C206 C210 C82S PA18 PA24 PA28 PA32 PA38 P28A P28B P28R P28T P32R SR20 SR22 DA20 DA40 DR40 TB10 TB20 RV7 RV8 RV9 BE33 BE35 BE36 M20P M20T P208 C82R',
@@ -50,7 +50,7 @@ const typeGroups = {
   smallTurbo:'BE9L BE9T BE10 BE20 BE30 B350 B190 C425 C441 P180',
   business:'C25A C25B C25C C510 C525 C550 C551 C560 C56X C650 C680 C68A C700 C750 CL30 CL35 CL60 LJ31 LJ35 LJ40 LJ45 LJ55 LJ60 E50P E55P E545 E550 G150 G200 G280 GLEX GL5T GL7T G450 G500 G550 G600 G650 GLF4 GLF5 GLF6 GLF7 GA5C GA6C F2TH F900 FA7X FA8X PC24',
   turboprop:'AT43 AT45 AT46 AT72 AT75 AT76 DH8A DH8B DH8C DH8D SF34 SB20 F27 F50 JS31 JS32 JS41 DHC6 D328 AN24 AN26 C295 CN35',
-  transport:'A400 C130 C30J L382 P3',
+  transport:'A400 A400M C130 C30J L382 P3',
   regional:'E170 E175 E190 E195 E290 E295 E75L E75S',
   rearJet:'CRJ1 CRJ2 CRJ7 CRJ9 CRJX E135 E140 E145 J328',
   rearAirliner:'B712 MD81 MD82 MD83 MD87 MD88 MD90 F70 F100 DC91 DC92 DC93 DC94 DC95',
@@ -77,7 +77,12 @@ const categoryKinds = new Map(Object.entries({
   B3:'other', B4:'light', B6:'other', C1:'vehicle', C2:'vehicle',
   C3:'other', C4:'other', C5:'other',
 }));
+// Identification is deliberately exact. A parked aircraft is still an aircraft.
+export function isGroundStation(a={}){
+  return [a.flight,a.r].some(id=>typeof id==='string'&&id.trim().toUpperCase()==='7777XCAN');
+}
 export function markerProfile(a={}){
+  if(isGroundStation(a))return markerProfiles.station;
   const type=String(a.t??'').trim().toUpperCase();
   const category=String(a.category??'').trim().toUpperCase();
   return typeMarkers.get(type)??markerProfiles[categoryKinds.get(category)??'unknown'];

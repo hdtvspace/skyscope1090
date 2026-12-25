@@ -108,6 +108,11 @@ const silhouettes=Object.freeze({
     [8,-34,10,-29,10,-17],[10,9],[15,12],[15,23],[10,24],[9,34,0,34]),
   // A non-directional cue for a rotorcraft reporting no track or heading.
   rotor:'M-40 0A40 40 0 1 1 40 0A40 40 0 1 1 -40 0Z M-35 0A35 35 0 1 0 35 0A35 35 0 1 0 -35 0Z'+rotor(0,38,4,28,8)+'M-12 0A12 12 0 1 1 12 0A12 12 0 1 1 -12 0Z',
+  // Fixed transmitter with a braced tower and two pairs of radio waves.
+  mast:'M-24 47L-5 -9H5L24 47H13L10 36H-10L-13 47Z M-7 27H7L0 5Z'
+    +'M-10 -15A10 10 0 1 1 10 -15A10 10 0 1 1 -10 -15Z'
+    +'M-21 -35Q-38 -15 -21 5L-15 -1Q-27 -15 -15 -29Z M21 -35Q38 -15 21 5L15 -1Q27 -15 15 -29Z'
+    +'M-34 -46Q-60 -15 -34 16L-28 10Q-49 -15 -28 -40Z M34 -46Q60 -15 34 16L28 10Q49 -15 28 -40Z',
   vehicle:outline(-39,[22,-39],[26,-34],[26,33],[21,39],[0,39]),
 });
 
@@ -151,7 +156,7 @@ export function symbolOutline(fill){
 // surrounding canvas state (position, selection, stale opacity, restore).
 export function drawSymbol(ctx,profile,size,fill,heading){
   const direction=Number.isFinite(heading);
-  const shape=direction||profile.shape==='vehicle'?profile.shape:
+  const shape=direction||profile.shape==='vehicle'||profile.shape==='mast'?profile.shape:
     profile.kind==='rotorcraft'?'rotor':'dot';
   const ink=symbolOutline(fill);
   ctx.strokeStyle=ink;
@@ -166,7 +171,7 @@ export function drawSymbol(ctx,profile,size,fill,heading){
     return;
   }
   const {body,detail}=pathsFor(shape);
-  if(direction)ctx.rotate(heading*Math.PI/180);
+  if(direction&&shape!=='mast')ctx.rotate(heading*Math.PI/180);
   const scale=size/100;
   ctx.scale(scale,scale);
   // Stroke behind the body: the border has a fixed CSS width at every zoom.

@@ -68,8 +68,16 @@ export function demoAnalytics(period,source,band,now=Date.now()/1000){
       polar.push({band:b,sector,max_km:radius,hits});
     }
   }
+  const weather=stats.flatMap((s,i)=>{
+    if(s.time%Math.max(600,bucket)!==0)return [];
+    const x=s.time/3600;
+    return [{station:'DEMO',name:'Synthetic station',time:s.time,period:10,
+      temp:14+5*Math.sin(x/4),humidity:72+16*Math.cos(x/3),
+      pressure:1014+5*Math.cos(x/9),rain:Math.max(0,1.2*Math.sin(x*1.6)),
+      rate:s.rate,ppm:s.ppm,signal:s.signal,range_km:traffic[i].max_adsb}];
+  });
   const list=[...cells.values()];
   return {enabled:true,now,since,bucket,period,retention_days:30,coverage_days:7,last_poll:now,last_stats:now,last_traffic:now,
-    collector_error:false,stats,traffic,gain_changes:stats.slice(1).flatMap((r,i)=>r.gain!==stats[i].gain?[{time:r.time,previous_gain:stats[i].gain,new_gain:r.gain,observation_gap:bucket}]:[]).reverse().slice(0,50),station,coverage:{source,band,grid:.1,sector_degrees:10,max_range_km:1000,since,first_hour:Math.floor(since/3600)*3600,
+    collector_error:false,stats,traffic,weather,gain_changes:stats.slice(1).flatMap((r,i)=>r.gain!==stats[i].gain?[{time:r.time,previous_gain:stats[i].gain,new_gain:r.gain,observation_gap:bucket}]:[]).reverse().slice(0,50),station,coverage:{source,band,grid:.1,sector_degrees:10,max_range_km:1000,since,first_hour:Math.floor(since/3600)*3600,
       hits:list.reduce((sum,c)=>sum+c.hits,0),cells:list,polar,truncated:false}};
 }

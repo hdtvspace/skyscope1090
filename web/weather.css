@@ -1,0 +1,57 @@
+.wx-strip,.wx-toggles,#wxOpen,.wx-row,.wx-header,.wx-key,.wx-choices{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wx-strip{flex-shrink:0;border-bottom:1px solid var(--border);padding:5px 12px;justify-content:space-between;font-size:.86rem;background:var(--panel2);gap:5px}
+#wxOpen{min-width:0;background:transparent;border:0;padding:5px 2px;color:var(--text);font-size:inherit;gap:4px 10px;white-space:normal;text-align:left}
+#wxOpen:hover strong{text-decoration:underline}
+#wxOpen strong{color:var(--accent)}
+#wxNumbers,.wx-hour, #wxDialog dd{font-variant-numeric:tabular-nums}
+#wxCount,.wx-warn{color:#ffb75d}
+[data-theme=light] #wxCount,[data-theme=light] .wx-warn{color:#944007}
+.wx-toggles{gap:12px}
+.wx-toggles label{display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--muted);padding:4px 0}
+.wx-toggles label:has(input:checked){color:var(--text)}
+.wx-toggles input{margin:0;accent-color:var(--accent)}
+body.kiosk .wx-strip{display:none}
+#wxDialog{width:min(800px,calc(100vw - 22px));overscroll-behavior:contain}
+.wx-header{position:sticky;z-index:2;top:0;padding:14px 18px;background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:nowrap}
+.wx-header div{flex:1}
+.wx-header h2{font-size:1.28rem;margin:0 0 2px}
+.wx-body{padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;line-height:1.5}
+.wx-body section{background:var(--panel2);border:1px solid var(--border);border-radius:11px;padding:14px;min-width:0}
+.wx-body h3,.wx-plot h3{margin:0;font-size:1rem}
+.wx-row{gap:6px 12px;justify-content:space-between}
+.wx-row select{max-width:100%;min-width:0}
+#wxDialog dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+#wxDialog dl:empty,#wxAirportStation:empty{display:none}
+#wxDialog dt,.wx-hour small,#wxDialog small{font-size:.84rem;color:var(--muted)}
+#wxDialog dd{margin:0;font-size:1.12rem;font-weight:650}
+#wxDialog pre{background:var(--bg);color:var(--text);padding:11px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;font: .91rem/1.6 ui-monospace,monospace}
+#wxAirportStation{display:block;margin-bottom:12px}
+#wxCategory,.wx-key span{border-radius:5px;color:#fff;padding:3px 8px;font-size:.82rem;font-weight:700}
+.wx-key{margin:10px 0;gap:5px}
+.wx-key span:nth-child(1){background:#15803d}
+.wx-key span:nth-child(2){background:#1d60cb}
+.wx-key span:nth-child(3){background:#be243a}
+.wx-key span:nth-child(4){background:#9723a3}
+#wxOutlook{display:flex;gap:6px;overflow-x:auto;max-width:100%;padding:8px 0;scrollbar-width:thin}
+.wx-hour{display:grid;gap:3px;flex:1 0 auto;background:var(--panel);border:1px solid var(--border);padding:10px;border-radius:8px;min-width:100px;max-width:250px;font-size:.87rem}
+.wx-hour strong{font-size:1.09rem}
+#wxRadarImage{max-width:100%;height:auto;margin:8px auto 0}
+#wxNative{margin-right:8px}
+#wxWarnings{margin-top:8px}
+.wx-alert{border-left:3px solid #e4892e;background:#d9902914;padding:9px 12px;overflow-wrap:anywhere}
+.wx-alert+.wx-alert{margin-top:8px}
+.wx-plot{padding:16px}
+.wx-plot .wx-row{align-items:flex-start}
+.wx-choices select{max-width:100%;font-size:.91rem}
+#wxPlot{width:100%;height:235px;display:block}
+#wxReadout{display:block;text-align:center;min-height:1.5em;color:var(--accent);font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+  .wx-strip{padding:5px 9px;gap:1px}
+  .wx-toggles label{padding:6px 0}
+  .wx-body,.wx-header,.wx-body section{padding:10px}
+  .wx-body{gap:9px}
+  .wx-header h2{font-size:1.1rem}
+  #wxDialog dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wx-choices{width:100%}
+  #wxNumbers{order:2;flex-basis:100%}
+}

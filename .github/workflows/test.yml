@@ -18,7 +18,7 @@ jobs:
           python-version: '3.12'
       - run: node --test tests/*.test.mjs
       - run: python -m unittest discover -s tests -p 'test_*.py'
-      - run: bash -n install.sh && bash -n uninstall.sh && sh -n upintheair.sh
+      - run: bash -n install.sh && bash -n uninstall.sh && bash -n weather-setup.sh && sh -n upintheair.sh
       - name: Validate public data after importer changes
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         timeout-minutes: 5

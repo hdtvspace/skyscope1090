@@ -6,6 +6,7 @@ import mimetypes
 import os
 import re
 import sqlite3
+import weather
 from intelligence import lookup
 from standing_data import start_updates
 from pathlib import Path
@@ -18,7 +19,7 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 DECODERS = (Path('/run/readsb'), Path('/run/dump1090-fa'))
 JSON_NAMES = frozenset(('aircraft.json', 'stats.json', 'receiver.json'))
-ASSETS = frozenset(('index.html','style.css','app.mjs','core.mjs','map.mjs','aircraft.mjs','intelligence.mjs','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
+ASSETS = frozenset(('index.html','style.css','app.mjs','core.mjs','map.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
 MAX_BYTES = 32 * 1024 * 1024
 DEFAULT_PORT = 8089
 mimetypes.add_type('text/javascript', '.mjs')
@@ -52,7 +53,7 @@ def read_snapshots(explicit):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.6.0'
+    server_version = 'SkyScope1090/0.7.0'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -74,6 +75,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
+        if path == '/api/weather' or path.startswith('/api/radar/'):
+            return weather.serve(self, path)
         if path in ('/LICENSE', '/THIRD_PARTY_NOTICES.md'):
             try:
                 return self.respond(200, (ROOT / path[1:]).read_bytes(), 'text/plain; charset=utf-8', 'no-cache')
@@ -189,6 +192,8 @@ def main():
     p.add_argument('--no-analytics', action='store_true', default=os.getenv('SKYSCOPE_ANALYTICS_ENABLED','1')=='0')
     p.add_argument('--station-lat', type=float, default=os.getenv('SKYSCOPE_STATION_LAT') or None)
     p.add_argument('--station-lon', type=float, default=os.getenv('SKYSCOPE_STATION_LON') or None)
+    p.add_argument('--weather', choices=('off','radar','auto','north','canary'),
+                   default=os.getenv('SKYSCOPE_WEATHER','radar'), help='Weather source profile')
     p.add_argument('--verbose', action='store_true')
     args = p.parse_args()
     if not 1<=args.analytics_days<=90 or not 1<=args.coverage_days<=30:
@@ -220,12 +225,26 @@ def main():
             server.analytics = analytics
         except Exception as exc:
             print(f'SkyScope: analytics unavailable ({type(exc).__name__}); live dashboard remains available.',flush=True)
+    server.weather = weather.Weather('radar') if args.weather == 'radar' else None
+    if args.weather in ('auto', 'north', 'canary'):
+        def locate():
+            if station:
+                return station
+            try:
+                rx = decoder_json(find_data_dir(args.data_dir), 'receiver.json')[1]
+                return (rx.get('lat'),rx.get('lon'))
+            except (OSError,ValueError,OverflowError):
+                return None
+        server.weather = weather.Weather(args.weather,os.environ.pop('SKYSCOPE_AEMET_KEY',''),server.analytics)
+        server.weather.start(locate)
     print(f'SkyScope 1090: http://{args.host}:{args.port}/ — decoder: {find_data_dir(args.data_dir)}', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        if server.weather:
+            server.weather.stop_event.set()
         if server.analytics is not None:
             server.analytics.stop()
         server.server_close()
