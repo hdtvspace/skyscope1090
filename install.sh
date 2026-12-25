@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Installs/reinstalls SkyScope only. Does not stop or edit any decoder or feeder.
 set -euo pipefail
-[[ $EUID -eq 0 ]] || { echo 'Run with sudo: sudo bash install.sh [--lan] [--port PORT] [--data-dir DIR] [--terrain-file FILE] [--analytics-days N] [--coverage-days N] [--no-analytics] [--no-intelligence-update] or sudo bash install.sh --upgrade' >&2; exit 1; }
+[[ $EUID -eq 0 ]] || { echo 'Run with sudo: sudo bash install.sh [--lan] [--port PORT] [--data-dir DIR] [--terrain-file FILE] [--analytics-days N] [--coverage-days N] [--no-analytics] [--history-days N] [--history-interval N] [--history-max-points N] [--no-history] [--no-intelligence-update] or sudo bash install.sh --upgrade' >&2; exit 1; }
 BASE="$(cd -- "$(dirname -- "$0")" && pwd)"
 host=127.0.0.1; port=8089; data_dir=''; analytics_days=30; coverage_days=7; analytics_enabled=1; station_lat=''; station_lon=''; terrain_file=''
-upgrade=0; intelligence_update=1
+upgrade=0; intelligence_update=1; history_enabled=1; history_days=7; history_interval=15; history_max_points=500000
 if [[ "${1:-}" == --upgrade ]]; then
     [[ $# == 1 && -f /etc/skyscope1090/server.env ]] || { echo 'Use --upgrade alone with an existing SkyScope installation.' >&2; exit 2; }
     # Read only the listener fields for preflight, never execute the environment file.
@@ -22,6 +22,10 @@ while (( $# )); do case "$1" in
  --coverage-days) [[ $# -ge 2 ]] || exit 2; coverage_days="$2"; shift 2;;
  --no-intelligence-update) intelligence_update=0; shift;;
  --no-analytics) analytics_enabled=0; shift;;
+ --no-history) history_enabled=0; shift;;
+ --history-days) [[ $# -ge 2 ]] || exit 2; history_days="$2"; shift 2;;
+ --history-interval) [[ $# -ge 2 ]] || exit 2; history_interval="$2"; shift 2;;
+ --history-max-points) [[ $# -ge 2 ]] || exit 2; history_max_points="$2"; shift 2;;
  --terrain-file) [[ $# -ge 2 ]] || exit 2; terrain_file="$2"; shift 2;;
  --station-lat) [[ $# -ge 2 ]] || exit 2; station_lat="$2"; shift 2;;
  --station-lon) [[ $# -ge 2 ]] || exit 2; station_lon="$2"; shift 2;;
@@ -35,6 +39,10 @@ command -v python3 >/dev/null || { echo 'Install Python 3 first (sudo apt instal
 [[ "$analytics_days" =~ ^[0-9]{1,2}$ ]] && (( 10#$analytics_days >= 1 && 10#$analytics_days <= 90 )) || { echo 'Choose analytics retention 1–90 days.' >&2; exit 1; }
 [[ "$coverage_days" =~ ^[0-9]{1,2}$ ]] && (( 10#$coverage_days >= 1 && 10#$coverage_days <= 30 )) || { echo 'Choose coverage retention 1–30 days.' >&2; exit 1; }
 analytics_days=$((10#$analytics_days)); coverage_days=$((10#$coverage_days))
+[[ "$history_days" =~ ^[0-9]{1,2}$ ]] && (( 10#$history_days >= 1 && 10#$history_days <= 30 )) || { echo 'Choose history retention 1–30 days.' >&2; exit 1; }
+[[ "$history_interval" =~ ^[0-9]{1,2}$ ]] && (( 10#$history_interval >= 5 && 10#$history_interval <= 60 )) || { echo 'Choose a history sampling interval 5–60 seconds.' >&2; exit 1; }
+[[ "$history_max_points" =~ ^[0-9]{1,7}$ ]] && (( 10#$history_max_points >= 50000 && 10#$history_max_points <= 2000000 )) || { echo 'Choose a history limit 50000–2000000 positions.' >&2; exit 1; }
+history_days=$((10#$history_days)); history_interval=$((10#$history_interval)); history_max_points=$((10#$history_max_points))
 python3 - "$station_lat" "$station_lon" <<'VALIDATE'
 import sys, math
 lat,lon=sys.argv[1:]
@@ -56,10 +64,10 @@ if ! python3 "$BASE/portcheck.py" --host "$host" --port "$port" --service-pid "$
     exit 1
 fi
 install -d -m 0755 /opt/skyscope1090/web /etc/skyscope1090
-install -m 0644 "$BASE/server.py" "$BASE/analytics.py" "$BASE/terrain.py" "$BASE/weather.py" "$BASE/weather_sources.py" "$BASE/standing_data.py" "$BASE/intelligence.py" "$BASE/LICENSE" "$BASE/THIRD_PARTY_NOTICES.md" /opt/skyscope1090/
+install -m 0644 "$BASE/server.py" "$BASE/flight_history.py" "$BASE/analytics.py" "$BASE/terrain.py" "$BASE/weather.py" "$BASE/weather_sources.py" "$BASE/standing_data.py" "$BASE/intelligence.py" "$BASE/LICENSE" "$BASE/THIRD_PARTY_NOTICES.md" /opt/skyscope1090/
 install -m 0755 "$BASE/weather-setup.sh" /opt/skyscope1090/weather-setup.sh
 install -m 0755 "$BASE/upintheair.sh" /opt/skyscope1090/upintheair.sh
-for asset in index.html style.css app.mjs core.mjs map.mjs aircraft.mjs intelligence.mjs weather.mjs weather.css demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
+for asset in index.html style.css app.mjs core.mjs map.mjs aircraft.mjs intelligence.mjs weather.mjs weather.css demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs history.html history.css history.mjs history-core.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
 # Optional vector engine: verified local JS/CSS, no npm or browser CDN.
 # If offline or blocked, do not prevent an otherwise working installation.
 if ! python3 "$BASE/fetch_maplibre.py" --dest /opt/skyscope1090/web/vendor; then
@@ -73,6 +81,11 @@ SKYSCOPE_PORT=$port
 SKYSCOPE_DATA_DIR=$data_dir
 SKYSCOPE_TERRAIN_FILE=$terrain_file
 SKYSCOPE_ANALYTICS_DB=/var/lib/skyscope1090/analytics.sqlite3
+SKYSCOPE_HISTORY_DB=/var/lib/skyscope1090/history.sqlite3
+SKYSCOPE_HISTORY_ENABLED=$history_enabled
+SKYSCOPE_HISTORY_DAYS=$history_days
+SKYSCOPE_HISTORY_INTERVAL=$history_interval
+SKYSCOPE_HISTORY_MAX_POINTS=$history_max_points
 SKYSCOPE_ANALYTICS_ENABLED=$analytics_enabled
 SKYSCOPE_ANALYTICS_DAYS=$analytics_days
 SKYSCOPE_COVERAGE_DAYS=$coverage_days
@@ -94,6 +107,8 @@ StateDirectoryMode=0700
 Environment=SKYSCOPE_INTELLIGENCE_DB=/var/lib/skyscope1090/aircraft.sqlite3
 Environment=SKYSCOPE_INTELLIGENCE_UPDATE=1
 Environment=SKYSCOPE_WEATHER=auto
+Environment=SKYSCOPE_HISTORY_ENABLED=1
+Environment=SKYSCOPE_HISTORY_DB=/var/lib/skyscope1090/history.sqlite3
 EnvironmentFile=/etc/skyscope1090/server.env
 EnvironmentFile=-/etc/skyscope1090/weather.env
 ExecStart=/usr/bin/python3 /opt/skyscope1090/server.py

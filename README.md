@@ -2,13 +2,13 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.7.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.8.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
 ## Screenshots
 
-[Aircraft Intelligence](#aircraft-intelligence) · [Weather Center](#weather-center) · [Receiver Analytics](#receiver-analytics) · [Display setup](#display-setup)
+[Aircraft Intelligence](#aircraft-intelligence) · [Weather Center](#weather-center) · [Receiver Analytics](#receiver-analytics) · [Flight History & Replay](#flight-history--replay) · [Display setup](#display-setup)
 
 [![SkyScope Airspace in dark mode over the Canary Islands with airport weather markers, wind arrows, a terrain contour and the aircraft list sorted by range](docs/screenshots/airspace-dark.png)](docs/screenshots/airspace-dark.png)
 
@@ -25,7 +25,7 @@ python3 fetch_maplibre.py  # optional, enables vector maps
 python3 server.py
 ```
 
-Open <http://127.0.0.1:8089/?demo=1> for synthetic traffic, or <http://127.0.0.1:8089/?demo=1&grid=1> for a fully offline demonstration. The demo mode is clearly marked and never represents real aircraft. Switch to **Go live** to use the decoder. Open **Analytics** to see a synthetic history in demo mode or use `/analytics.html?demo=1&grid=1` for the offline analytics demonstration. Press Ctrl-C to stop the server.
+Open <http://127.0.0.1:8089/?demo=1> for synthetic traffic, or <http://127.0.0.1:8089/?demo=1&grid=1> for a fully offline demonstration. The demo mode is clearly marked and never represents real aircraft. Switch to **Go live** to use the decoder. Open **Analytics** to see a synthetic history in demo mode or use `/analytics.html?demo=1&grid=1` for the offline analytics demonstration. Open **History** or `/history.html?demo=1&grid=1` for a completely synthetic offline replay. Press Ctrl-C to stop the server.
 
 ## Raspberry Pi / Debian / Ubuntu installation
 
@@ -64,7 +64,7 @@ sudo bash uninstall.sh
 
 ### Upgrade an existing systemd installation
 
-From your Git clone, run the following on each receiver. The `--upgrade` option reuses the existing `/etc/skyscope1090/server.env` without rewriting it. This keeps the bind address, port, decoder path, terrain, station and retention settings. It does not erase receiver history or change feeder services.
+From your Git clone, run the following on each receiver. The `--upgrade` option reuses the existing `/etc/skyscope1090/server.env` without rewriting it. This keeps the bind address, port, decoder path, terrain, station and retention settings. It does not erase receiver analytics, the flight logbook or change feeder services.
 
 ```sh
 git pull --ff-only
@@ -99,6 +99,7 @@ Open the new port in your browser. The previous installation can be updated even
 - Live receiver gain (reported dB value, where available), messages/s and local messages above −3 dBFS, plus mean/peak signal and noise where supplied. 1/5/15 minute and since-start statistics. No gain changes are made.
 - Optional HeyWhatsThat terrain-based line-of-sight contours on both the live radar and Analytics coverage map, using a local `upintheair.json`; choose all contours, a single altitude, or off.
 - Receiver Analytics: background recording of receiver statistics, gain change log, time-series charts, coverage heatmap and 360° range plot by altitude band and position source, with CSV export.
+- Flight History & Replay: a local observation logbook, search by aircraft identity, source filters, time slider, replay speeds, altitude profile and track CSV. Independent, bounded SQLite storage.
 - Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. Automatic colors are bright turquoise (ADS-B) and amber (MLAT) in dark mode, and deep teal and burnt orange respectively in light mode. Choosing a custom source color in Setup disables automatic contrast for that source; re-enable its checkbox to restore it. Existing non-default color choices are preserved. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
 - Interactive vector or raster map with zoom, pan, fit, home, and readable attribution. A geographic grid is available offline; unavailable tiles do not block access to receiver data. Live status reports missing/stale aircraft and labels stale statistics. Map view uses a simplified Mercator projection, not a navigation product.
 
@@ -221,6 +222,43 @@ sudo bash install.sh --lan --port 8089 --no-analytics
 ```
 
 Receiver location normally comes from `receiver.json`. If it is unavailable, receiver history still works, but coverage requires explicit coordinates at install/start time via `--station-lat LATITUDE --station-lon LONGITUDE` (replace placeholders with your own coordinates). The browser-only Setup coordinates are not sent to the collector. Keep station overrides local and do not commit them. For manual server operation, `--analytics-db /path/to/analytics.sqlite3` overrides the storage path. An unavailable analytics database is reported without disabling live traffic.
+
+## Flight History & Replay
+
+**New in v0.8.0.** Open **History** from Live Traffic or Receiver Analytics. The selected-aircraft card also has a **Flight history** link that searches its address. No account or API key is required. The recorder runs in the installed SkyScope service even when no browser is open.
+
+- The logbook lists received observation sessions with callsign, registration, ICAO24, type, last observed time (UTC), sampled duration, position sources, highest reported altitude and maximum distance from the receiver when known. Search by callsign, address, registration, type or available decoder description. Select time range, ADS-B, MLAT or other position sources; use Previous / Next for the result pages.
+- Click a row to fit the recorded track on the map. Play or pause at 1×, 10×, 30×, 60× or 120× time speed. Use the timeline, altitude profile or previous/next observation buttons to seek. Metric/aviation units and light/dark mode follow the shared settings. OpenFreeMap, OpenStreetMap and an offline geographic grid are available.
+- The player shows an actual recorded position, not an interpolated flight path. Its time and the age of the last observation are distinct. After a gap of more than 90 seconds the aircraft marker disappears until a new recorded point is reached. The drawn track and altitude profile connect sampled fixes and break across gaps; these lines are not measured continuous paths. No route, takeoff, landing or flight duration is inferred.
+- **Page CSV** exports the current 50-row result page; **Track CSV** exports the selected session's sampled positions with UTC timestamps, altitude (ft), speed (kt), range (km) and signal (dBFS). Raw export units are fixed and named in the headers. Synthetic exports are labelled as demo data.
+- Try `/history.html?demo=1&grid=1` on an installed server for fully offline synthetic history. The demo makes no requests for real receiver history.
+
+### Recording and retention
+
+Each installed receiver gets its own private database at `/var/lib/skyscope1090/history.sqlite3`, separate from `analytics.sqlite3` and the aircraft reference cache. The upgrade enables history by default. It records only new, recent decoder positions; it cannot recreate flights from before the recorder was installed. Mode-S aircraft without positions, known surface-vehicle/obstruction categories and the identified fixed ground transmitter are excluded.
+
+The default sampling interval is 15 seconds. Only decoder fixes whose reported position age is at most 15 seconds (or the configured shorter interval) are accepted. Duplicate snapshots/fixes are ignored, and missing measurements remain missing. Sessions split when a target disappears for over 20 minutes, when a nonempty callsign or identity conflicts, or at 12 hours. A session is an observed segment, not a confirmed individual flight. A receiver may include network-fed positions; a recorded position is not proof of local RF reception.
+
+The default retention is **up to 7 days and 500,000 samples**, whichever is reached first. Pruning removes whole oldest sessions, not partial tracks, so actual retention may be shorter at busy receivers. SQLite reuses freed pages; the row limit bounds retained samples but is not a filesystem size quota. The UI displays the current point count and database/WAL size.
+
+For a new installation, optional parameters include:
+
+```sh
+sudo bash install.sh --history-days 7 --history-interval 15 --history-max-points 500000
+```
+
+For an existing installation, use `sudo bash install.sh --upgrade` and set or add these values in `/etc/skyscope1090/server.env` if you want to adjust defaults:
+
+```ini
+SKYSCOPE_HISTORY_ENABLED=1
+SKYSCOPE_HISTORY_DAYS=7
+SKYSCOPE_HISTORY_INTERVAL=15
+SKYSCOPE_HISTORY_MAX_POINTS=500000
+```
+
+Allowed ranges are 1–30 days, 5–60 seconds and 50,000–2,000,000 positions. Restart with `sudo systemctl restart skyscope1090`. Set `SKYSCOPE_HISTORY_ENABLED=0` to stop recording and disable history endpoints; existing records are preserved. For a new install use `--no-history`. A manual server run records only if explicitly enabled (e.g. `python3 server.py --history-db ./history.sqlite3`). It can use `--history-days`, `--history-interval`, `--history-max-points` and `--no-history` independently from Analytics.
+
+History and receiver coordinates are private local data. No identifiers or tracks are sent to aircraft reference services. Online basemaps receive their usual geographic tile/style requests; choose Offline grid to avoid those requests. Because the web interface has no authentication, keep it behind a trusted LAN/private tunnel or an authenticated reverse proxy. Do not expose it directly on the Internet. Uninstall preserves history alongside receiver analytics and the aircraft cache.
 
 ## Aircraft Intelligence
 

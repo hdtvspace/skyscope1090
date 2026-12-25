@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 — Flight History & Replay
+
+- Add a dedicated local SQLite collector of current, positioned decoder observations (15-second sampling, up to 7 days and 500,000 positions by default). Preserve decoder, analytics and standing-data databases; allow independent opt-out, retention and sampling.
+- Group observations into bounded sessions by address, callsign, identity and reception gap. Add searchable/paged logbook, source filters, observed duration, altitude and range.
+- Replay the selected session with an actual-sample timeline, playback speed, gap-aware track and altitude profile. Share light/dark mode, aviation/metric units and existing aircraft silhouettes.
+- Add local CSV exports, offline synthetic demo, data/privacy notices, installer upgrade integration and automated regression tests.
+
 ## 0.7.1 — General aviation identification
 
 - Fill absent aircraft type and registration in a dedicated live UI snapshot from compatible local VRS data and an exact ICAO24 reference supplement. Keep the original decoder endpoint unchanged.

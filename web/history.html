@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="color-scheme" content="dark light">
+  <title>SkyScope 1090 · Flight History</title>
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="analytics.css"><link rel="stylesheet" href="history.css">
+  <script type="module" src="history.mjs"></script>
+</head>
+<body class="analytics-page history-page">
+<header class="topbar">
+  <div class="brand"><div class="brandmark" aria-hidden="true"><span></span><i></i></div><div><h1>SkyScope<span>1090</span></h1><p>FLIGHT HISTORY</p></div></div>
+  <div class="station"><span class="status-dot" id="statusDot"></span><div><b id="stationName">Local receiver</b><small id="collectorStatus" role="status">Connecting to history…</small></div></div>
+  <div class="headbuttons"><a class="nav-button" id="liveLink" href="/">← Live traffic</a><a class="nav-button" id="analyticsLink" href="analytics.html">Analytics</a><button id="units">Aviation · NM / ft</button><button id="theme" class="iconbutton" aria-label="Toggle dark / light mode">☀</button></div>
+</header>
+<main class="analysis-main history-main">
+  <section class="analysis-title">
+    <div><h2>Flight History &amp; Replay</h2><p>Recorded receiver observations · times in UTC</p></div>
+    <div class="analysis-tools"><a id="demoLink" class="nav-button" href="?demo=1&amp;grid=1">Demo</a><button id="refresh" type="button">↻ Refresh</button></div>
+  </section>
+  <div id="banner" class="analysis-banner" hidden role="status"></div>
+  <section class="history-kpis" aria-label="History summary">
+    <div class="analysis-kpi"><small>Observed sessions</small><strong id="total">—</strong><span>Matching filters</span></div>
+    <div class="analysis-kpi"><small>Distinct targets</small><strong id="unique">—</strong><span>Matching filters</span></div>
+    <div class="analysis-kpi"><small>Stored positions</small><strong id="points">—</strong><span id="pointLimit">Local database</span></div>
+    <div class="analysis-kpi"><small>Retention &amp; sampling</small><strong id="retention">—</strong><span id="oldest">Oldest recording</span></div>
+  </section>
+  <div class="history-workspace">
+    <article class="analysis-card logbook-card">
+      <div class="analysis-card-head"><div><h3>Flight logbook</h3><small id="resultCount">Search received targets</small></div><button id="exportLog" disabled title="Export the current result page">↓ Page CSV</button></div>
+      <form class="history-filters" id="filters">
+        <label class="history-search"><span>Search aircraft</span><input id="search" maxlength="40" type="search" placeholder="Callsign, ICAO, type, registration" autocomplete="off"></label>
+        <div class="history-filter-row">
+          <label><span>Time range</span><select id="period"><option value="1h">Last hour</option><option value="6h">Last 6 hours</option><option value="24h" selected>Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option></select></label>
+          <label><span>Position source</span><select id="source"><option value="all">All sources</option><option value="adsb">ADS-B</option><option value="mlat">MLAT</option><option value="other">Other</option></select></label>
+          <button type="submit" class="history-action">Search</button>
+        </div>
+      </form>
+      <div class="history-table-wrap">
+        <table class="history-table">
+          <thead><tr><th>Aircraft</th><th>Last seen (UTC)</th><th>Duration</th><th id="altHeader">Max alt (ft)</th><th id="rangeHeader">Range (NM)</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="history-empty" id="empty">Loading local history…</div>
+      </div>
+      <div class="history-pagination"><button id="previous" disabled>‹ Previous</button><span id="pageLabel">Page 1</span><button id="next" disabled>Next ›</button></div>
+      <p class="card-footnote">Sessions group received positions by address and callsign. They can represent part of a flight or a local circuit.</p>
+    </article>
+    <article class="analysis-card replay-card" id="replayPanel">
+      <div class="analysis-card-head replay-header">
+        <div class="replay-identity"><small id="sessionLabel">Observation session</small><h3 id="flightTitle">Select an aircraft</h3><small id="flightModel">Open a logbook row to view its track</small></div>
+        <div class="replay-map-tools"><select id="mapBase" aria-label="Replay map"><option value="openfree">OpenFreeMap</option><option value="osm">OpenStreetMap</option><option value="grid">Offline grid</option></select><button id="exportTrack" disabled title="Export all observations of this session">↓ Track CSV</button></div>
+      </div>
+      <div class="map history-map" id="map" tabindex="0" aria-label="Historical track map. Arrow keys pan, plus minus zoom.">
+        <div id="vectorMap" class="vector-map" data-state="inactive" aria-hidden="true"></div><canvas id="mapCanvas"></canvas>
+        <div class="map-controls"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="fit" title="Fit recorded track" aria-label="Fit recorded track">⌖</button></div>
+        <div class="map-corner"><span class="history-map-badge" id="replayBadge">HISTORY · NOT LIVE</span><span id="mapProviderStatus"></span></div>
+        <div class="heat-empty" id="mapEmpty">Select an observation session to replay</div>
+        <div id="scale" class="scale"></div><div id="attribution" class="attribution"></div>
+      </div>
+      <div class="replay-controls">
+        <div class="replay-time-row"><b id="replayClock">—</b><small id="observationNote">No session selected</small></div>
+        <input id="timeline" type="range" min="0" max="1" value="0" step="1" aria-label="Replay position in time" disabled>
+        <div class="timeline-labels"><span id="startTime">—</span><span id="endTime">—</span></div>
+        <div class="replay-buttons">
+          <button id="prevSample" aria-label="Previous observation" title="Previous observation" disabled>⏮</button>
+          <button id="play" class="history-action play-button" disabled>▶ Play</button>
+          <button id="nextSample" aria-label="Next observation" title="Next observation" disabled>⏭</button>
+          <label class="speed-label">Speed <select id="speed"><option value="1">1×</option><option value="10">10×</option><option value="30" selected>30×</option><option value="60">60×</option><option value="120">120×</option></select></label>
+          <span class="small-tag" id="sampleCount">—</span>
+        </div>
+      </div>
+      <div class="replay-values" aria-label="Last sampled measurements">
+        <div><small>Altitude</small><strong id="altitude">—</strong></div>
+        <div><small>Ground speed</small><strong id="groundSpeed">—</strong></div>
+        <div><small>Receiver range</small><strong id="distance">—</strong></div>
+        <div><small>RSSI</small><strong id="rssi">—</strong></div>
+        <div><small>Position source</small><strong id="pointSource">—</strong></div>
+      </div>
+      <section class="profile-section">
+        <div class="profile-head"><h3>Altitude profile</h3><small>Click chart or use the timeline to seek</small></div>
+        <canvas id="profile" aria-label="Altitude profile of recorded positions"></canvas>
+      </section>
+    </article>
+  </div>
+  <footer class="analysis-footer"><span>SkyScope 1090 v0.8.0 · <a href="LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Data &amp; licenses</a></span><span>Received positions only · No estimated flight paths · Not for navigation</span></footer>
+</main>
+</body>
+</html>

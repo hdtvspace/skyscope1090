@@ -74,6 +74,16 @@ The VRS ZIP and OurAirports CSV are bulk downloads. The local cache, receiver JS
 analytics history and terrain file are excluded from the software distribution.
 Aircraft lookups send no callsigns, ICAO addresses or positions to a data provider.
 Routes are possible matches. The destination line and ETA are SkyScope calculations.
+Flight History (v0.8.0) is original SkyScope software under the MIT license. It
+records only local decoder observations and available identity fields from the
+existing local reference cache. The separately stored observations are not part
+of the software distribution; upstream data credits continue to apply to
+exports that contain their data. No flight histories, replay data or aircraft
+identifiers are fetched from or uploaded to external tracking services. Online
+basemaps receive normal map requests, not the recorded track data. Offline demo
+tracks are synthetic. Restricted history and raw database files are not exposed
+as static web assets. The local dashboard API has no built-in authentication;
+keep it within a trusted network.
 Use this information for receiver monitoring only.
 
 ## Map rendering and layers

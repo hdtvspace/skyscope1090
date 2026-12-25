@@ -7,6 +7,7 @@ import os
 import re
 import sqlite3
 import weather
+from flight_history import FlightHistory, PERIODS as HISTORY_PERIODS, SOURCES as HISTORY_SOURCES
 from intelligence import lookup, enrich_snapshot, REFERENCE
 from standing_data import start_updates
 from pathlib import Path
@@ -19,7 +20,7 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 DECODERS = (Path('/run/readsb'), Path('/run/dump1090-fa'))
 JSON_NAMES = frozenset(('aircraft.json', 'stats.json', 'receiver.json'))
-ASSETS = frozenset(('index.html','style.css','app.mjs','core.mjs','map.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
+ASSETS = frozenset(('index.html','style.css','app.mjs','core.mjs','map.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','history.html','history.css','history.mjs','history-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
 MAX_BYTES = 32 * 1024 * 1024
 DEFAULT_PORT = 8089
 mimetypes.add_type('text/javascript', '.mjs')
@@ -53,7 +54,7 @@ def read_snapshots(explicit):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.7.1'
+    server_version = 'SkyScope1090/0.8.0'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -140,6 +141,38 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, json.dumps(payload, allow_nan=False).encode())
             except (OSError, ValueError, OverflowError, sqlite3.Error, TypeError, RecursionError):
                 return self.error_json(503, 'Aircraft details currently unavailable')
+        if path in ('/api/history', '/api/history/track'):
+            if len(url.query) > 400:
+                return self.error_json(400, 'Invalid history filter')
+            query = parse_qs(url.query, keep_blank_values=True)
+            allowed = {'id'} if path.endswith('/track') else {'period','q','source','page'}
+            if set(query)-allowed or any(len(v)!=1 for v in query.values()):
+                return self.error_json(400, 'Invalid history filter')
+            history = getattr(self.server, 'flight_history', None)
+            if path.endswith('/track'):
+                ident = query.get('id',[''])[0]
+                if not re.fullmatch('[1-9][0-9]{0,15}',ident):
+                    return self.error_json(400, 'Invalid history selection')
+            else:
+                period = query.get('period',['24h'])[0]
+                search = query.get('q',[''])[0]
+                kind = query.get('source',['all'])[0]
+                page = query.get('page',['1'])[0]
+                if (period not in HISTORY_PERIODS or kind not in ('all', *HISTORY_SOURCES) or
+                        len(search)>40 or not re.fullmatch('[1-9][0-9]{0,4}',page) or int(page)>40000):
+                    return self.error_json(400, 'Invalid history filter')
+            if history is None:
+                return self.error_json(503, 'Flight history is disabled or unavailable')
+            try:
+                if path.endswith('/track'):
+                    data = history.track(int(ident))
+                    if data is None:
+                        return self.error_json(404, 'Observation session expired or not found')
+                else:
+                    data = history.listing(period, search, kind, int(page))
+                return self.respond(200, json.dumps(data, allow_nan=False).encode())
+            except (OSError, sqlite3.Error, ValueError):
+                return self.error_json(503, 'Flight history database currently unavailable')
         if path == '/api/analytics':
             query = parse_qs(url.query)
             period = query.get('period',['24h'])[0]
@@ -206,6 +239,15 @@ def main():
     p.add_argument('--analytics-db', default=os.getenv('SKYSCOPE_ANALYTICS_DB') or None)
     p.add_argument('--analytics-days', type=int, default=int(os.getenv('SKYSCOPE_ANALYTICS_DAYS','30')))
     p.add_argument('--coverage-days', type=int, default=int(os.getenv('SKYSCOPE_COVERAGE_DAYS','7')))
+    p.add_argument('--history-db', type=Path, default=os.getenv('SKYSCOPE_HISTORY_DB') or None,
+                   help='Separate local flight history SQLite database')
+    p.add_argument('--history', action=argparse.BooleanOptionalAction,
+                   default=None if 'SKYSCOPE_HISTORY_ENABLED' not in os.environ else
+                   os.getenv('SKYSCOPE_HISTORY_ENABLED') == '1',
+                   help='Enable or disable recording of observed positions')
+    p.add_argument('--history-days', type=int, default=int(os.getenv('SKYSCOPE_HISTORY_DAYS','7')))
+    p.add_argument('--history-interval', type=int, default=int(os.getenv('SKYSCOPE_HISTORY_INTERVAL','15')))
+    p.add_argument('--history-max-points', type=int, default=int(os.getenv('SKYSCOPE_HISTORY_MAX_POINTS','500000')))
     p.add_argument('--no-analytics', action='store_true', default=os.getenv('SKYSCOPE_ANALYTICS_ENABLED','1')=='0')
     p.add_argument('--station-lat', type=float, default=os.getenv('SKYSCOPE_STATION_LAT') or None)
     p.add_argument('--station-lon', type=float, default=os.getenv('SKYSCOPE_STATION_LON') or None)
@@ -215,6 +257,9 @@ def main():
     args = p.parse_args()
     if not 1<=args.analytics_days<=90 or not 1<=args.coverage_days<=30:
         p.error('Analytics retention must be 1–90 days; coverage 1–30 days')
+    if (not 1<=args.history_days<=30 or not 5<=args.history_interval<=60 or
+            not 50000<=args.history_max_points<=2000000):
+        p.error('History retention: 1–30 days, interval: 5–60 seconds, limit: 50000–2000000 points')
     station = (args.station_lat,args.station_lon)
     if any(v is not None for v in station) and not coords(*station):
         p.error('Provide both valid station latitude and longitude')
@@ -242,6 +287,31 @@ def main():
             server.analytics = analytics
         except Exception as exc:
             print(f'SkyScope: analytics unavailable ({type(exc).__name__}); live dashboard remains available.',flush=True)
+    server.flight_history = None
+    if args.history is True or (args.history is None and args.history_db):
+        try:
+            path = args.history_db or analytics_db_path(args.analytics_db).with_name('history.sqlite3')
+            history = FlightHistory(path, args.history_days, args.history_interval, args.history_max_points)
+            def history_snapshot():
+                directory = find_data_dir(args.data_dir)
+                try:
+                    snapshot = decoder_json(directory, 'aircraft.json')[1]
+                    snapshot = enrich_snapshot(server.intelligence_db, snapshot)
+                except (OSError,ValueError,TypeError,OverflowError,UnicodeError,sqlite3.Error):
+                    snapshot = None
+                rx = station
+                if not rx and snapshot is not None:
+                    try:
+                        receiver = decoder_json(directory,'receiver.json')[1]
+                        rx = (receiver.get('lat'),receiver.get('lon'))
+                    except (OSError,ValueError,OverflowError,UnicodeError):
+                        pass
+                return snapshot, rx
+            history.start(history_snapshot)
+            server.flight_history = history
+            print(f'SkyScope: flight history recording ({args.history_interval}s, up to {args.history_days} days).', flush=True)
+        except Exception as exc:
+            print(f'SkyScope: flight history unavailable ({type(exc).__name__}); live dashboard remains available.', flush=True)
     server.weather = weather.Weather('radar') if args.weather == 'radar' else None
     if args.weather in ('auto', 'north', 'canary'):
         def locate():
@@ -264,6 +334,8 @@ def main():
             server.weather.stop_event.set()
         if server.analytics is not None:
             server.analytics.stop()
+        if server.flight_history is not None:
+            server.flight_history.stop()
         server.server_close()
 
 if __name__ == '__main__':
