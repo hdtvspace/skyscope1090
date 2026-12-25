@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.8.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.8.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -282,6 +282,21 @@ The systemd service uses `/var/lib/skyscope1090/aircraft.sqlite3`, separate from
 3. The worker checks the archive license marker, expected columns, record counts and SQLite integrity. A successful build replaces the old cache atomically. During refresh allow space for the existing database, its replacement and compressed downloads. A failed build leaves the last working cache available and retries after one hour. The displayed date is the local import date. Estimates pause after seven days without an import.
 4. The live UI requests `/api/aircraft`, a copy of the current decoder snapshot with missing type and registration filled from compatible local references. The original `/data/aircraft.json` remains unchanged. Full details for the selected target are requested via `/api/intelligence?hex=…`, which matches the current receiver snapshot and looks up that aircraft locally. It normalizes callsigns, preserves significant suffixes and rejects ambiguous airline aliases. No aircraft identifiers, receiver coordinates or flight histories go to these data providers. After import the lookup works offline. Map layers have separate network requirements.
 
+### Expanded aircraft coverage (v0.8.1)
+
+SkyScope now imports the original [Mictronics Aircraft Database](https://github.com/Mictronics/aircraft-database) (ODC-By 1.0) into a separate local `aircraft-mictronics.sqlite3` cache next to the VRS database. The December 20, 2026 archive contained 457,696 individual addresses, including many previously missing aircraft. The live list, selected details, icons, and new history observations benefit from the additional identity coverage. VRS remains the route and airline reference; Mictronics supplies missing type, registration and available descriptions by exact ICAO24 only. Conflicting identities are not merged. It does not provide live schedules or guarantee a match for every aircraft.
+
+The same update setting controls both caches. Mictronics is refreshed at startup if missing and about every seven days thereafter; the previous database stays available during refresh. Allow additional storage for two copies of the cache and the ZIP. Check the log for `Mictronics aircraft cache ready`. No external flight-by-flight API, credentials, or decoder changes are needed. Source credit appears in the details card and CSV exports; see [third-party notices](THIRD_PARTY_NOTICES.md).
+
+Two additional community-reported airframes are available immediately even without a bulk import:
+
+| ICAO24 | Registration | Type | Model |
+|---|---|---|---|
+| 4AC9EB | SE-ROK | A20N | Airbus A320-251N |
+| 4ACA07 | SE-RPG | B738 | Boeing 737-8JP |
+
+These are exact-address references, not assignments to SAS827 or NSZ5422. Aircraft can change between flights; the normal callsign route lookup still applies.
+
 ### General aviation reference supplement (v0.7.1)
 
 The ICAO type reference table can contain a model family even when no individual airframe exists in the public VRS aircraft subset. ADS-B broadcasts a 24-bit address; registration and model generally come from separate reference data. Missing type/registration can therefore also affect the map silhouette and aircraft filter.
@@ -311,10 +326,11 @@ To import on another computer, obtain the [VRS main branch ZIP](https://github.c
 
 ```sh
 python3 standing_data.py --output aircraft.sqlite3 --archive standing-data-main.zip --airports airports.csv
+python3 mictronics_data.py --output aircraft-mictronics.sqlite3 --archive aircraft_db.zip
 python3 server.py --intelligence-db ./aircraft.sqlite3
 ```
 
-The second command reads an existing database without updating it. Use a recent snapshot. An installed service can also read a local file via `SKYSCOPE_INTELLIGENCE_DB` in its environment file. Place the file outside protected home directories with read permission for the service and set `SKYSCOPE_INTELLIGENCE_UPDATE=0` for read-only mode. Restart SkyScope after changing the environment file. Uninstall preserves the cache and analytics history.
+Obtain the original [Mictronics aircraft_db.zip](https://github.com/Mictronics/aircraft-database/blob/main/aircraft_db.zip) if additional identity coverage is wanted. The last command reads existing databases without updating them. Use a recent snapshot. An installed service can also read a local file via `SKYSCOPE_INTELLIGENCE_DB` in its environment file. Place the file outside protected home directories with read permission for the service and set `SKYSCOPE_INTELLIGENCE_UPDATE=0` for read-only mode. Restart SkyScope after changing the environment file. Uninstall preserves the cache and analytics history.
 
 ## Aircraft type data
 
@@ -342,7 +358,7 @@ The silhouette represents an aircraft family. The type code in the aircraft list
 - **Color by → Source** uses the configured colors. **Altitude** uses the altitude bands. An automatic light or dark outline keeps the shape visible when map and marker colors are similar.
 - For a local preview open `/?demo=1&grid=1` on your SkyScope server. This uses synthetic traffic. If real traffic looks less varied, check whether the decoder is supplying `t` and `category` in `aircraft.json`.
 
-For installations that need additional aircraft metadata, the [Mictronics aircraft database](https://github.com/Mictronics/aircraft-database) is open data (ODC-By 1.0; attribution required); [tar1090-db](https://github.com/wiedehopf/tar1090-db) provides a readsb-compatible aircraft database. See [readsb](https://github.com/wiedehopf/readsb) for its database configuration and [JSON field documentation](https://github.com/wiedehopf/readsb/blob/dev/README-json.md). These are optional upstream sources, not bundled databases or network dependencies of SkyScope. SkyScope sends no aircraft identifiers to an aircraft database service. Decoder settings and files are unchanged.
+SkyScope imports the original Mictronics database separately from the decoder. [tar1090-db](https://github.com/wiedehopf/tar1090-db) provides a readsb-compatible aircraft database. See [readsb](https://github.com/wiedehopf/readsb) for its database configuration and [JSON field documentation](https://github.com/wiedehopf/readsb/blob/dev/README-json.md). The decoder database is optional and is not installed by SkyScope. SkyScope sends no aircraft identifiers to an aircraft database service. Decoder settings and files are unchanged.
 
 
 ## Map providers, cost and licensing
@@ -412,7 +428,7 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 bash -n install.sh && bash -n uninstall.sh && bash -n weather-setup.sh && sh -n upintheair.sh
 ```
 
-Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. A push to main changing standing_data.py also checks the public bulk import in the temporary runner directory. The downloaded data is never committed or uploaded as an artifact. The Python suite also exercises the aircraft card, weather controls and analytics plots at two viewport widths if Google Chrome is installed or `CHROMIUM_EXECUTABLE` is set. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. The optional `tests/browser_terrain.py` starts a temporary local server with a synthetic terrain file and tests actual Canvas rendering, vector integration, unit/theme changes, analytics, site mismatch and error states. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
+Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. A push to main changing standing_data.py or mictronics_data.py also checks the respective public bulk import in the temporary runner directory. The downloaded data is never committed or uploaded as an artifact. The Python suite also exercises the aircraft card, weather controls and analytics plots at two viewport widths if Google Chrome is installed or `CHROMIUM_EXECUTABLE` is set. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. The optional `tests/browser_terrain.py` starts a temporary local server with a synthetic terrain file and tests actual Canvas rendering, vector integration, unit/theme changes, analytics, site mismatch and error states. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
 
 ### Project structure
 
@@ -422,6 +438,7 @@ web/aircraft.mjs  original vector silhouettes and Canvas renderer
 web/intelligence.mjs  selection, local itinerary and direct-distance estimates
 standing_data.py  public bulk file import and daily cache replacement
 intelligence.py   local aircraft, airline and callsign matching
+mictronics_data.py  optional aircraft identity cache importer
 server.py      read-only decoder HTTP server (stdlib)
 weather.py     regional selection, background cache and on-demand radar
 weather_sources.py   DWD, AEMET, NOAA and RainViewer adapters

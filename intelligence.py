@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import re
 import sqlite3
 from standing_data import connect_readonly
+from mictronics_data import cache_path, optional_cache, metadata
 
 
 def code(value):
@@ -18,6 +19,12 @@ REFERENCE = {
     '3472CA': ('EC-NUV', 'P208', 'Tecnam', 'P2008JC MkII', '2021', '1223', '1'),
     '34334A': ('EC-GHS', 'P68', 'Partenavia', 'P.68 Observer', '1985', '329-20/OB', '2'),
     '398268': ('F-HATI', 'PIVI', 'Pipistrel', 'Explorer (Virus SW 121A)', '2022', 'VSW121A0128', '1'),
+}
+
+# The callsigns in the reports are illustrative only; aircraft assignments change.
+PASSENGER_REFERENCE = {
+    '4AC9EB': ('SE-ROK', 'A20N', 'Airbus', 'A320-251N', '2019', '09451', '2'),
+    '4ACA07': ('SE-RPG', 'B738', 'Boeing', '737-8JP', '2016', '42077', '2'),
 }
 
 
@@ -37,8 +44,8 @@ def conflict(typ, reg, row):
                 (reg and other_reg and reg != other_reg))
 
 
-def resolve_identity(db, plane):
-    """Decoder first, compatible VRS row second, curated gap-fill last."""
+def resolve_identity(db, plane, secondary=None):
+    """Decoder first, compatible VRS and local references, then Mictronics gap-fill."""
     ident = code(plane.get('hex'))
     typ, reg = type_code(plane.get('t')), registration(plane.get('r'))
     if not re.fullmatch('[A-F0-9]{6}', ident):
@@ -48,7 +55,7 @@ def resolve_identity(db, plane):
     if conflict(typ, reg, aircraft):
         return typ, reg, {}, False, True
     typ, reg = typ or type_code(aircraft.get('type')), reg or registration(aircraft.get('reg'))
-    entry = REFERENCE.get(ident)
+    entry = REFERENCE.get(ident) or PASSENGER_REFERENCE.get(ident)
     reference = False
     if entry:
         fallback = dict(zip(('reg', 'type', 'maker', 'model', 'year', 'serial', 'engines'), entry))
@@ -60,6 +67,22 @@ def resolve_identity(db, plane):
                     aircraft[field] = value
                     reference = True
             typ, reg = typ or fallback['type'], reg or fallback['reg']
+    if secondary:
+        try:
+            row = secondary.execute('SELECT reg,type,description FROM aircraft WHERE hex=?', (ident,)).fetchone()
+        except sqlite3.Error:
+            row = None
+        if row and not conflict(typ, reg, dict(row)):
+            found = dict(row)
+            new_type, new_reg = type_code(found['type']), registration(found['reg'])
+            if (not typ and new_type) or (not reg and new_reg):
+                aircraft['identity_mictronics'] = True
+                aircraft['mictronics'] = True
+                typ, reg = typ or new_type, reg or new_reg
+            if (new_type and typ == new_type and found['description']
+                    and not aircraft.get('model')):
+                aircraft['model'] = found['description']
+                aircraft['mictronics'] = True
     return typ, reg, aircraft, reference, False
 
 
@@ -69,13 +92,13 @@ def enrich_snapshot(path, snapshot):
     if not isinstance(planes, list):
         raise ValueError('Missing aircraft list')
 
-    def enrich(db):
+    def enrich(db, secondary):
         result = []
         for plane in planes:
             if not isinstance(plane, dict) or (type_code(plane.get('t')) and registration(plane.get('r'))):
                 result.append(plane)
                 continue
-            typ, reg, identity, _, mismatch = resolve_identity(db, plane)
+            typ, reg, identity, _, mismatch = resolve_identity(db, plane, secondary)
             if mismatch:
                 result.append(plane)
                 continue
@@ -85,19 +108,20 @@ def enrich_snapshot(path, snapshot):
             if reg and not registration(plane.get('r')):
                 additions['r'] = reg
             if additions:
-                additions['identity_source'] = 'reference' if identity.get('identity_reference') else 'vrs'
+                additions['identity_source'] = ('mictronics' if identity.get('identity_mictronics') else
+                                                'reference' if identity.get('identity_reference') else 'vrs')
             result.append(dict(plane, **additions) if additions else plane)
         return dict(snapshot, aircraft=result)
 
-    if path and path.is_file():
-        try:
-            with closing(connect_readonly(path)) as db:
-                return enrich(db)
-        except (OSError, sqlite3.Error):
-            # Live traffic and the shipped reference remain usable while a bulk
-            # cache is absent, updating or damaged.
-            pass
-    return enrich(None)
+    with optional_cache(cache_path(path) if path else None) as secondary:
+        if path and path.is_file():
+            try:
+                with closing(connect_readonly(path)) as db:
+                    return enrich(db, secondary)
+            except (OSError, sqlite3.Error):
+                # Live traffic and supplemental data remain usable.
+                pass
+        return enrich(None, secondary)
 
 
 def normalize_call(flight):
@@ -147,16 +171,19 @@ def consensus(rows, field):
     return values.pop() if len(values) == 1 else ''
 
 
-def lookup(path, plane):
+def lookup(path, plane, *, secondary_path=None):
     ident, flight = code(plane.get('hex')), code(plane.get('flight'))
-    with (closing(connect_readonly(path)) if path else nullcontext(None)) as db:
+    extra = secondary_path or (cache_path(path) if path else None)
+    with (closing(connect_readonly(path)) if path and path.is_file() else nullcontext(None)) as db, optional_cache(extra) as secondary:
         data = {'hex': ident, 'flight': flight}
         if db:
             meta = db.execute('SELECT updated,airports_extra FROM metadata').fetchone()
             data.update(updated=meta['updated'], extra=bool(meta['airports_extra']))
-        typ, reg, aircraft, reference, mismatch = resolve_identity(db, plane)
+        typ, reg, aircraft, reference, mismatch = resolve_identity(db, plane, secondary)
         if mismatch:
             data['conflict'] = True
+        if aircraft.get('mictronics'):
+            data.update(mictronics=True, mictronics_updated=metadata(secondary))
         models = db.execute('SELECT * FROM models WHERE type=?', (typ,)).fetchall() if db and typ else []
         # A type designator can cover multiple variants. Never pick an arbitrary one.
         maker = aircraft.get('maker') or consensus(models, 'maker')
@@ -170,11 +197,12 @@ def lookup(path, plane):
             engine_name = 'Turboshaft'
         engines = consensus(models, 'engines')
         if reference:
-            data.update(reference=True, serial=aircraft.get('serial'), category='General aviation')
-            engines, engine_name = engines or aircraft.get('engines'), engine_name or 'Piston'
+            data.update(reference=True, serial=aircraft.get('serial'),
+                        category='General aviation' if ident in REFERENCE else 'Passenger')
+            engines, engine_name = engines or aircraft.get('engines'), engine_name or ('Piston' if ident in REFERENCE else 'Jet')
         # These individual GA aircraft have no verified scheduled route. A
         # school, registration or reused callsign is not evidence of a destination.
-        route = {'status': 'general-aviation'} if reference else route_info(db, flight, reg) if db else {'status': 'unknown'}
+        route = {'status': 'general-aviation'} if reference and ident in REFERENCE else route_info(db, flight, reg) if db else {'status': 'unknown'}
         data.update(type=typ, registration=reg, maker=maker, model=model, year=year,
                     engines=engines, engine=engine_name, route=route)
         if db and aircraft.get('airline'):

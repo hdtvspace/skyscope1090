@@ -1,5 +1,5 @@
 import {WeatherCenter} from './weather.mjs';
-import {isGroundStation,finite,coord,normalize,stats,units,converted,sortAircraft,clamp,ADSB_COLORS,automaticAdsbColor,resolveAdsbColor,MLAT_COLORS,automaticMlatColor,resolveMlatColor,ALTITUDE_BANDS,markerProfile,iconScale,trafficMatches} from './core.mjs';
+import {AIRCRAFT_DATA_CREDITS,isGroundStation,finite,coord,normalize,stats,units,converted,sortAircraft,clamp,ADSB_COLORS,automaticAdsbColor,resolveAdsbColor,MLAT_COLORS,automaticMlatColor,resolveMlatColor,ALTITUDE_BANDS,markerProfile,iconScale,trafficMatches} from './core.mjs';
 import {vectorBase,vectorStyle,safeStyleURL,OFM_STYLES} from './vector.mjs';
 import {drawSymbol} from './aircraft.mjs';
 import {RadarMap} from './map.mjs';
@@ -175,7 +175,8 @@ function renderDetail(){
     $('historyAircraft').hidden=standalone||ground||isDemo;
     $('historyAircraft').href='history.html?hex='+encodeURIComponent(a.hex);
     const source=data.updated?'VRS · CC0'+(data.extra?' + OurAirports':'')+' · imported '+new Date(data.updated*1000).toISOString().slice(0,10):'Decoder';
-    txt('aircraftSource',isDemo?'Synthetic example':data.reference?'Local reference supplement'+(data.updated?' · '+source:''):source);
+    const credits=[data.reference?'Local reference supplement':'',data.mictronics?'Mictronics · ODC-By 1.0 · imported '+new Date(data.mictronics_updated*1000).toISOString().slice(0,10):'',data.updated?source:''].filter(Boolean);
+    txt('aircraftSource',isDemo?'Synthetic example':credits.join(' · ')||'Decoder');
   }
   txt('selectedModel',aircraftName(a,data));
   const engine=[data.engines==='C'?'Combined':data.engines,data.engine].filter(Boolean).join(' × ');
@@ -212,7 +213,7 @@ function renderDetail(){
     ['Registration',a.r||data.registration||null],
     ['Aircraft type',a.t||data.type||null],
     ...(data.serial?[['Serial number (MSN)',data.serial]]:[]),
-    ...(a.identity_source?[['Type / registration source',a.identity_source==='reference'?'Local reference supplement':'VRS · CC0']]:[]),
+    ...(a.identity_source?[['Type / registration source',a.identity_source==='reference'?'Local reference supplement':a.identity_source==='mictronics'?'Mictronics · ODC-By 1.0':'VRS · CC0']]:[]),
     ['IAS / TAS',`${val(a.ias,'speed',true)} / ${val(a.tas,'speed',true)}`],
     ['Selected altitude',val(a.nav_altitude_mcp??a.nav_altitude_fms,'alt',true)],
     ['NIC / NACp',`${a.nic??'—'} / ${a.nac_p??'—'}`],
@@ -320,6 +321,6 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||$('settings').open|
 for(const id of ['filterType','minAlt','maxAlt','maxDist'])$(id).addEventListener('input',filterAdvanced);
 $('clearFilters').onclick=()=>{for(const id of ['filterType','minAlt','maxAlt','maxDist'])$(id).value='';filterAdvanced()};
 function csvSafe(v){let s=String(v??'');if(/^[=+@\-\t\r]/.test(s)&&!/^[-+]?\d+(\.\d+)?$/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
-$('export').onclick=()=>{const cols=['hex','flight','source','type','r','t','alt_baro','alt_geom','gs','baro_rate','geom_rate','track','squawk','lat','lon','distance','rssi','messages','seen','seen_pos'];const head=['ICAO','Callsign','Source','Decoder type','Registration','Aircraft type','Baro altitude ft','GNSS altitude ft','Ground speed kt','Baro rate ft/min','Geom rate ft/min','Track deg','Squawk','Latitude','Longitude','Distance km','RSSI dBFS','Messages','Seen s','Position seen s'];const lines=[['Data mode','Snapshot UTC',...head].map(csvSafe).join(','),...filtered.map(a=>[isDemo?'DEMO_SYNTHETIC':fresh?'LIVE':'STALE',finite(raw?.now)?new Date(raw.now*1000).toISOString():'',...cols.map(k=>a[k])].map(csvSafe).join(','))];const blob=new Blob([lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`skyscope-${isDemo?'demo':'aircraft'}-${new Date().toISOString().slice(0,10)}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('export').onclick=()=>{const cols=['hex','flight','source','type','r','t','alt_baro','alt_geom','gs','baro_rate','geom_rate','track','squawk','lat','lon','distance','rssi','messages','seen','seen_pos'];const head=['ICAO','Callsign','Source','Decoder type','Registration','Aircraft type','Baro altitude ft','GNSS altitude ft','Ground speed kt','Baro rate ft/min','Geom rate ft/min','Track deg','Squawk','Latitude','Longitude','Distance km','RSSI dBFS','Messages','Seen s','Position seen s'];const lines=[['Data mode','Snapshot UTC',...head,'Aircraft reference data credits'].map(csvSafe).join(','),...filtered.map(a=>[isDemo?'DEMO_SYNTHETIC':fresh?'LIVE':'STALE',finite(raw?.now)?new Date(raw.now*1000).toISOString():'',...cols.map(k=>a[k]),isDemo?'Synthetic':AIRCRAFT_DATA_CREDITS].map(csvSafe).join(','))];const blob=new Blob([lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`skyscope-${isDemo?'demo':'aircraft'}-${new Date().toISOString().slice(0,10)}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 if(standalone){for(const id of ['demoButton','base','aip','rain']){$(id).disabled=true;$(id).title='Full map providers and live data require the SkyScope server.'}}
 function clock(){txt('clock',new Date().toLocaleString(undefined,{dateStyle:'medium',timeStyle:'medium'}))}clock();setInterval(clock,1000);apply();terrain.load(isDemo,isDemo?demo().receiver:null);startWeather();poll();

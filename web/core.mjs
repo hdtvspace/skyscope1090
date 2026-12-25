@@ -1,4 +1,7 @@
 // SkyScope 1090 — decoder normalization and geographic utilities (MIT).
+// Identity fields in local data and CSV exports may include these sources.
+export const AIRCRAFT_DATA_CREDITS = 'May contain VRS (CC0) and Mictronics Aircraft Database data (ODC-By 1.0): https://github.com/Mictronics/aircraft-database · https://opendatacommons.org/licenses/by/1-0/';
+
 
 // Default ADS-B colors are theme-aware. Migrate the original bright turquoise
 // stored by 0.1.0/0.1.1 as the automatic choice; preserve other custom colors.

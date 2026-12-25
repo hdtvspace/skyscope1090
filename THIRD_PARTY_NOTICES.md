@@ -53,7 +53,11 @@ license alone does not grant unlimited access to a hosted API, map style or tile
   photos, artwork, subscription or API is bundled or queried by this feature.
   These links identify factual cross-checks, not an open licence grant for the
   linked websites. The records are an independently maintained local gap-fill,
-  not a substitute for an aircraft registry. Decoder and compatible VRS
+  not a substitute for an aircraft registry. Two additional community-reported
+  passenger aircraft (SE-ROK / 4AC9EB and SE-RPG / 4ACA07) were independently
+  matched in the Mictronics database; the contributor supplied build years
+  and serial numbers. Their scheduled routes are not hard-coded.
+  Decoder and compatible VRS
   identity fields take precedence. No personal owner information is included.
 - [OurAirports](https://ourairports.com/data/) releases its airport data to the
   public domain. The optional airports.csv supplement fills missing names,
@@ -63,14 +67,20 @@ license alone does not grant unlimited access to a hosted API, map style or tile
 - [readsb](https://github.com/wiedehopf/readsb) and
   [dump1090-fa](https://github.com/flightaware/dump1090) are separately installed
   decoders. The local decoder may supply registration, type, description or
-  other information from a separately licensed database. For example, the
-  [Mictronics Aircraft Database](https://github.com/Mictronics/aircraft-database)
-  is available under the [Open Data Commons Attribution License](https://github.com/Mictronics/aircraft-database/blob/main/LICENSE).
-  [tar1090-db](https://github.com/wiedehopf/tar1090-db) is another distribution
-  path for Mictronics data. Preserve required credits for your own decoder sources,
-  including when sharing exports. SkyScope does not install these databases.
+  other information from a separately licensed database. Preserve credits for
+  your own decoder sources, including when sharing exports.
+- **Contains information from the [Mictronics Aircraft Database](https://github.com/Mictronics/aircraft-database), made available under the [Open Data Commons Attribution License (ODC-By 1.0)](https://opendatacommons.org/licenses/by/1-0/).**
+  See the [original license](https://github.com/Mictronics/aircraft-database/blob/main/LICENSE).
+  From v0.8.1 SkyScope downloads the original aircraft_db.zip, imports only
+  exact ICAO24 address, registration, type and description into a separate
+  local SQLite cache and merges compatible missing identity details with VRS
+  and decoder observations. It preserves credits in the selected-aircraft
+  panel and live/history CSV exports. The cache and bulk data are not bundled
+  with the MIT software. No owner records or flags are imported. The separate
+  upstream [tar1090-db](https://github.com/wiedehopf/tar1090-db) distribution
+  is not downloaded or installed by SkyScope.
 
-The VRS ZIP and OurAirports CSV are bulk downloads. The local cache, receiver JSON,
+The VRS ZIP, Mictronics ZIP and OurAirports CSV are bulk downloads. The local cache, receiver JSON,
 analytics history and terrain file are excluded from the software distribution.
 Aircraft lookups send no callsigns, ICAO addresses or positions to a data provider.
 Routes are possible matches. The destination line and ETA are SkyScope calculations.

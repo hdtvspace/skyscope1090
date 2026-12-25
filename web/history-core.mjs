@@ -1,5 +1,5 @@
 // History uses only sampled observations. No extrapolation or route prediction.
-import {finite,coord,clamp,project,unproject,wrap} from './core.mjs';
+import {AIRCRAFT_DATA_CREDITS,finite,coord,clamp,project,unproject,wrap} from './core.mjs';
 
 export const HISTORY_PERIODS={ '1h':3600,'6h':21600,'24h':86400,'7d':604800,'30d':2592000 };
 export const SOURCE_NAMES={adsb:'ADS-B',mlat:'MLAT',other:'Other'};
@@ -48,15 +48,15 @@ export function csvCell(value){
 const utc=t=>finite(t)?new Date(t*1000).toISOString():'';
 function csv(rows){return rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n'}
 export function logbookCSV(rows,demo=false){
-  return csv([['Mode','Session ID','ICAO24','Callsign','Registration','Aircraft type','First observation UTC','Last observation UTC','Position sources','Samples','Max altitude (ft)','Max receiver range (km)'],
+  return csv([['Mode','Session ID','ICAO24','Callsign','Registration','Aircraft type','First observation UTC','Last observation UTC','Position sources','Samples','Max altitude (ft)','Max receiver range (km)','Aircraft reference data credits'],
     ...rows.map(s=>[demo?'DEMO_SYNTHETIC':'LOCAL_HISTORY',s.id,s.hex,s.flight,s.reg,s.type,utc(s.first),utc(s.last),
-      sources(s.sources),s.samples,s.max_alt_ft,s.max_range_km])]);
+      sources(s.sources),s.samples,s.max_alt_ft,s.max_range_km,demo?'Synthetic':AIRCRAFT_DATA_CREDITS])]);
 }
 export function trackCSV(data,demo=false){
   const s=data.session;
-  return csv([['Mode','Session ID','ICAO24','Callsign','Registration','Aircraft type','Observation UTC','Latitude','Longitude','Altitude (ft)','Ground','Ground speed (kt)','Track (deg)','Vertical rate (ft/min)','RSSI (dBFS)','Receiver range (km)','Position source'],
+  return csv([['Mode','Session ID','ICAO24','Callsign','Registration','Aircraft type','Observation UTC','Latitude','Longitude','Altitude (ft)','Ground','Ground speed (kt)','Track (deg)','Vertical rate (ft/min)','RSSI (dBFS)','Receiver range (km)','Position source','Aircraft reference data credits'],
     ...data.points.map(p=>[demo?'DEMO_SYNTHETIC':'LOCAL_HISTORY',s.id,s.hex,s.flight,s.reg,s.type,utc(p.t),p.lat,p.lon,p.alt_ft,
-      p.ground?'yes':'no',p.gs_kt,p.track,p.vr_fpm,p.rssi_dbfs,p.range_km,SOURCE_NAMES[p.source]||p.source])]);
+      p.ground?'yes':'no',p.gs_kt,p.track,p.vr_fpm,p.rssi_dbfs,p.range_km,SOURCE_NAMES[p.source]||p.source,demo?'Synthetic':AIRCRAFT_DATA_CREDITS])]);
 }
 // Independent, unmistakably synthetic tracks. The viewer never reads receiver
 // history or live JSON in demo mode.

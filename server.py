@@ -8,8 +8,9 @@ import re
 import sqlite3
 import weather
 from flight_history import FlightHistory, PERIODS as HISTORY_PERIODS, SOURCES as HISTORY_SOURCES
-from intelligence import lookup, enrich_snapshot, REFERENCE
+from intelligence import lookup, enrich_snapshot
 from standing_data import start_updates
+from mictronics_data import start_updates as start_mictronics_updates, cache_path
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
@@ -54,7 +55,7 @@ def read_snapshots(explicit):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.8.0'
+    server_version = 'SkyScope1090/0.8.1'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -130,11 +131,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not aircraft:
                     return self.error_json(404, 'Aircraft no longer present')
                 try:
-                    payload = lookup(database if ready else None, aircraft)
+                    payload = lookup(database, aircraft)
                 except (OSError, sqlite3.Error):
-                    if target not in REFERENCE:
+                    payload = lookup(None, aircraft, secondary_path=cache_path(database) if database else None)
+                    if not (payload.get('reference') or payload.get('mictronics')):
                         raise
-                    payload = lookup(None, aircraft)
                     payload['status'] = 'unavailable'
                 if not ready:
                     payload['status'] = status
@@ -279,6 +280,7 @@ def main():
             server.server_close()
             p.error('--update-intelligence requires --intelligence-db')
         start_updates(server.intelligence_db)
+        start_mictronics_updates(server.intelligence_db)
     server.analytics = None
     if not args.no_analytics:
         try:

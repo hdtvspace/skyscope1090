@@ -22,3 +22,6 @@ airports.csv
 *.sqb
 weather.env
 *.env
+
+.mictronics-*/
+aircraft_db.zip

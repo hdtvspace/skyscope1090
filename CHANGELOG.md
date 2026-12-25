@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.1 — Expanded aircraft identification
+
+- Automatically supplement the VRS aircraft subset with the original Mictronics Aircraft Database (ODC-By 1.0), refreshed weekly in a separate atomic SQLite cache.
+- Resolve missing type, registration and available aircraft model by exact ICAO24, retaining decoder/VRS precedence and rejecting conflicts. Existing route matching is unchanged.
+- Add immediate exact-address references for SE-ROK (A20N) and SE-RPG (B738), including community-supplied year and serial number.
+- Preserve data attribution in the details card and live/history CSVs; document offline import and licence requirements. Existing history and decoder configuration are untouched.
+
 ## 0.8.0 — Flight History & Replay
 
 - Add a dedicated local SQLite collector of current, positioned decoder observations (15-second sampling, up to 7 days and 500,000 positions by default). Preserve decoder, analytics and standing-data databases; allow independent opt-out, retention and sampling.
