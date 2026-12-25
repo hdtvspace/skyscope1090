@@ -28,6 +28,21 @@ class ServerTests(unittest.TestCase):
         for p in ['/server.py','/data/../server.py','/data/%2e%2e/server.py','/data/secret.json','/vendor/.maplibre-version','/vendor/../server.py']:
             with self.assertRaises(HTTPError) as ctx: urlopen(self.base+p)
             self.assertEqual(ctx.exception.code,404)
+    def test_weather_disabled_and_credentials_private(self):
+        from weather import Weather
+        with urlopen(self.base+'/api/weather') as r:
+            self.assertEqual(json.load(r)['status'],'off')
+        self.server.weather=Weather('canary','test-secret')
+        self.server.weather.clear('canary')
+        with urlopen(self.base+'/api/weather') as r:
+            response=r.read()
+            self.assertTrue(json.loads(response)['keyConfigured'])
+            self.assertNotIn(b'test-secret',response)
+        for route in ('/weather.env','/weather.py','/api/radar/unknown'):
+            with self.assertRaises(HTTPError) as ctx:
+                urlopen(self.base+route)
+            self.assertEqual(ctx.exception.code,404)
+
     def test_live_and_missing(self):
         with self.assertRaises(HTTPError) as ctx: urlopen(self.base+'/data/aircraft.json')
         self.assertEqual(ctx.exception.code,503)

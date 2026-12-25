@@ -71,9 +71,10 @@ class Sources(unittest.TestCase):
             wx.aemet_observation('')
 
     def test_coastal_products(self):
-        xml = b'<root><dia fecha="20261225"><estado_cielo descripcion1="sol"/><viento descripcion1="flojo"/></dia></root>'
+        xml = b'<root><dia fecha="20261225"><estado_cielo descripcion1="sol"/><viento descripcion1="flojo"/><t_maxima valor1="24"/></dia></root>'
         with patch.object(wx,'fetch',return_value=xml):
-            self.assertEqual(wx.beach_forecast()['rows'][0]['date'],'2026-12-25')
+            day = wx.beach_forecast()['rows'][0]
+            self.assertEqual((day['date'],day['high']),('2026-12-25',24))
         feed = b'<rss><channel><item><title>Sin avisos</title></item><item><title>Calima</title></item></channel></rss>'
         with patch.object(wx,'fetch',side_effect=[b'<tr>659004<a href="/rss/zone.xml"></a></tr>',feed]):
             self.assertEqual(wx.aemet_warnings(),[dict(title='Calima',text='')])

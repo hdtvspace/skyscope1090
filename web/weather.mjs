@@ -176,11 +176,12 @@ export class WeatherCenter {
       ['Gusts',wxSpeed(o.gust,metric)],['Pressure',wxNum(o.pressure,' hPa',1)],
       ['Rain · '+o.period+' min',wxNum(o.rain,' mm',1)]
     ]:[]);
-    $('wxForecastTitle').textContent=d.forecast?.name||'Local forecast';
+    $('wxForecastTitle').textContent=[d.forecast?.name||'Local forecast',
+      d.forecast?.issued?'Issued '+d.forecast.issued.replace('T',' '):''].filter(Boolean).join(' · ');
     const cards=$('wxOutlook');cards.replaceChildren();
     for(const r of d.forecast?.rows||[]){
       const col=wxEl('div','wx-hour');
-      col.append(wxEl('small','',r.date||wxTime(r.time)),wxEl('strong','',wxNum(r.temp??r.high,' °C',1)),
+      col.append(wxEl('small','',r.date||wxTime(r.time)),wxEl('strong','',(finite(r.high)?'Max ':'')+wxNum(r.temp??r.high,' °C',1)),
                  wxEl('span','',r.sky||wxSpeed(r.wind,metric)),wxEl('span','',r.breeze||wxNum(r.rain,' mm',1)));
       cards.append(col);
     }
@@ -192,6 +193,7 @@ export class WeatherCenter {
     }
     $('wxAirport').hidden=!choose.childElementCount;
     this.renderAirport();
+    $('wxAemetLinks').hidden=d.region!=='canary';
     $('wxNative').hidden=d.region!=='canary'||!d.keyConfigured;
     $('wxNotices').hidden=!cfg.wxAlerts;
     const warnings=$('wxWarnings');warnings.replaceChildren();
@@ -200,6 +202,7 @@ export class WeatherCenter {
     for(const warning of alerts){
       const item=wxEl('div','wx-alert');
       item.append(wxEl('strong','',warning.title),wxEl('div','',warning.text));
+      if(warning.published)item.append(wxEl('small','','Published '+warning.published));
       if(warning.end)item.append(wxEl('small','',(warning.start?wxDate(warning.start)+' – ':'Until ')+wxDate(warning.end)));
       warnings.append(item);
     }

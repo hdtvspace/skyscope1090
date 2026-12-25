@@ -215,13 +215,16 @@ def beach_forecast():
         date = day.get('fecha', '')
         if re.fullmatch(r'\d{8}', date):
             date = date[:4]+'-'+date[4:6]+'-'+date[6:]
-        high = num(day.findtext('t_maxima') or day.findtext('temperatura_maxima'), -30, 65)
+        maximum = day.find('t_maxima')
+        value = maximum.get('valor1') if maximum is not None else None
+        high = num(value or day.findtext('t_maxima') or day.findtext('temperatura_maxima'), -30, 65)
         sky, wind = desc('estado_cielo'), desc('viento')
         if date and (sky or wind or high is not None):
             rows.append(dict(date=date, sky=sky, breeze=wind, high=high))
     if not rows:
         raise ValueError('Coastal forecast unavailable')
-    return dict(name='AEMET · Playa de Maspalomas', rows=rows)
+    return dict(name='AEMET · Playa de Maspalomas', rows=rows,
+                issued=(doc.findtext('elaborado') or '')[:25])
 
 
 def aviation(product, region):
@@ -373,7 +376,12 @@ def aemet_warnings():
         if (not title or re.search('completo|todos los avisos|sin avisos|no hay avisos|estado de avisos',title,re.I)
                 or re.search(r'\.(zip|tar|gz)(\?|$)',link)):
             continue
-        alerts.append(dict(title=title[:200], text=re.sub('<[^>]*>',' ',unescape(text))[:900]))
+        bulletin = dict(title=title[:200], text=re.sub('<[^>]*>',' ',unescape(text))[:900])
+        published = entry.findtext('{*}pubDate') or entry.findtext('{*}updated')
+        if published:
+            bulletin['published'] = published[:45]
+        if bulletin not in alerts:
+            alerts.append(bulletin)
     return alerts[:25]
 
 

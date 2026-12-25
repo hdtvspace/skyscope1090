@@ -45,6 +45,12 @@ def coastal():
     return result['rows'][:1]
 
 
+def rainviewer():
+    stamp,path=wx.rain_frame()
+    tile=wx.fetch(path+'/256/7/67/41/2/1_1.png',256*1024)
+    return stamp,wx.image_data(tile)[1]
+
+
 def airports(region):
     products = wx.metars(region)
     return {code:m['category'] for code,m in products.items()}
@@ -57,7 +63,7 @@ if __name__ == '__main__':
     check('DWD radar', radar)
     check('AEMET coastal forecast', coastal)
     check('AEMET zone warnings', lambda: [r['title'] for r in wx.aemet_warnings()])
-    check('RainViewer', lambda: wx.rain_frame()[0])
+    check('RainViewer', rainviewer)
     for area in wx.AIRPORTS:
         check('METAR '+area, lambda: airports(area))
         time.sleep(1)

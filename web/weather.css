@@ -55,3 +55,5 @@ body.kiosk .wx-strip{display:none}
   .wx-choices{width:100%}
   #wxNumbers{order:2;flex-basis:100%}
 }
+#wxAemetLinks{margin:5px 0 10px;font-size:.92rem}
+#wxAemetLinks a{color:var(--accent)}
