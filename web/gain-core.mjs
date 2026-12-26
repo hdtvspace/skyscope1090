@@ -3,6 +3,22 @@ import {finite,converted,units} from './core.mjs';
 import {csvCell} from './history-core.mjs';
 
 export const fields=['name','sdr','antenna','lna','filter','cable','notes'];
+
+// Templates describe equipment only. Dates always come from the user's window.
+const v3='RTL-SDR Blog V3',mini='Airspy Mini',blue='ADSBexchange Blue';
+const preamp='Uputronics 1090 MHz',cavity='Sysmocom 1090 MHz cavity filter';
+export const components={
+  sdr:[v3,'RTL-SDR Blog V4',mini,'AirNav FlightStick',blue,'Nooelec V5','FlightAware Pro Stick Plus'],
+  lna:['No external LNA',preamp,'RTL-SDR Blog Wideband LNA V2','TQP3M9037','TQP3M9009'],
+  filter:['No external filter',cavity,'1090 MHz SAW filter','1090 MHz bandpass filter']
+};
+export const hardwareTemplates=[
+  ...components.sdr.map(sdr=>({name:sdr,sdr})),
+  {name:v3+' + Uputronics',sdr:v3,lna:preamp},
+  {name:mini+' + Uputronics',sdr:mini,lna:preamp},
+  {name:blue+' + cavity filter',sdr:blue,filter:cavity}
+].map(item=>({...item,id:'template-'+item.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}));
+
 const dateString=t=>new Date(t*1000).toISOString();
 export const utcInput=t=>dateString(t).slice(0,16);
 export const utcLabel=t=>utcInput(t).replace('T',' ');

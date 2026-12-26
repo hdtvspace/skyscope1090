@@ -64,6 +64,7 @@
 .hardware-fields,.hardware-fields label{display:grid;gap:12px;min-width:0}
 .hardware-fields{padding:16px 18px;grid-template-columns:minmax(0,1fr)}
 .hardware-fields label{gap:6px;font-size:.85rem;color:var(--muted)}
+.hardware-fields .profile{width:100%;font-size:1rem;padding:10px;font-weight:600}
 .hardware-fields input{min-width:0;width:100%;padding:9px;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:7px;font-size:1rem}
 .hardware-fields :is(.components,#saveWindow){font-size:.9rem;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
 .dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}

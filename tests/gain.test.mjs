@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseUTC,utcInput,checkWindows,loadProfiles,assessment,comparisonRows,bearingRows,exportCSV,warnings} from '../web/gain-core.mjs';
+import {parseUTC,utcInput,checkWindows,loadProfiles,assessment,comparisonRows,bearingRows,exportCSV,warnings,hardwareTemplates,components} from '../web/gain-core.mjs';
 
 const w={start:3600,end:7200,total:{samples:60,gain:31.2,seconds:3600,rate:12,strong_pct:2.1,noise:-34},
   coverage:{hours:1,sectors:[{sector:0,km:185.2,hits:17}]},
@@ -18,6 +18,20 @@ test('explicit UTC and window validation',()=>{
   assert.ok(checkWindows([{start:4,end:3}],100));
   assert.ok(checkWindows([{start:0,end:31*86400}],32*86400));
   assert.deepEqual(loadProfiles(JSON.stringify([profile,{id:'x'},null])),[profile]);
+});
+test('hardware templates label live windows without becoming saved profiles',()=>{
+  assert.equal(new Set(hardwareTemplates.map(t=>t.id)).size,hardwareTemplates.length);
+  for(const t of hardwareTemplates){
+    assert.ok(t.id.startsWith('template-')&&t.name&&components.sdr.includes(t.sdr));
+    assert.ok(!('start' in t)&&!('end' in t));
+    if(t.lna)assert.ok(components.lna.includes(t.lna));
+    if(t.filter)assert.ok(components.filter.includes(t.filter));
+  }
+  assert.deepEqual(loadProfiles(JSON.stringify([profile,...hardwareTemplates])),[profile]);
+  const setups=hardwareTemplates.filter(t=>t.sdr==='RTL-SDR Blog V3');
+  const csv=exportCSV({demo:false,windows:[w,b]},setups);
+  assert.match(csv,/"LOCAL_HISTORY","A","1970-01-01T01:00:00.000Z","1970-01-01T02:00:00.000Z","RTL-SDR Blog V3"/);
+  assert.match(csv,/"LOCAL_HISTORY","B".*"Uputronics 1090 MHz"/);
 });
 test('hardware differences preserve gaps, direction, site and units',()=>{
   const data={windows:[w,b]};

@@ -79,7 +79,7 @@
     <form id="compareForm" class="stacked">
       <div class="profile-grid" id="slots"></div>
       <div class="compare-actions">
-        <small>Assign hardware manually. Use separate windows of up to 30 days with similar traffic and equal duration.</small>
+        <small>Choose the hardware you used in each window. SkyScope does not detect or change your equipment. Use separate UTC windows of equal length, up to 30 days each.</small>
         <button type="submit" class="primary" id="compare">Compare windows</button>
       </div>
     </form>
@@ -104,14 +104,14 @@
       </details>
     </div>
   </div>
-  <footer class="analysis-footer"><span>SkyScope 1090 v0.9.0 · <a href="LICENSE">MIT</a> · <a href="THIRD_PARTY_NOTICES.md">Data &amp; licenses</a></span><span id="retention">Receiver monitoring only</span></footer>
+  <footer class="analysis-footer"><span>SkyScope 1090 v0.9.1 · <a href="LICENSE">MIT</a> · <a href="THIRD_PARTY_NOTICES.md">Data &amp; licenses</a></span><span id="retention">Receiver monitoring only</span></footer>
 </main>
 <template id="profileSlot">
   <article class="analysis-card slot">
     <header class="analysis-card-head"><h3></h3><button type="button" class="save"></button></header>
     <div class="hardware-fields">
-      <select class="profile"></select>
-      <p class="components"></p>
+      <label>Hardware<select class="profile"></select></label>
+      <p class="components" aria-live="polite"></p>
       <div class="dates"><label>Start · UTC<input type="datetime-local" class="start" required></label><label>End · UTC<input type="datetime-local" class="end" required></label></div>
     </div>
   </article>
@@ -121,10 +121,10 @@
     <header class="analysis-card-head"><h3 id="editorTitle">Hardware profile</h3><button type="button" id="close" aria-label="Close">×</button></header>
     <div class="hardware-fields">
       <label>Profile name<input required maxlength="54" id="name" placeholder="e.g. Roof antenna with filter"></label>
-      <label>SDR<input id="sdr" maxlength="80" placeholder="Receiver model"></label>
+      <label>SDR<input id="sdr" list="sdrOptions" maxlength="80" placeholder="Choose or enter a receiver"></label>
       <div class="dates">
-        <label>Antenna<input id="antenna" maxlength="80"></label><label>Amplifier / LNA<input id="lna" maxlength="80"></label>
-        <label>Filter<input id="filter" maxlength="80"></label><label>Cable<input id="cable" maxlength="80"></label>
+        <label>Antenna<input id="antenna" maxlength="80"></label><label>Amplifier / LNA<input id="lna" list="lnaOptions" maxlength="80"></label>
+        <label>Filter<input id="filter" list="filterOptions" maxlength="80"></label><label>Cable<input id="cable" maxlength="80"></label>
       </div>
       <label>Notes<input id="notes" maxlength="160" placeholder="Gain mode, installation changes…"></label>
       <p id="saveWindow"></p>
@@ -133,5 +133,8 @@
       <div class="editor-actions"><button type="button" id="remove">Delete</button><button class="primary" type="submit" id="saveProfile">Save profile</button><button type="submit" id="duplicate">Save as new</button></div>
     </div>
   </form>
+  <datalist id="sdrOptions"></datalist>
+  <datalist id="lnaOptions"></datalist>
+  <datalist id="filterOptions"></datalist>
 </dialog>
 </body></html>

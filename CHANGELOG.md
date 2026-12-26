@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1 — Hardware selection in live mode
+
+- Offer ten editable receiver and component combinations in both Hardware A/B menus, even on the first visit. Keep demo profiles and synthetic measurements separate.
+- Preserve the selected UTC window when switching templates. Restore dates only when selecting a saved profile.
+- Include template details in comparison legends and CSV exports. Suggest SDRs, amplifiers and filters when saving a profile.
+
 ## 0.9.0 — Gain Analyzer and Hardware A/B
 
 - Add a dedicated Gain view and read-only analysis API over existing Receiver Analytics data. No decoder configuration or schema changes.

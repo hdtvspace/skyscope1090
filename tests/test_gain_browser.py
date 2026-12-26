@@ -1,6 +1,7 @@
-"""Run both gain views, real demo API, and local profile editor in Chrome."""
+"""Exercise the demo and live hardware selectors with fresh Chrome profiles."""
 from http.server import ThreadingHTTPServer
 import os
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -8,10 +9,11 @@ import tempfile
 import threading
 import unittest
 
+from analytics import Analytics
 from server import Handler
 
 CHROME = os.getenv('CHROMIUM_EXECUTABLE') or shutil.which('google-chrome')
-CHECK = """<script type="module">
+START = """<script type="module">
 const el=id=>document.getElementById(id);
 function check(ok,msg){if(!ok)throw Error(msg)}
 function ready(){
@@ -25,6 +27,8 @@ function ready(){
 }
 try{
   await ready();
+"""
+DEMO = """
   check(!el('gainView').hidden,'gain view '+el('banner').textContent);
   check(el('levels').children.length===10,'ten levels');
   check(el('candidate').textContent.includes('38.6'),'expected demo candidate');
@@ -45,6 +49,7 @@ try{
   check(el('rangeUnit').textContent.includes('km'),'metric range');
   check(document.documentElement.scrollWidth<=innerWidth+1,'hardware overflow');
   const first=el('slots').firstElementChild;
+  check(first.querySelector('.profile').value==='profile-demo0','demo baseline');
   first.querySelector('button').click();
   check(el('editor').open,'profile dialog');
   el('name').value='Rig C';el('sdr').value='Test SDR';el('duplicate').click();
@@ -59,29 +64,80 @@ try{
   end.dispatchEvent(new Event('input'));
   el('compare').click();
   check(el('banner').textContent.includes('overlap')&&el('export').disabled,'overlap');
+"""
+LIVE = """
+  const key='skyscope1090.hardware.v1';
+  const [a,b]=el('slots').children;
+  const left=a.querySelector('.profile'),right=b.querySelector('.profile');
+  const choose=(select,id)=>{select.value=id;select.dispatchEvent(new Event('change'))};
+  check(!localStorage.getItem(key)&&!left.value&&!right.value,'no auto-assigned setup');
+  for(const select of [left,right]){
+    check(select.querySelectorAll('optgroup[label="Hardware templates"] option').length>=7,'templates missing');
+    check(!select.querySelector('option[value^="profile-"]'),'unexpected demo profiles');
+  }
+  const start=a.querySelector('.start');
+  start.value=start.value.slice(0,-2)+'15';
+  start.dispatchEvent(new Event('input'));
+  const edited=start.value;
+  choose(left,'template-rtl-sdr-blog-v3-uputronics');
+  choose(right,'template-airspy-mini');
+  check(start.value===edited&&a.querySelector('.components').textContent.includes('Uputronics'),'template reset');
+  check(!localStorage.getItem(key)&&!el('savedWindows').children.length,'templates persisted');
+  el('compare').click();await ready();
+  check(!el('comparison').hidden&&el('legendB').textContent.includes('Airspy Mini'),'live comparison '+el('banner').textContent);
+  check(el('caution').textContent.includes('missing')&&el('export').disabled,'no synthetic measurements');
+  check(document.documentElement.scrollWidth<=innerWidth+1,'live overflow');
+  a.querySelector('button').click();
+  check(el('editor').open&&el('sdr').value==='RTL-SDR Blog V3'&&el('lna').value.includes('Uputronics'),'editor defaults');
+  check(el('remove').hidden&&el('duplicate').hidden&&el('filter').list.options.length,'template editor');
+  el('name').value='Roof test';el('antenna').value='Custom vertical';el('saveProfile').click();
+  const saved=JSON.parse(localStorage.getItem(key));
+  check(saved.length===1&&saved[0].id.startsWith('profile-')&&saved[0].antenna==='Custom vertical','saved copy');
+  check(left.value===saved[0].id&&right.value==='template-airspy-mini','both selections retained');
+  check(el('savedWindows').children.length===1&&!localStorage.getItem(key+'.demo'),'saved windows isolation');
+  choose(left,'template-rtl-sdr-blog-v3-uputronics');
+  check(left.value&&start.value===edited&&!a.querySelector('.components').textContent.includes('Custom vertical'),'template still available');
+  choose(left,'');
+  check(start.value===edited,'custom kept dates');
+  start.value='';
+  choose(left,saved[0].id);
+  check(start.value===edited&&a.querySelector('.components').textContent.includes('Custom vertical'),'restore saved window');
+"""
+END = """
   document.body.dataset.smoke='passed';
 }catch(error){document.body.dataset.smoke=String(error)}
-</script>""".encode()
+</script>"""
 
 
-class DemoHandler(Handler):
+class BrowserHandler(Handler):
     def respond(self, code, payload, *args, **kwargs):
-        if self.path.startswith('/gain.html?demo=1'):
-            payload=payload.replace(b'</body>', CHECK+b'</body>')
+        if self.path.startswith('/gain.html'):
+            check=DEMO if 'demo=1' in self.path else LIVE
+            payload=payload.replace(b'</body>', (START+check+END).encode()+b'</body>')
         return super().respond(code,payload,*args,**kwargs)
 
 
 @unittest.skipUnless(CHROME, 'set CHROMIUM_EXECUTABLE or install Google Chrome')
 class GainBrowserTests(unittest.TestCase):
     def test_gain_comparison_and_profiles(self):
-        server=ThreadingHTTPServer(('127.0.0.1',0),DemoHandler)
+        self.run_browser('?demo=1&grid=1')
+
+    def test_live_hardware_templates(self):
+        self.run_browser('#hardware')
+
+    def run_browser(self, suffix):
+        server=ThreadingHTTPServer(('127.0.0.1',0),BrowserHandler)
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        server.analytics=Analytics(Path(tmp.name)/'analytics.sqlite3')
+        server.analytics.initialize()
         server.verbose=False
         worker=threading.Thread(target=server.serve_forever,daemon=True)
         worker.start()
         self.addCleanup(worker.join)
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        url=f'http://127.0.0.1:{server.server_port}/gain.html?demo=1&grid=1'
+        url=f'http://127.0.0.1:{server.server_port}/gain.html{suffix}'
         for width in (1600,390):
             with self.subTest(width=width), tempfile.TemporaryDirectory() as profile:
                 result=subprocess.run([CHROME,'--headless','--disable-gpu','--disable-background-networking',

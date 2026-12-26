@@ -1,5 +1,5 @@
 import {finite,clamp,units} from './core.mjs';
-import {fields,utcInput,utcLabel,parseUTC,duration,checkWindows,loadProfiles,assessment,
+import {fields,components,hardwareTemplates,utcInput,utcLabel,parseUTC,duration,checkWindows,loadProfiles,assessment,
         comparisonRows,bearingRows,warnings,exportCSV} from './gain-core.mjs';
 
 const $=id=>document.getElementById(id);
@@ -13,6 +13,8 @@ const signed=(v,d)=>finite(v)?(v>0?'+':'')+format(v,d):'—';
 const value=(v,unit,d=1)=>finite(v)?format(v,d)+' '+unit:'—';
 const periodText=w=>utcLabel(w.start)+' – '+utcLabel(w.end)+' UTC';
 const profilesById=id=>profiles.find(p=>p.id===id);
+const templates=demo?[]:hardwareTemplates;
+const setupById=id=>profilesById(id)||templates.find(t=>t.id===id);
 let settings={},profiles=[],hardware=false,data=null,active=[],controller=null,editing=null,loadError='';
 let hover=-1,chartX=null;
 try{settings=JSON.parse(localStorage.getItem(storage)||'{}')||{}}catch{}
@@ -240,13 +242,21 @@ function drawRose(){
 }
 
 // Hardware profiles label a chosen interval. No hardware names leave the browser.
-const slots=['A','B'].map((letter,i)=>{
+for(const [field,values] of Object.entries(components)){
+  for(const name of values)$(field).list?.append(new Option(name,name));
+}
+const slots=['A','B'].map(letter=>{
   const panel=$('profileSlot').content.firstElementChild.cloneNode(true);
   panel.querySelector('h3').textContent='Setup '+letter;
   const select=panel.querySelector('select'),start=panel.querySelector('.start'),end=panel.querySelector('.end');
-  select.setAttribute('aria-label','Profile '+letter);
+  select.setAttribute('aria-label','Hardware for setup '+letter);
   const slot={panel,select,start,end,letter};
-  select.onchange=()=>{fillSlot(slot,profilesById(select.value)||defaults[i]);invalidate()};
+  select.onchange=()=>{
+    const saved=profilesById(select.value);
+    if(saved)fillSlot(slot,saved);
+    else describe(slot);
+    invalidate();
+  };
   for(const input of [start,end])input.oninput=()=>{invalidate();describe(slot)};
   panel.querySelector('button').onclick=()=>openEditor(slot);
   $('slots').append(panel);return slot;
@@ -255,12 +265,13 @@ function slotWindow(slot){
   return {start:parseUTC(slot.start.value),end:parseUTC(slot.end.value)};
 }
 function describe(slot){
-  const p=profilesById(slot.select.value),w=slotWindow(slot);
-  const changed=p&&(p.start!==w.start||p.end!==w.end);
-  slot.panel.querySelector('button').textContent=p?'Edit profile':'Save profile';
+  const p=setupById(slot.select.value),w=slotWindow(slot);
+  const saved=p?.start!==undefined;
+  const changed=saved&&(p.start!==w.start||p.end!==w.end);
+  slot.panel.querySelector('button').textContent=saved?'Edit profile':'Save profile';
   slot.panel.querySelector('.components').textContent=p?
-    [p.sdr,p.antenna,p.lna,p.filter,p.cable,p.notes,changed?'Window changed · unsaved':''].filter(Boolean).join(' · ')||'No hardware details entered':
-    'Select a saved profile or choose a window and save its hardware.';
+    [saved?'':'Template',p.sdr,p.antenna,p.lna,p.filter,p.cable,p.notes,changed?'Window changed · unsaved':''].filter(Boolean).join(' · ')||'No hardware details entered':
+    demo?'Select a demo profile or save your own example.':'Choose a hardware template or use Save profile to enter your own setup.';
 }
 function fillSlot(slot,w){
   slot.select.value=w.id||'';
@@ -276,8 +287,14 @@ function options(){
   for(const slot of slots){
     const id=slot.select.value;
     slot.select.replaceChildren(new Option('Custom window',''));
-    for(const p of profiles)slot.select.append(new Option(p.name,p.id));
-    slot.select.value=profilesById(id)?id:'';
+    for(const [label,items] of [['Saved profiles',profiles],['Hardware templates',templates]]){
+      if(!items.length)continue;
+      const choices=document.createElement('optgroup');
+      choices.label=label;
+      for(const p of items)choices.append(new Option(p.name,p.id));
+      slot.select.append(choices);
+    }
+    slot.select.value=setupById(id)?id:'';
     describe(slot);
   }
 }
@@ -285,10 +302,10 @@ function openEditor(slot){
   const w=slotWindow(slot),message=checkWindows([w],now());
   if(message){banner(message);return}
   editing=slot;
-  const p=profilesById(slot.select.value);
+  const p=setupById(slot.select.value),saved=p?.start!==undefined;
   for(const k of fields)$(k).value=p?.[k]||'';
-  $('remove').hidden=$('duplicate').hidden=!p;
-  txt('editorTitle',(p?'Edit':'Save')+' setup '+slot.letter);
+  $('remove').hidden=$('duplicate').hidden=!saved;
+  txt('editorTitle',(saved?'Edit':'Save')+' setup '+slot.letter);
   txt('saveWindow',periodText(w));txt('formError','');
   $('editor').showModal();$('name').focus();
 }
@@ -303,7 +320,7 @@ function saveChanges(next,selected){
 }
 $('profileForm').onsubmit=e=>{
   e.preventDefault();
-  const id=e.submitter===$('duplicate')?'':editing.select.value;
+  const id=e.submitter===$('duplicate')?'':profilesById(editing.select.value)?.id||'';
   const updated=Object.fromEntries(fields.map(k=>[k,$(k).value.trim()]));
   if(!updated.name){txt('formError','Enter a profile name.');return}
   if(profiles.some(p=>p.id!==id&&p.name.toLowerCase()===updated.name.toLowerCase())){
@@ -314,7 +331,7 @@ $('profileForm').onsubmit=e=>{
   saveChanges([updated,...profiles.filter(p=>p.id!==id)],updated);
 };
 $('remove').onclick=()=>{
-  const id=editing.select.value;
+  const id=profilesById(editing.select.value)?.id;
   if(id&&confirm('Delete this browser profile? Receiver history will be kept.'))
     saveChanges(profiles.filter(p=>p.id!==id),null);
 };
@@ -328,7 +345,7 @@ async function load(){
     if(error){banner(error);return}
     const [a,b]=windows;
     for(const [k,v] of Object.entries({start:a.start,end:a.end,startB:b.start,endB:b.end}))params.set(k,v);
-    active=slots.map(slot=>profilesById(slot.select.value));
+    active=slots.map(slot=>setupById(slot.select.value));
   }else{
     const period=$('period').value,p=profilesById(period);
     if(p){params.set('start',p.start);params.set('end',p.end)}
