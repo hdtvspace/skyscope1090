@@ -12,6 +12,8 @@ A small, independent, modern web interface for **readsb** and **dump1090-fa** re
 
 [![SkyScope Airspace in dark mode over the Canary Islands with airport weather markers, wind arrows, a terrain contour and the aircraft list sorted by range](docs/screenshots/airspace-dark.png)](docs/screenshots/airspace-dark.png)
 
+*[OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) ([design license](https://creativecommons.org/licenses/by/4.0/)) · [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · Terrain by [HeyWhatsThat](https://www.heywhatsthat.com/) · Weather data by [RainViewer](https://www.rainviewer.com/) · Airport reports from the [NOAA Aviation Weather Center](https://aviationweather.gov/data/api/)*
+
 **Airspace over the Canary Islands.** The aircraft colours show altitude. The dashed yellow outline shows the theoretical reception limit at 12,192 m. Select any screenshot in this guide to view it at full resolution.
 
 ## Quick start (demo, any computer)
@@ -165,6 +167,8 @@ Open **Weather ↗** above the map or select a coloured airport marker. The flig
   <a href="docs/screenshots/weather-center.png"><img src="docs/screenshots/weather-center.png" width="620" alt="Weather Center with the AEMET forecast for Maspalomas, a Gran Canaria Airport METAR classified as MVFR, the TAF and two dust warnings"></a>
 </p>
 
+*Fuente: [AEMET](https://www.aemet.es/es/nota_legal) · © AEMET · Airport reports from the [NOAA Aviation Weather Center](https://aviationweather.gov/data/api/). Issue times appear in the screenshot.*
+
 For an existing systemd installation, [upgrade](#upgrade-an-existing-systemd-installation) first. Choose **one** profile per receiver, from the Git checkout or from /opt/skyscope1090.
 
 ```sh
@@ -203,6 +207,8 @@ Open **Analytics** in the top bar. The collector runs inside the local SkyScope 
 Select a **Time range**, **Position source** and **Altitude** band. The 360° plot shows the farthest observed position in each direction. The heatmap shows where the decoder recorded the most position samples. The dashed terrain contour gives a separate estimate for the selected altitude.
 
 [![Receiver Analytics in light mode with a 24-hour ADS-B range plot and a coverage heatmap around the Canary Islands](docs/screenshots/receiver-coverage.png)](docs/screenshots/receiver-coverage.png)
+
+*[OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) ([design license](https://creativecommons.org/licenses/by/4.0/)) · [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · Terrain by [HeyWhatsThat](https://www.heywhatsthat.com/)*
 
 Move the pointer over a history chart to read an interval. Compare the message rate and strong signals with SDR gain, then check the gain change log for the times when the receiver reported a new value.
 
@@ -304,6 +310,8 @@ Click a map symbol or select a table row with a mouse or the Enter key. The card
 
 [![Light-mode Airspace map and aircraft list with the TAM8078 detail card showing a Boeing 787-9, its probable GRU to AMS route and receiver measurements](docs/screenshots/aircraft-intelligence.png)](docs/screenshots/aircraft-intelligence.png)
 
+*[OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) ([design license](https://creativecommons.org/licenses/by/4.0/)) · [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · Terrain by [HeyWhatsThat](https://www.heywhatsthat.com/) · Reference data from [VRS](https://github.com/vradarserver/standing-data) and [OurAirports](https://ourairports.com/data/)*
+
 ### Local reference data
 
 The systemd service uses `/var/lib/skyscope1090/aircraft.sqlite3`, separate from the analytics database. No extra web port, database server or API key is needed. The first import may take several minutes on a Pi. The dashboard starts immediately and the selected card retries a pending lookup automatically. Check progress in `journalctl -u skyscope1090 -n 40 --no-pager` for `Aircraft Intelligence ready` or a refresh error.
@@ -402,7 +410,7 @@ The **application code** uses the [MIT License](LICENSE). See [third-party notic
 | OpenMapTiles | Custom vector style URL | Open vector schema (BSD + CC-BY), OSM data ODbL; supply a hosted MapLibre style and provider attribution. Hosting/download costs and usage terms depend on the provider. |
 | OpenStreetMap | Raster street basemap and automatic vector fallback | Open data (ODbL); community raster service subject to its tile policy, no bulk/offline downloading. Use your own compliant provider at larger scale. The standard attribution is displayed. |
 | Esri/ArcGIS | Optional World Imagery | Supply a permitted, browser-restricted ArcGIS access token in Setup. Not license-free; pricing, account requirements and additional data attribution apply. Verify current provider terms before publishing. |
-| OpenAIP | Optional aviation overlay | Requires your own permitted browser key; provider terms/limits and attribution apply. Overlay starts at zoom 4. |
+| OpenAIP | Optional aviation overlay | OpenAIP data uses [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Use an authorized browser key and follow the [provider terms](https://www.openaip.net/legal). Overlay starts at zoom 4. |
 | DWD | Observations, forecast, district warnings and optional radar | Deutscher Wetterdienst, see the linked reuse terms. |
 | AEMET | Coastal weather and optional regional radar | Fuente: AEMET. Authentication required for station records and regional radar. |
 | NOAA Aviation Weather Center | METAR, TAF, SIGMET | Public API with request limits. |

@@ -60,7 +60,11 @@ function updateMapProvider(){
     link('Powered by Esri','https://www.esri.com/');
     a.append(' · '+(imageryCredits||'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community'));
   }
-  if(cfg.aip&&cfg.aipKey)link('© OpenAIP','https://www.openaip.net/');if(!isDemo&&cfg.rain&&weather){
+  if(cfg.aip&&cfg.aipKey){
+    link('© OpenAIP','https://www.openaip.net/');
+    link('CC BY-NC 4.0','https://creativecommons.org/licenses/by-nc/4.0/');
+  }
+  if(!isDemo&&cfg.rain&&weather){
     if(weather.source==='dwd')link('Radar · © Deutscher Wetterdienst','https://www.dwd.de/');
     else link('Weather data by RainViewer','https://www.rainviewer.com/');
   }

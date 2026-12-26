@@ -5,12 +5,30 @@ under the [MIT License](LICENSE). Keep the copyright and permission notice with
 copies of the software. Each external source retains its own terms. An open data
 license alone does not grant unlimited access to a hosted API, map style or tile service.
 
+Third-party maps, weather products and aircraft data visible in screenshots
+retain their source terms. Keep their credits when sharing screenshots.
+
+## Runtime and development tools
+
+- The server uses the system [Python 3 standard library](https://docs.python.org/3/license.html)
+  and its sqlite3 interface to [SQLite](https://www.sqlite.org/copyright.html)
+  (public domain). The systemd installer and optional setup scripts use
+  separately installed system tools, including Bash and curl.
+- Development tests use [Node.js](https://github.com/nodejs/node/blob/main/LICENSE).
+  Optional browser checks use a local Chrome or Chromium installation.
+  The standalone browser scripts also use [Playwright for Python](https://github.com/microsoft/playwright-python/blob/main/LICENSE)
+  (Apache-2.0).
+- The GitHub Actions workflow uses [checkout](https://github.com/actions/checkout/blob/v4/LICENSE),
+  [setup-node](https://github.com/actions/setup-node/blob/v4/LICENSE) and
+  [setup-python](https://github.com/actions/setup-python/blob/v5/LICENSE) (MIT).
+  These runtimes, tools and actions are installed separately or run in CI.
+
 ## Gain Analyzer and Hardware A/B
 
 The analysis code, charts and synthetic examples are original SkyScope software
 under the MIT license. Calculations use existing local receiver measurements and
-aggregated decoder positions. Hardware labels are user entries stored in the
-browser. Exports can contain these labels and notes. No external hardware
+aggregated decoder positions. Hardware labels come from built-in templates or user entries. Saved
+profiles stay in the browser. Exports can contain these labels and notes. No external hardware
 catalogue, analytics provider or additional runtime library is used.
 
 ## Weather Center
@@ -72,9 +90,11 @@ catalogue, analytics provider or additional runtime library is used.
   locations, IATA codes and coordinates using an exact ICAO match. No warranties
   of accuracy or suitability are provided. The synthetic demo uses rounded public
   airport coordinates and invented aircraft identities.
-- [readsb](https://github.com/wiedehopf/readsb) and
-  [dump1090-fa](https://github.com/flightaware/dump1090) are separately installed
-  decoders. The local decoder may supply registration, type, description or
+- [readsb](https://github.com/wiedehopf/readsb)
+  ([GPL-3.0-or-later](https://github.com/wiedehopf/readsb/blob/dev/LICENSE)) and
+  [dump1090-fa](https://github.com/flightaware/dump1090)
+  ([GPL-2.0-or-later](https://github.com/flightaware/dump1090/blob/master/LICENSE))
+  are separately installed decoders. The local decoder may supply registration, type, description or
   other information from a separately licensed database. Preserve credits for
   your own decoder sources, including when sharing exports.
 - **Contains information from the [Mictronics Aircraft Database](https://github.com/Mictronics/aircraft-database), made available under the [Open Data Commons Attribution License (ODC-By 1.0)](https://opendatacommons.org/licenses/by/1-0/).**
@@ -108,7 +128,8 @@ Use this information for receiver monitoring only.
 
 - [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) v5.24.2,
   copyright (c) 2023, MapLibre contributors, BSD-3-Clause. The optional installer
-  verifies the npm archive and installs the complete upstream LICENSE.txt as
+  verifies the npm archive and installs the complete upstream
+  [LICENSE.txt](https://github.com/maplibre/maplibre-gl-js/blob/v5.24.2/LICENSE.txt) as
   web/vendor/maplibre-LICENSE.txt. It includes notices for earlier Mapbox GL JS
   code, Evan Wallace and Mike Bostock. The installed server exposes the file
   at /vendor/maplibre-LICENSE.txt. Keep this file with any redistributed bundle.
@@ -117,7 +138,8 @@ Use this information for receiver monitoring only.
   OpenStreetMap. Custom servers may require additional attribution.
 - [OpenMapTiles](https://openmaptiles.org/) credits MapTiler.com and OpenMapTiles
   contributors. Its [license](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md)
-  covers code under BSD-3-Clause and cartographic design under CC BY 4.0.
+  covers code under BSD-3-Clause and cartographic design under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   Keep the linked map credit. Check separate terms for styles, fonts, sprites,
   datasets and hosting.
 - [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
@@ -130,15 +152,22 @@ Use this information for receiver monitoring only.
   Review [interactive map attribution](https://developers.arcgis.com/documentation/esri-and-data-attribution/interactive-maps/)
   and [data terms](https://www.esri.com/en-us/legal/terms/data-attributions)
   for your use and coverage.
-- [openAIP](https://www.openaip.net/) aviation tiles require an authorized key,
-  provider attribution and compliance with the applicable [API terms](https://docs.openaip.net/).
+- [OpenAIP](https://www.openaip.net/) makes its aviation data available under
+  [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+  SkyScope displays the optional aviation tiles over the selected basemap.
+  Keep the source and license links, indicate any changes when sharing, and
+  check [OpenAIP's terms](https://www.openaip.net/legal) before commercial use.
+  The [Tiles API](https://docs.openaip.net/?urls.primaryName=Tiles+API) requires
+  a separate authorized key.
 - Weather data by [RainViewer](https://www.rainviewer.com/). Keep the visible
   credit and link. The [public API guidance](https://www.rainviewer.com/api.html)
   covers personal, educational and small community use. Verify separate terms
   before commercial or high-volume use.
-- [HeyWhatsThat](https://www.heywhatsthat.com/) supplies terrain-based line-of-sight
-  estimates if the operator imports a panorama. Keep the provider credit. Obtain
-  permission for any redistribution and avoid publishing receiver coordinates or IDs.
+- [HeyWhatsThat](https://www.heywhatsthat.com/) supplies the terrain-based
+  visibility estimates in an operator's imported `upintheair.json`. SkyScope
+  draws the outlines locally. Keep the provider credit and check permission
+  with HeyWhatsThat before redistributing panorama data or derived outlines.
+  Avoid publishing receiver coordinates or panorama IDs.
 
 These are independent projects. No affiliation or endorsement is implied. Check
 current provider terms before distributing data or operating a public instance.
