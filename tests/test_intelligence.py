@@ -161,8 +161,8 @@ class StandingDataTests(unittest.TestCase):
 
     def test_callsign_hints_never_become_aircraft_identity(self):
         for flight, hint in [('FORTE10','RQ-4'),('FORTE11','RQ-4'),('FORTE12','RQ-4'),
-                             ('MAGMA10','Phoenix'),('NATO01','Phoenix'),('TROY1','MQ-9'),
-                             ('RFR','MQ-9'),('COMET12','MQ-9'),('PHONX22','MQ-9')]:
+                             ('MAGMA10','Phoenix'),('TROY1','MQ-9'),
+                             ('COMET12','MQ-9'),('PHONX22','MQ-9')]:
             plane = {'hex':'A00001','flight':flight.lower()+' '}
             data = lookup(self.db, plane)
             self.assertIn(hint, data['callsign_hint'])
@@ -176,6 +176,46 @@ class StandingDataTests(unittest.TestCase):
                       {'flight':'FORTE1X'}, {'flight':'MAGMA1234'}, {'flight':'COMETARY'}):
             self.assertNotIn('callsign_hint', lookup(None,dict(plane,hex='A00001')))
         self.assertNotIn('callsign_hint',lookup(self.db,{'hex':'ABCDEF','flight':'FORTE12'}))
+
+    def test_flight_ids_preserve_airframe_and_route_evidence(self):
+        for flight, prefix in [('RCH42','RCH'), ('RRR012A','RRR'), ('AME14','AME'), ('NAF3','NAF'),
+                               ('NATO01','NATO'), ('RFR15','RFR'), ('QID92','QID'), ('MMF01','MMF')]:
+            plane = dict(hex='A00001', flight=flight.lower()+' ', t='C17', r='EX-123')
+            row = lookup(self.db, plane)
+            self.assertEqual(row.get('flight_id'), prefix)
+            self.assertNotIn('callsign_hint', row)
+            self.assertNotIn('operator', row)
+            self.assertNotIn('stops', row['route'])
+            self.assertEqual((row['type'],row['registration']), ('C17','EX-123'))
+        self.assertEqual(lookup(None,dict(flight='NATO1',t='E3TF'))['family'], 'Boeing E-3 Sentry (AWACS)')
+        self.assertEqual(lookup(None,dict(flight='MAG12',t='RQ4D'))['flight_id'], 'MAG')
+        for flight in ('RCH', 'GAFABC', 'FOORTE1', 'FORTE1X', 'MAGMA1234', 'RCH12345', 'RCH12AA',
+                       'NATO', 'RFR', 'NOU!', 'MMF/21', 'TXT RCH1', 'HBAL', 'HBALE', 'DOVER', 'HBA123'):
+            self.assertNotIn('flight_id',lookup(None,dict(flight=flight)),flight)
+        for plane in (dict(flight='RCH22',hex='3D55A8'), dict(flight='FORTE1',t='A320'),
+                      dict(flight='FORTE1',t='Q4',desc='Triton'), dict(flight='TROY1',r='D-ABCD'),
+                      dict(flight='PHONX2',category='A3'),dict(flight='MAG22',t='E3TF'),
+                      dict(flight='HBAL1',t='B738'),dict(flight='HBAL2',category='A1'),
+                      dict(flight='HBAL3',desc='Airbus'),dict(flight='OHFIN',r='OH-ABC'),
+                      dict(flight='RCH12',r='R-CH12'),dict(flight='GAF2',hex='ABCDEF',t='C5')):
+            self.assertNotIn('flight_id',lookup(self.db,plane),plane)
+        with patch('intelligence.route_info',return_value={'status':'probable','stops':['AAA','BBB']}):
+            self.assertNotIn('flight_id',lookup(self.db,dict(flight='RCH12')))
+        with patch('intelligence.route_info',return_value={'status':'unknown','airline':'Example Air'}):
+            self.assertNotIn('flight_id',lookup(self.db,dict(flight='FORTE12')))
+
+    def test_balloon_flight_ids_registration_and_type_are_separate(self):
+        for flight, prefix in [('hbal042 ','HBAL'),('HBAL AERO','HBALAERO'), ('HBALAERO','HBALAERO'),
+                               ('D-OABC','D-O'),('HBQIK','HB-QIK'),('OH-FIN','OH-FIN')]:
+            plane = dict(flight=flight,hex='A00001')
+            row = lookup(None,plane)
+            self.assertEqual(row.get('flight_id'),prefix)
+            self.assertEqual((row['type'],row['registration']),('',''))
+            self.assertEqual(enrich_snapshot(None,{'aircraft':[plane]})['aircraft'],[plane])
+        self.assertEqual(lookup(None,dict(r='D-OABC'))['flight_id'],'D-O')
+        self.assertEqual(lookup(None,dict(flight='DOABC',category='B2'))['flight_id'],'D-O')
+        self.assertEqual(lookup(None,dict(flight='HBAL11',t='BALL'))['family'],'Balloon')
+        self.assertNotIn('family',lookup(None,dict(flight='TEST',category='B2')))
 
     def test_local_type_families_require_no_import(self):
         for path in (None, self.db):
@@ -267,7 +307,8 @@ class StandingDataTests(unittest.TestCase):
         with urlopen(endpoint+'abcdef') as response:
             self.assertEqual(json.load(response)['status'], 'disabled')
         original = json.dumps({'aircraft': [{'hex': 'abcdef', 'flight': 'XYZ1'},
-                                             {'hex': '3472CA', 'flight': 'CNA10'}]})
+                                             {'hex': '3472CA', 'flight': 'CNA10'},
+                                             {'hex': 'A00001', 'flight': 'RCH123'}]})
         path.write_text(original)
         with urlopen(endpoint+'3472CA') as response:
             data = json.load(response)
@@ -296,10 +337,15 @@ class StandingDataTests(unittest.TestCase):
         with urlopen(base+'aircraft-types.json') as response:
             self.assertEqual(response.headers.get_content_type(), 'application/json')
             self.assertTrue(any(row['codes'] == 'P06T' for row in json.load(response)))
-        for key in ['intelligence.mjs', 'LICENSE', 'THIRD_PARTY_NOTICES.md']:
+        with urlopen(base+'flight-ids.json') as response:
+            self.assertEqual(response.headers.get_content_type(), 'application/json')
+            self.assertIn('HBAL', {r['id'] for r in json.load(response)['entries']})
+        for key in ['flight-ids.mjs', 'intelligence.mjs', 'LICENSE', 'THIRD_PARTY_NOTICES.md']:
             with urlopen(base+key) as response:
                 self.assertTrue(response.read())
         self.db.write_bytes(b'bad cache')
+        with urlopen(endpoint+'A00001') as response:
+            self.assertEqual(json.load(response)['flight_id'], 'RCH')
         with urlopen(endpoint+'3472CA') as response:
             self.assertEqual(json.load(response)['type'], 'P208')
         with urlopen(base+'api/aircraft') as response:

@@ -9,7 +9,7 @@ export class SelectionLookup {
   }
   reset(){this.current=null}
   read(a, now=Date.now()){
-    const key=JSON.stringify([a.hex,a.flight,a.t,a.r]);
+    const key=JSON.stringify([a.hex,a.flight,a.t,a.r,a.desc,a.model,a.category]);
     if(this.current?.key===key && this.current.until>now)return this.current.value;
     const slot={key,until:Infinity,value:{status:'loading'}};
     this.current=slot;

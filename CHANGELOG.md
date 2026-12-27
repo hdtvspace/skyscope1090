@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0 — Flight ID guide
+
+- Search 43 local military, drone and balloon references from the aircraft list. Open a matching reference from the aircraft card or explore three synthetic examples in Demo.
+- Separate published designators, radio names and historical registrations from unverified community reports. Remove the drone assumptions for RFR and NATO and suppress conflicting hints.
+- Expand the aircraft catalog with heavy transports, tankers, bombers, unmanned aircraft and balloons. Add distinct silhouettes for heavy airlifters, the B-2, B-52, MQ-25 and upright balloons.
+
 ## 0.10.2 — Receiver antenna and service diagnostics
 
 - Mark the receiver with a high-contrast antenna on the live and coverage maps. Use the antenna button to return to the receiver.

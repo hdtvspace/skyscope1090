@@ -1,3 +1,4 @@
+import {setupFlightIDs} from './flight-ids.mjs';
 import {WeatherCenter} from './weather.mjs';
 import {AIRCRAFT_DATA_CREDITS,aircraftFamily,isGroundStation,finite,coord,normalize,stats,units,converted,sortAircraft,clamp,ADSB_COLORS,automaticAdsbColor,resolveAdsbColor,MLAT_COLORS,automaticMlatColor,resolveMlatColor,ALTITUDE_BANDS,markerProfile,iconScale,trafficMatches} from './core.mjs';
 import {vectorBase,vectorStyle,safeStyleURL,OFM_STYLES} from './vector.mjs';
@@ -147,13 +148,14 @@ function expandCard(expanded){
   b.setAttribute('aria-expanded',String(expanded));
   b.setAttribute('aria-label',(expanded?'Collapse':'Expand')+' aircraft details');
 }
+const showFlightID=setupFlightIDs();
 function renderDetail(){
   const el=$('selectedCard'),a=planes.find(x=>x.hex===selection);
   if(!a){
     el.hidden=true;detailKey=null;displayedInfo=null;lookupSelection.reset();map.setLeg(null);
     return;
   }
-  const key=JSON.stringify([isDemo,a.hex,a.flight,a.t,a.r]);
+  const key=JSON.stringify([isDemo,a.hex,a.flight,a.t,a.r,a.desc,a.model,a.category]);
   if(key!==detailKey){
     detailKey=key;displayedInfo=null;expandCard(true);$('moreFlight').open=false;
     el.hidden=false;el.scrollTop=0;
@@ -174,14 +176,15 @@ function renderDetail(){
     const type=ground?'GROUND':a.t||data.type;
     txt('selectedType',type);$('selectedType').hidden=!type;
     txt('selectedAirline',ground?'Gran Canaria':data.club||route?.airline||data.operator||'');
-    const warning=data.identity_warning||data.callsign_hint||(data.conflict?'Conflicting aircraft record · using decoder identity':'');
+    showFlightID(data.flight_id);
+    const warning=data.identity_warning||(!data.flight_id&&data.callsign_hint)||(data.conflict?'Conflicting aircraft record · using decoder identity':'');
     txt('selectionConflict',warning);
     $('selectionConflict').hidden=!warning;
     $('aircraftCredit').hidden=standalone||ground;
     $('historyAircraft').hidden=standalone||ground||isDemo;
     $('historyAircraft').href='history.html?hex='+encodeURIComponent(a.hex);
     const source=data.updated?'VRS · CC0'+(data.extra?' + OurAirports':'')+' · imported '+new Date(data.updated*1000).toISOString().slice(0,10):'Decoder';
-    const credits=[data.reference||data.identity_warning||data.callsign_hint?'Local reference supplement':'',data.mictronics?'Mictronics · ODC-By 1.0 · imported '+new Date(data.mictronics_updated*1000).toISOString().slice(0,10):'',data.updated?source:''].filter(Boolean);
+    const credits=[data.reference||data.identity_warning||data.flight_id||data.callsign_hint?'Local reference supplement':'',data.mictronics?'Mictronics · ODC-By 1.0 · imported '+new Date(data.mictronics_updated*1000).toISOString().slice(0,10):'',data.updated?source:''].filter(Boolean);
     txt('aircraftSource',isDemo?'Synthetic example':credits.join(' · ')||'Decoder');
   }
   const modelName=aircraftName(a,data);
@@ -322,7 +325,7 @@ $('fullScreen').onclick=async()=>{
   }catch{}
   setKiosk(!document.body.classList.contains('kiosk'));
 };
-document.addEventListener('keydown',e=>{if(e.key!=='Escape'||$('settings').open||$('wxDialog').open)return;
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||$('settings').open||$('wxDialog').open||$('flightIDs').open)return;
   if(document.body.classList.contains('kiosk'))setKiosk(false);
   else if(selection)clearSelection()});
 for(const id of ['filterType','minAlt','maxAlt','maxDist'])$(id).addEventListener('input',filterAdvanced);

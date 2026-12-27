@@ -21,24 +21,50 @@ with (Path(__file__).resolve().parent / 'web' / 'aircraft-types.json').open(enco
 # A tracking label on a disputed transponder is not a verified registration.
 # Do not propagate this association into history, watch lists or type statistics.
 DISPUTED = {'3D55A8': 'D-FERO'}
-CALLSIGN_HINTS = {
-    'FORTE': ('RQ-4 Global Hawk', ('Q4', 'RQ4')),
-    'MAGMA': ('RQ-4D Phoenix', ('Q4', 'RQ4', 'RQ4D')),
-    'NATO': ('RQ-4D Phoenix', ('Q4', 'RQ4', 'RQ4D')),
-    **{prefix: ('MQ-9 Reaper', ('Q9', 'MQ9')) for prefix in ('TROY', 'RFR', 'COMET', 'PHONX')},
-}
+# Static reference only. Never feed an ID match into resolve_identity or enrichment.
+with (Path(__file__).resolve().parent / 'web' / 'flight-ids.json').open(encoding='utf-8') as stream:
+    FLIGHT_IDS = json.load(stream)
+
+ID_RULES = [(re.compile(re.escape(row['id']).replace(r'\-', '-?') +
+                        FLIGHT_IDS['patterns'][row['match']]), row)
+            for row in FLIGHT_IDS['entries']]
 
 
-def callsign_hint(flight, typ, description):
-    """Community hints with strict boundaries. Never assign a type or operator."""
-    match = re.fullmatch(r'([A-Z]+)[0-9]{0,4}', flight)
-    entry = CALLSIGN_HINTS.get(match[1]) if match and len(flight) <= 8 else None
-    if not entry or (typ and typ not in entry[1]):
+def flight_id_reference(flight, reg, typ, description, category):
+    """Match the whole ID. Radio names are for reference only."""
+    flight = code(flight)
+    if flight == 'HBAL AERO':
+        flight = 'HBALAERO'
+    if len(flight) > 8:
         return None
-    # Prefer explicit model evidence, including other members of the Q4/Q9 families.
-    if description and code(description) not in ('UNKNOWN', 'AIRCRAFT TYPE UNKNOWN', 'N/A', typ):
-        return None
-    return 'Shared callsign · possible ' + entry[0] + '. Aircraft identity unconfirmed.'
+    # Some decoders supply a balloon registration without a flight ID.
+    value = flight or reg
+    for pattern, row in ID_RULES:
+        if not pattern.fullmatch(value):
+            continue
+        if typ and row.get('types') and typ not in row['types']:
+            return None
+        if row['source'] in ('de', 'fi', 'ch'):
+            if reg and not pattern.fullmatch(reg):
+                return None
+            # A bare word like DOVER is too weak to imply a D-O registration.
+            if row['id'] == 'D-O' and '-' not in value and not reg and typ != 'BALL' and category != 'B2':
+                return None
+        elif not flight or flight == reg.replace('-', ''):
+            return None
+        if row['group'] == 'Balloons':
+            if category not in ('', 'A0', 'B0', 'B2', 'C0') and typ != 'BALL':
+                return None
+            if description and not typ and not re.search(r'\b(BALL|BALLOON|UNKNOWN|UNKN|N/A)\b', description, re.I):
+                return None
+        elif row['group'] == 'Drones':
+            if not typ and category not in ('', 'A0', 'B0', 'B6', 'C0'):
+                return None
+            if row['source'] == 'reported' and (reg or code(description) not in
+                    ('', 'UNKNOWN', 'AIRCRAFT TYPE UNKNOWN', 'N/A', typ)):
+                return None
+        return row
+    return None
 
 
 # Community-reported individual airframes. Exact ICAO24 only (never a callsign).
@@ -257,10 +283,13 @@ def lookup(path, plane, *, secondary_path=None):
             route = {'status': 'general-aviation'}
         else:
             route = route_info(db, flight, reg) if db else {'status': 'unknown'}
-            if not mismatch and not reg and route['status'] == 'unknown' and not route.get('airline'):
-                hint = callsign_hint(flight, typ, plane.get('desc') or plane.get('model') or aircraft.get('model'))
-                if hint:
-                    data['callsign_hint'] = hint
+            if not mismatch and route['status'] == 'unknown':
+                description = plane.get('desc') or plane.get('model') or aircraft.get('model')
+                entry = flight_id_reference(flight, reg, typ, code(description), code(plane.get('category')))
+                if entry and not ((route.get('airline') or aircraft.get('airline')) and entry['source'] != 'faa'):
+                    data['flight_id'] = entry['id']
+                    if entry['source'] == 'reported':
+                        data['callsign_hint'] = entry['label'] + ' · Unverified callsign match.'
         data.update(type=typ, registration=reg, maker=maker, model=model, year=year,
                     engines=engines, engine=engine_name, route=route)
         if db and aircraft.get('airline'):

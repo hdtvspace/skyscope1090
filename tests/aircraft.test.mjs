@@ -137,3 +137,20 @@ test('the U-2 family has a dedicated long-wing profile independent of the callsi
   assert.notEqual(markerProfile({flight:'U21234',alt_baro:69000}).shape,'dragonLady');
   assert.notEqual(markerProfile({t:'TR1'}).shape,'dragonLady');
 });
+
+test('only an explicit BALL type gets an upright balloon including without a track',()=>{
+  const profile=markerProfile({t:'BALL'});
+  assert.equal(profile.shape,'balloon');
+  for(const heading of [undefined,0,180]){
+    const drawing=record(profile,heading);
+    assert.deepEqual(drawing.rotations,[]);
+    assert.equal(drawing.paths.length,2);
+  }
+  assert.equal(markerProfile({flight:'HBAL042'}).kind,'unknown');
+  assert.equal(markerProfile({flight:'HBAL042',category:'B2'}).shape,'dot');
+  assert.equal(markerProfile({t:'B2'}).shape,'flyingWing');
+  assert.equal(markerProfile({t:'C17'}).shape,'airlift');
+  assert.ok(markerProfile({t:'C5M'}).size>markerProfile({t:'C17'}).size);
+  assert.equal(markerProfile({t:'Q25'}).kind,'uas');
+  assert.notEqual(markerProfile({flight:'RCH042'}).shape,'airlift');
+});

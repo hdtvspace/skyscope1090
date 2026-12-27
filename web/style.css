@@ -166,3 +166,32 @@ body.kiosk .map{height:100%;min-height:0}
 @media(max-width:1150px){.topbar,.headbuttons{flex-wrap:wrap}.topbar .station>div{min-width:0}}
 .topbar .headbuttons{flex-wrap:wrap}
 .nav-button.has-alert{border-color:var(--mlat);color:var(--mlat)}
+
+/* Searchable offline flight ID guide and the selected aircraft's reference. */
+.traffic-actions,.id-tools,.id-footer{display:flex;align-items:center;gap:8px}
+.traffic-actions{flex-wrap:wrap}
+#flightIDs{width:min(610px,calc(100vw - 24px))}
+#flightIDs[open]{display:flex;flex-direction:column;max-height:88dvh}
+#flightIDs .settings-head{padding:14px 16px}
+#flightIDs h2{font-size:1.28rem}
+.id-tools{padding:12px 16px;border-bottom:1px solid var(--border)}
+.id-tools input{min-width:0;flex:1;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:9px}
+.id-tools select{padding:8px}
+#idResults{padding:0 16px;margin:0;overflow:auto;overscroll-behavior:contain;min-height:0;height:min(430px,54vh)}
+#idResults li{display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:10px;padding:12px 0;overflow-wrap:anywhere}
+#idResults li+li{border-top:1px solid var(--border)}
+#idResults li:only-child:not(:has(div)){display:block;color:var(--muted)}
+#idResults b{font-variant-numeric:tabular-nums;letter-spacing:.03em;color:var(--accent)}
+#idResults small{display:block;color:var(--muted);font-size:.84rem;margin-top:3px;line-height:1.45}
+.id-footer{padding:12px 16px;border-top:1px solid var(--border);font-size:.86rem;color:var(--muted);line-height:1.45}
+.id-footer a{color:var(--accent);white-space:nowrap}
+#idMatch{margin-top:5px;text-align:left;white-space:normal;background:var(--panel2);padding:8px 10px;font-size:.95rem;overflow-wrap:anywhere}
+#idMatch small{display:block;color:var(--accent);margin-bottom:3px;font-size:.8rem}
+#idMatch[hidden]{display:none}
+@media(max-width:480px){
+  #idResults li{grid-template-columns:minmax(0,1fr);gap:4px}
+  #idResults li>div:first-child{display:flex;align-items:baseline;gap:8px}
+  .id-tools,.id-footer{flex-wrap:wrap}
+  .id-tools input{min-width:140px}
+  .traffic-actions button{padding:6px 8px;font-size:.85rem}
+}

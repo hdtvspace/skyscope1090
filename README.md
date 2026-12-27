@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.10.2.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.11.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -94,6 +94,7 @@ Open the new port in your browser. The previous installation can be updated even
 
 ## Features
 
+- [Flight ID guide](#flight-id-guide) for military callsigns, drones and balloons. Search by ID or radio name even when the receiver is offline.
 - [Weather Center](#weather-center) in Airspace with regional observations, selectable airport reports, wind, radar, warnings and a receiver history comparison.
 
 - [Aircraft Intelligence](#aircraft-intelligence) in Airspace. Select a symbol or row to inspect the aircraft, a possible route and estimates calculated locally. Try **DEMO03** for a direct flight or **DEMO01** for an itinerary with stops.
@@ -507,7 +508,7 @@ The local display includes AT75 (ATR 72-500), AT76 (ATR 72-600), E295 (Embraer E
 
 The exact identifier `7777XCAN` (callsign or registration, ignoring case and surrounding whitespace) identifies a fixed ADS-B transmitter on Gran Canaria. It has an upright radio mast, receiver details and no flight route. It remains selectable in the target list and on the map when a position is available. New aircraft totals, trails and coverage samples exclude this station. Existing aggregate history is preserved.
 
-### Aircraft families and variants (v0.10.1)
+### Aircraft families and variants
 
 The [local aircraft catalog](web/aircraft-types.json) supplements VRS and Mictronics with shared labels, categories and map profiles for live traffic and replay. It works before the first database download and survives daily cache rebuilds. Search the aircraft list by family name or code. A family entry helps display a known type. It cannot identify an unknown ICAO24 address by itself.
 
@@ -523,11 +524,27 @@ The [local aircraft catalog](web/aircraft-types.json) supplements VRS and Mictro
 | `MG29`, `MG31`, `SU24`, `SU25`, `SU27`, `SU57` | MiG-29/35, MiG-31 and Sukhoi families. Su-30 shares SU27. No unverified Su-54 code is assigned. |
 | `T22M`, `TU95`, `T160` | Tupolev Tu-22M, Tu-95 / Tu-142 and Tu-160. `TU22` is a separate designator. |
 | `AN2`, `AN12`, `AN22`, `AN24`, `AN26`, `AN32`, `AN72`, `A124`, `A225` and others | Antonov families from the An-2 to heavy transports. Inclusion of a historical model does not imply active service. |
-| `Q4`, `Q9` | Uncrewed aircraft families including RQ-4 Global Hawk, RQ-4D Phoenix, MQ-4 Triton, MQ-9 Reaper and Guardian. |
+| `C5`, `C5M`, `C17`, `IL76`, `C27J`, `C295` | Galaxy, Super Galaxy, Globemaster III, Il-76 / Il-78, Spartan and C295. |
+| `K35R`, `K35E`, `R135`, `C135`, `E6` | KC-135, RC-135 / TC-135, C-135 and E-6 Mercury. |
+| `B1`, `B2`, `B52` | Lancer, Spirit and Stratofortress. The aircraft type field and ADS-B emitter category are separate fields. |
+| `Q1`, `Q4`, `Q9`, `Q25` | Predator, Global Hawk, Phoenix, Triton, Reaper, Guardian and Stingray families. |
+| `BALL` | The balloon icon stays upright, even when track is missing. Emitter category B2 alone is too broad to select this icon. |
 
 The catalog also recognizes selected decoder spellings such as `C130J`, `RQ4D` and `MQ9`. These aliases are for display. Type filters, CSV and exact-match Health rules use the received or locally resolved code.
 
-**Callsign hints** · Community-reported patterns include FORTE, MAGMA, NATO, TROY, RFR, COMET and PHONX. A matching prefix with an optional numeric suffix can show a tentative note on the aircraft card. These callsigns are reused. Existing model, registration and airline evidence takes precedence. A hint never sets the type, registration, operator, route, base or icon, and cannot trigger an aircraft-type alert. An explicitly configured favorite callsign can still match the received callsign.
+### Flight ID guide
+
+Open **Aircraft → Flight IDs** next to **CSV**. Search by ID, name or radio name, or choose **Military**, **Drones** or **Balloons**. The [local guide](web/flight-ids.json) ships with SkyScope and needs no API key or extra download. You can browse all 43 entries without receiving a matching signal.
+
+| Group | Examples | How to read a match |
+| --- | --- | --- |
+| Military (31) | `RCH` (REACH), `RRR` (ASCOT), `GAF`, `AME`, `QID`, `MMF` | The guide distinguishes three-letter designators from spoken radio names. `RFR` is a general Royal Air Force prefix. `NATO` is ambiguous. Neither identifies a drone. |
+| Drones (7) | `MAG` (MAGMA), `NOU`, `FORTE`, `MAGMA`, `TROY`, `COMET`, `PHONX` | `MAG` and `NOU` are published designators. The five longer patterns are community reports and appear as **Unverified**. |
+| Balloons (5) | `HBAL` followed by digits, `HBAL AERO`, `D-O…`, `OH-FIN`, `HB-QIK` | These include a reported high-altitude series, a flight-planning example, a German registration format and two historical registrations. The guide lists historical examples such as `HBAL01` and `HBAL356`. |
+
+Select a target on the map or in the list. When a reference applies, open it from **Aircraft Intelligence** to see its source and format. Try the synthetic **Demo** targets `RCH042`, `FORTE42` and `HBAL042`. The demo provides their type codes separately.
+
+The guide accepts partial searches. Live checks use the whole ID and require digits after callsign prefixes. Existing route matches, disputed identities and conflicting type evidence can suppress a hint. Callsigns are reused. A reference never sets the type, registration, operator, route, base or icon, and cannot trigger an aircraft-type alert. An explicitly configured favorite callsign can still match the received callsign. See [sources and limitations](THIRD_PARTY_NOTICES.md).
 
 ### Reading the symbols
 
@@ -654,6 +671,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.11.0** · [Flight ID guide](#flight-id-guide) and additional aircraft silhouettes.
 - **Shipped in 0.10.0** · [Receiver Health Center & Smart Alerts](#receiver-health-center--smart-alerts).
 - Verify against real readsb and dump1090-fa installations (including RTL-SDR, Airspy and non-local input).
 - Test all map providers with valid, restricted keys and real network access; improve attribution handling for imagery-specific coverage.

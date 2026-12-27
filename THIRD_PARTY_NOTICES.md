@@ -112,7 +112,20 @@ catalogue, analytics provider or additional runtime library is used.
   lists the shared U2 designator. Variant references include the
   [U.S. Air Force U-2S and TU-2S fact sheet](https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104560/u-2stu-2s/)
   and [NASA ER-2 aircraft description](https://www.nasa.gov/aeronautics/er-2-aircraft/).
-  Callsign patterns are unverified community suggestions. No live military tracking feed is used.
+  The balloon type `BALL` follows [ICAO Doc 8643 special designators](https://www.icao.int/operational-safety/doc-8643-aircraft-type-designators/special-designators).
+- The offline [Flight ID guide](web/flight-ids.json) lists selected designators and radio names
+  checked against [FAA JO 7340.2, Chapter 3, Section 3](https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html).
+  SkyScope supplies its own labels, groupings and matching rules. The numeric suffix rules are
+  conservative display checks. The `NATO` label is shared. The `FORTE`, `MAGMA`, `TROY`,
+  `COMET` and `PHONX` patterns are unverified community suggestions. The separate `MAG`
+  designator uses the radio name MAGMA. No live third-party tracking feed is used for this guide.
+- Balloon references include the [EUROCONTROL planning example, p. 5](https://www.public.nm.eurocontrol.int/STATIC/docs/pdf/ON-25-075.pdf#page=5)
+  and historical FlightAware community reports for [HBAL01 and HBAL03](https://discussions.flightaware.com/t/seven-balloons/67516),
+  [HBAL356](https://discussions.flightaware.com/t/hbal356/18357) and [HBAL527](https://discussions.flightaware.com/t/hbal-balloons/76786).
+  The German registration format follows the [Bundesnetzagentur aviation callsign plan](https://www.bundesnetzagentur.de/SharedDocs/Downloads/DE/Sachgebiete/Telekommunikation/Unternehmen_Institutionen/Frequenzen/SpezielleAnwendungen/Terrestrisch/Flugfunk/NummernplanRufzeichenFlugfunk_pdf.pdf?__blob=publicationFile&v=2#page=1).
+  Historical registrations are documented by the [Finnish Aviation Museum (OH-FIN)](https://ilmailumuseo.fi/en/pallo/)
+  and [Swiss safety investigation report (HB-QIK), p. 16](https://www.sust-stsb.admin.ch/media/publications/aviation/reports/AV_20120915_01/1330-de.pdf#page=16).
+  These examples establish no current assignment. The guide includes no flight tracks or third-party images.
 - The additional D-EIIH reference uses the [Itzehoer Luftsportverein aircraft page](https://fliegen-itzehoe.de/der-ilv/motorflug/)
   and [club airfield website](https://fliegen-itzehoe.de/). The individual ICAO24
   match was checked against the public [D-EIIH record](https://www.flightradar24.com/data/aircraft/d-eiih).

@@ -140,6 +140,19 @@ const silhouettes=Object.freeze({
     [8,-34,10,-29,10,-17],[10,9],[15,12],[15,23],[10,24],[9,34,0,34]),
   // A non-directional cue for a rotorcraft reporting no track or heading.
   rotor:'M-40 0A40 40 0 1 1 40 0A40 40 0 1 1 -40 0Z M-35 0A35 35 0 1 0 35 0A35 35 0 1 0 -35 0Z'+rotor(0,38,4,28,8)+'M-12 0A12 12 0 1 1 12 0A12 12 0 1 1 -12 0Z',
+  // Four high-mounted engines, swept wings and a broad T-tail.
+  airlift:outline(-49,[6,-49,8,-39,8,-33],[8,-13],[13,-11],[13,-18],[20,-18],[20,-8],
+    [28,-4],[28,-11],[34,-11],[34,-1],[49,8],[50,3],[50,14],[9,4],[8,19],
+    [4,34],[20,42],[20,47],[3,44],[0,50]),
+  flyingWing:outline(-23,[50,16],[31,8],[24,14],[14,9],[7,15],[0,10]),
+  stratofortress:outline(-45,[4,-44,4,-35],[4,-17],[13,-13],[13,-20],[21,-20],[21,-9],
+    [29,-5],[29,-12],[37,-12],[37,0],[50,8],[50,13],[4,-5],[3,31],
+    [16,39],[16,44],[3,40],[0,46]),
+  stingray:outline(-33,[5,-31,7,-18],[8,-7],[50,7],[49,12],[7,6],[5,18],[16,28],
+    [16,32],[3,26],[0,29]),
+  // Upright envelope, neck and basket. A balloon's drift is not its heading.
+  balloon:outline(-49,[21,-49,35,-34,35,-15],[35,4,19,14,12,26],[10,30],[0,30])
+    +'M-10 34H10L8 49H-8Z',
   // Fixed transmitter with a braced tower and two pairs of radio waves.
   mast:'M-24 47L-5 -9H5L24 47H13L10 36H-10L-13 47Z M-7 27H7L0 5Z'
     +'M-10 -15A10 10 0 1 1 10 -15A10 10 0 1 1 -10 -15Z'
@@ -155,6 +168,7 @@ const intakes=(x,y)=>'M'+(x-3)+' '+y+'h6v2h-6Z M'+(-x-3)+' '+y+'h6v2h-6Z';
 const cabin='M-9 -22Q-6 -30 0 -30T9 -22L8 -19L0 -22L-8 -19Z';
 const hub=y=>'M-5 '+y+'a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z';
 const details={
+  balloon:'M-5 -43Q-28 -18 -6 22L-11 20Q-37 -16 -12 -42Z M5 -43Q28 -18 6 22L11 20Q37 -16 12 -42Z',
   dragonLady:'M-2 -23Q0 -27 2 -23L2 -18L-2 -18Z',
   awacs:cockpit+'M-14 14A14 14 0 1 1 14 14A14 14 0 1 1 -14 14Z',
   sixJet:cockpit+intakes(17,-22)+intakes(28,-18)+intakes(39,-14),
@@ -191,7 +205,8 @@ export function symbolOutline(fill){
 // surrounding canvas state (position, selection, stale opacity, restore).
 export function drawSymbol(ctx,profile,size,fill,heading){
   const direction=Number.isFinite(heading);
-  const shape=direction||profile.shape==='vehicle'||profile.shape==='mast'?profile.shape:
+  const upright=profile.shape==='mast'||profile.shape==='balloon';
+  const shape=direction||profile.shape==='vehicle'||upright?profile.shape:
     profile.kind==='rotorcraft'?'rotor':'dot';
   const ink=symbolOutline(fill);
   ctx.strokeStyle=ink;
@@ -206,14 +221,14 @@ export function drawSymbol(ctx,profile,size,fill,heading){
     return;
   }
   const {body,detail}=pathsFor(shape);
-  if(direction&&shape!=='mast')ctx.rotate(heading*Math.PI/180);
+  if(direction&&!upright)ctx.rotate(heading*Math.PI/180);
   const scale=size/100;
   ctx.scale(scale,scale);
   // Stroke behind the body: the border has a fixed CSS width at every zoom.
   ctx.lineWidth=(size>=26?2.4:2)/scale;
   ctx.stroke(body);
   ctx.fill(body);
-  if(detail&&(size>=29||profile.kind==='rotorcraft'||profile.shape==='vehicle')){
+  if(detail&&(size>=29||shape==='balloon'||profile.kind==='rotorcraft'||profile.shape==='vehicle')){
     ctx.fillStyle=ink;
     ctx.fill(detail);
   }
