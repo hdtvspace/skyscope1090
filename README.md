@@ -460,6 +460,7 @@ The [local aircraft catalog](web/aircraft-types.json) supplements VRS and Mictro
 | --- | --- |
 | `P06T`, `DA62`, `P28A` | Tecnam P2006T, Diamond DA62 and the Piper PA-28 family. The Archer LX needs an explicit model match because Warrior and other Archer variants share P28A. |
 | `A400`, `C130`, `C30J`, `A332` | Airbus A400M, Hercules and Super Hercules. A332 includes commercial A330s. The card identifies the A330 MRTT only with tanker model evidence. |
+| `U2` | Lockheed U-2 Dragon Lady and ER-2 share the type code. An explicit U-2S, U-2R, TU-2S or ER-2 record refines the label. The long-wing symbol is independent of callsign and altitude. |
 | `P8`, `E3CF`, `E3TF` | Boeing P-8 Poseidon and E-3 Sentry (AWACS). Explicit P-8A details take precedence. |
 | `RFAL`, `EUFI`, `SB39`, `MIR2`, `TOR` | Rafale, Eurofighter Typhoon, JAS 39 Gripen, Mirage 2000 and Tornado. |
 | `F4`, `F5`, `F16`, `F18H`, `F18S`, `F22`, `F35` | Phantom II, F-5, Fighting Falcon, Hornet, Super Hornet / Growler, Raptor and Lightning II. Specific records can identify F-4E, F-5M or EF-18A/B/M. |

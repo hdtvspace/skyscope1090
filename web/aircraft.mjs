@@ -73,6 +73,11 @@ const silhouettes=Object.freeze({
     [20,-12],[25,-10],[25,-18],[31,-18],[31,-8],[36,-6],[36,-14],[42,-14],
     [42,-4],[50,-1],[50,5],[10,1],[6,28],[20,31],[20,25],[24,25],[24,44],
     [20,44],[20,39],[4,40],[0,45]),
+  // U-2 family: long tapered wings with underwing pods and a conventional tail.
+  dragonLady:outline(-30,[3,-30,3.8,-24,3.8,-18],[5,-15],[5,-11],[20,-10],
+    [20,-14],[20,-17,24,-17,24,-14],[24,-9.6],[49,-7],[50,-6,50,-3],
+    [24,-2],[23.5,1.5],[21,1.5],[20,-2],[5,-1],[3,12],[2,21],
+    [13,25],[13,28],[2,26],[0,30]),
   // High aspect ratio wing, rear engine / pusher and angled tail surfaces.
   globalHawk:outline(-25,[4,-25,6,-20,6,-11],[49,-6],[50,-2],[6,-4],[5,9],
     [16,19],[15,23],[3,17],[0,20]),
@@ -150,6 +155,7 @@ const intakes=(x,y)=>'M'+(x-3)+' '+y+'h6v2h-6Z M'+(-x-3)+' '+y+'h6v2h-6Z';
 const cabin='M-9 -22Q-6 -30 0 -30T9 -22L8 -19L0 -22L-8 -19Z';
 const hub=y=>'M-5 '+y+'a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z';
 const details={
+  dragonLady:'M-2 -23Q0 -27 2 -23L2 -18L-2 -18Z',
   awacs:cockpit+'M-14 14A14 14 0 1 1 14 14A14 14 0 1 1 -14 14Z',
   sixJet:cockpit+intakes(17,-22)+intakes(28,-18)+intakes(39,-14),
   prop:'M-5 -26H5V-21H-5Z',twinProp:'M-5 -22L0 -25L5 -22V-18H-5Z',

@@ -11,6 +11,11 @@
   {"codes":"C30J C130J","name":"Lockheed Martin C-130J Super Hercules family","profile":"transport","role":"Military transport"},
   {"codes":"A332","name":"Airbus A330 family","profile":"widebody","role":""},
   {"codes":"P8 P8A","name":"Boeing P-8 Poseidon","profile":"winglet","role":"Maritime patrol"},
+  {"codes":"U2","name":"Lockheed U-2 Dragon Lady / ER-2 family","profile":"dragonLady","role":"High-altitude aircraft"},
+  {"codes":"U2S","name":"Lockheed U-2S Dragon Lady","profile":"dragonLady","role":"High-altitude reconnaissance"},
+  {"codes":"U2R","name":"Lockheed U-2R Dragon Lady","profile":"dragonLady","role":"High-altitude reconnaissance"},
+  {"codes":"TU2S","name":"Lockheed TU-2S Dragon Lady","profile":"dragonLady","role":"High-altitude trainer"},
+  {"codes":"ER2","name":"Lockheed ER-2","profile":"dragonLady","role":"High-altitude research"},
   {"codes":"E3 E3CF E3TF","name":"Boeing E-3 Sentry (AWACS)","profile":"awacs","role":"Airborne early warning"},
 
   {"codes":"RFAL","name":"Dassault Rafale","profile":"canard","role":"Fighter"},

@@ -46,6 +46,7 @@ const markerProfiles = Object.freeze(Object.fromEntries([
   ['stealth',24,'stealth'], ['trainer',20,'trainer'], ['attack',22,'attack'],
   ['swingWing',24,'swingWing'], ['bomber',33,'swingWing'], ['awacs',34,'awacs'],
   ['heavyProp',37,'transport'], ['sixJet',41,'sixJet'],
+  ['dragonLady',32,'dragonLady'],
   ['globalHawk',30,'globalHawk','uas'], ['reaper',24,'reaper','uas'],
   ['highPerformance',21,'generic'], ['rotorcraft',26,'helicopter'],
   ['lightRotor',23,'lightRotor','rotorcraft'], ['heavyRotor',30,'heavyRotor','rotorcraft'],

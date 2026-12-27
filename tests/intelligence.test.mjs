@@ -186,3 +186,13 @@ test('confirmed variants can refine a family, never a different aircraft',()=>{
     assert.notEqual(aircraftName({t,flight:desc}),expected);
   }
 });
+
+test('U2 covers both Dragon Lady and ER-2, with no operator inferred',()=>{
+  assert.equal(aircraftName({t:'U2'}),'Lockheed U-2 Dragon Lady / ER-2 family');
+  assert.equal(aircraftName({t:'U2',desc:'Lockheed U-2S'}),'Lockheed U-2S Dragon Lady');
+  assert.equal(aircraftName({t:'U2'},{maker:'Lockheed',model:'TU-2S'}),'Lockheed TU-2S Dragon Lady');
+  assert.equal(aircraftName({t:'U2',desc:'U2'},{model:'ER-2'}),'Lockheed ER-2');
+  assert.equal(aircraftName({t:'U2',desc:'U2'}),aircraftName({t:'U2'}));
+  assert.equal(aircraftName({t:'ER2'}),'Lockheed ER-2');
+  assert.equal(aircraftName({flight:'U21234'}),'Aircraft type unknown');
+});

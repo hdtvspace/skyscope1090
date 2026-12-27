@@ -108,6 +108,10 @@ catalogue, analytics provider or additional runtime library is used.
   It includes local display aliases, original labels and original SkyScope vector symbols.
   Additional terminology references include [NATO's RQ-4D Phoenix](https://nisrf.nato.int/home/about-us/nato-rq4d.aspx)
   and [Aero's L-39 Skyfox](https://www.aero.cz/en/aero-to-deliver-four-more-l-39-skyfox-aircraft-for-pilot-training/).
+  The [FAA aircraft characteristics table](https://www.faa.gov/air_traffic/publications/media/aircraft_characteristics.pdf)
+  lists the shared U2 designator. Variant references include the
+  [U.S. Air Force U-2S and TU-2S fact sheet](https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104560/u-2stu-2s/)
+  and [NASA ER-2 aircraft description](https://www.nasa.gov/aeronautics/er-2-aircraft/).
   Callsign patterns are unverified community suggestions. No live military tracking feed is used.
 - The additional D-EIIH reference uses the [Itzehoer Luftsportverein aircraft page](https://fliegen-itzehoe.de/der-ilv/motorflug/)
   and [club airfield website](https://fliegen-itzehoe.de/). The individual ICAO24

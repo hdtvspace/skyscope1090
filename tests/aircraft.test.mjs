@@ -128,3 +128,12 @@ test('catalog designators are unique and resolve to drawable vector profiles',as
   assert.equal(markerProfile({t:'E3CF'}).shape,'awacs');
   assert.ok(markerProfile({t:'A225'}).size>markerProfile({t:'A124'}).size);
 });
+
+test('the U-2 family has a dedicated long-wing profile independent of the callsign',()=>{
+  const u2=markerProfile({t:'u2'});
+  assert.equal(u2.shape,'dragonLady');
+  for(const t of ['U2S','U2R','TU2S','ER2'])assert.equal(markerProfile({t}),u2);
+  assert.notEqual(record(u2,90).paths[0],record(markerProfile({t:'Q4'}),90).paths[0]);
+  assert.notEqual(markerProfile({flight:'U21234',alt_baro:69000}).shape,'dragonLady');
+  assert.notEqual(markerProfile({t:'TR1'}).shape,'dragonLady');
+});

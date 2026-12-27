@@ -181,6 +181,8 @@ class StandingDataTests(unittest.TestCase):
         for path in (None, self.db):
             for typ, name in [('P06T','Tecnam P2006T'),('DA62','Diamond DA62'),
                               ('P28A','Piper PA-28 family'), ('EUFI','Eurofighter Typhoon'),
+                              ('U2','Lockheed U-2 Dragon Lady / ER-2 family'),
+                              ('U2S','Lockheed U-2S Dragon Lady'), ('ER2','Lockheed ER-2'),
                               ('FA50','Dassault Falcon 50'), ('RQ4D','Northrop Grumman RQ-4D Phoenix')]:
                 data = lookup(path,{'hex':'A00001','t':typ.lower()})
                 self.assertEqual(data['family'], name)

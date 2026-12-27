@@ -3,6 +3,7 @@
 ## 0.10.1 — Aircraft families and identity checks
 
 - Add an offline catalog for light aircraft, military types, Antonov transports and uncrewed aircraft. Search by family name and use distinct local map silhouettes in live traffic and replay.
+- Give the Lockheed U-2 Dragon Lady and ER-2 a dedicated high-altitude aircraft symbol. Distinguish variants using explicit model data.
 - Recognize the Tecnam P2006T, Diamond DA62 and Piper PA-28 family. Identify the Archer LX and other subvariants from explicit model records.
 - Add the Itzehoe D-EIIH reference and flag the disputed D-FERO address separately. Keep uncertain callsign hints out of type assignments, routes and type-based alerts.
 

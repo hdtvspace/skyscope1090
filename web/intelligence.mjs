@@ -88,6 +88,12 @@ const modelFamilies=new Map(Object.entries({
 function specificModel(type,labels){
   for(const label of labels){
     const value=String(label||'').trim();
+    if(type==='U2'){
+      if(value.toUpperCase()==='U2')continue;
+      if(/\bER[- ]?2\b/i.test(value))return 'Lockheed ER-2';
+      const variant=/\b(T?U)[- ]?2([RS]?)\b/i.exec(value);
+      if(variant)return 'Lockheed '+variant[1].toUpperCase()+'-2'+variant[2].toUpperCase()+' Dragon Lady';
+    }
     if(type==='P28A'&&/\bArcher[\s-]*LX\b/i.test(value))return 'Piper PA-28-181 Archer LX';
     if(type==='A332'&&/\b(?:MRTT|KC[- ]?30A?|KC[- ]?330)\b/i.test(value))return 'Airbus A330 MRTT';
     if(type==='P8A'||(type==='P8'&&/\bP[- ]?8A\b/i.test(value)))return 'Boeing P-8A Poseidon';
