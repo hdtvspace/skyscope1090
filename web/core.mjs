@@ -1,3 +1,4 @@
+import aircraftFamilies from './aircraft-types.json' with {type:'json'};
 // SkyScope 1090 — decoder normalization and geographic utilities (MIT).
 // Identity fields in local data and CSV exports may include these sources.
 export const AIRCRAFT_DATA_CREDITS = 'May contain VRS (CC0) and Mictronics Aircraft Database data (ODC-By 1.0): https://github.com/Mictronics/aircraft-database · https://opendatacommons.org/licenses/by/1-0/';
@@ -41,26 +42,31 @@ const markerProfiles = Object.freeze(Object.fromEntries([
   ['quad',35,'quad','widebody'], ['trijet',33,'trijet','widebody'],
   ['jumbo',37,'jumbo'], ['super',39,'super','jumbo'],
   ['heavy',32,'widebody'], ['large',27,'jet'], ['highVortex',29,'stretch'],
+  ['fighter',23,'fighter'], ['canard',23,'canard'], ['delta',23,'delta'],
+  ['stealth',24,'stealth'], ['trainer',20,'trainer'], ['attack',22,'attack'],
+  ['swingWing',24,'swingWing'], ['bomber',33,'swingWing'], ['awacs',34,'awacs'],
+  ['heavyProp',37,'transport'], ['sixJet',41,'sixJet'],
+  ['globalHawk',30,'globalHawk','uas'], ['reaper',24,'reaper','uas'],
   ['highPerformance',21,'generic'], ['rotorcraft',26,'helicopter'],
   ['lightRotor',23,'lightRotor','rotorcraft'], ['heavyRotor',30,'heavyRotor','rotorcraft'],
   ['fiveRotor',30,'fiveRotor','rotorcraft'], ['tandem',32,'tandem','rotorcraft'], ['glider',23,'glider'],
   ['station',29,'mast'], ['vehicle',16,'vehicle'], ['other',14,'dot'], ['unknown',23,'generic'],
 ].map(([key,size,shape,kind=key])=>[key,Object.freeze({kind,size,shape})])));
 const typeGroups = {
-  light:'C150 C152 C162 C170 C172 C175 C177 C180 C182 C185 C206 C210 C82S PA18 PA24 PA28 PA32 PA38 P28A P28B P28R P28T P32R SR20 SR22 DA20 DA40 DR40 TB10 TB20 RV7 RV8 RV9 BE33 BE35 BE36 M20P M20T P208 PIVI C82R',
-  lightTwin:'BE55 BE58 C310 C340 C402 C404 C414 C421 DA42 DA62 P06T P68 PA30 PA34 PA44 PA31',
+  light:'C150 C152 C162 C170 C175 C177 C180 C182 C185 C206 C210 C82S PA18 PA24 PA28 PA32 PA38 P28B P28R P28T P32R SR20 SR22 DA20 DA40 DR40 TB10 TB20 RV7 RV8 RV9 BE33 BE35 BE36 M20P M20T P208 PIVI C82R',
+  lightTwin:'BE55 BE58 C310 C340 C402 C404 C414 C421 DA42 P68 PA30 PA34 PA44 PA31',
   singleTurbine:'C208 PC12 PC6T P46T TBM7 TBM8 TBM9',
   smallTurbo:'BE9L BE9T BE10 BE20 BE30 B350 B190 C425 C441 P180',
   business:'C25A C25B C25C C510 C525 C550 C551 C560 C56X C650 C680 C68A C700 C750 CL30 CL35 CL60 LJ31 LJ35 LJ40 LJ45 LJ55 LJ60 E50P E55P E545 E550 G150 G200 G280 GLEX GL5T GL7T G450 G500 G550 G600 G650 GLF4 GLF5 GLF6 GLF7 GA5C GA6C F2TH F900 FA7X FA8X PC24',
-  turboprop:'AT43 AT45 AT46 AT72 AT75 AT76 DH8A DH8B DH8C DH8D SF34 SB20 F27 F50 JS31 JS32 JS41 DHC6 D328 AN24 AN26 C295 CN35',
-  transport:'A400 A400M C130 C30J L382 P3',
+  turboprop:'AT43 AT45 AT46 AT72 AT75 AT76 DH8A DH8B DH8C DH8D SF34 SB20 F27 F50 JS31 JS32 JS41 DHC6 D328 C295 CN35',
+  transport:'L382 P3',
   regional:'E170 E175 E190 E195 E290 E295 E75L E75S',
   rearJet:'CRJ1 CRJ2 CRJ7 CRJ9 CRJX E135 E140 E145 J328',
   rearAirliner:'B712 MD81 MD82 MD83 MD87 MD88 MD90 F70 F100 DC91 DC92 DC93 DC94 DC95',
   narrowbody:'A318 A319 A320 A19N A20N BCS1 BCS3 B731 B732 B733 B734 B735 B736',
   winglet:'B737 B738 B739 B37M B38M B39M B3XM',
   stretch:'A321 A21N B752 B753',
-  widebody:'A30B A306 A310 A332 A333 A338 A339 B762 B763 B764 B772 B773 B77L B77W B778 B779',
+  widebody:'A30B A306 A310 A333 A338 A339 B762 B763 B764 B772 B773 B77L B77W B778 B779',
   raked:'A359 A35K B788 B789 B78X',
   quad:'A342 A343 A345 A346 IL86 IL96',
   trijet:'DC10 MD11',
@@ -74,6 +80,18 @@ const typeGroups = {
   glider:'GLID DG1T DG8T ASW2 ASW3 DUOD DISC',
 };
 const typeMarkers = new Map(Object.entries(typeGroups).flatMap(([key,types])=>types.split(' ').map(type=>[type,markerProfiles[key]])));
+// The local catalog augments the upstream model cache. Codes describe airframes,
+// never a callsign, an operator or a route.
+const familyIndex=new Map();
+for(const family of aircraftFamilies){
+  for(const code of family.codes.split(' ')){
+    familyIndex.set(code,Object.freeze(family));
+    typeMarkers.set(code,markerProfiles[family.profile]);
+  }
+}
+export function aircraftFamily(type){
+  return familyIndex.get(String(type??'').trim().toUpperCase());
+}
 const categoryKinds = new Map(Object.entries({
   A1:'light', A2:'small', A3:'large', A4:'highVortex', A5:'heavy',
   A6:'highPerformance', A7:'rotorcraft', B1:'glider', B2:'other',

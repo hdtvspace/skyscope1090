@@ -146,3 +146,43 @@ test('general aviation route explanation stays visible even while bulk data is p
   drawItinerary(container,{status:'disabled',route:{status:'unknown'}});
   assert.equal(container.textContent,'Local route data not configured');
 });
+
+test('shared designators describe families until specific model evidence arrives',()=>{
+  const models=[
+    ['P06T','Tecnam P2006T'],['DA62','Diamond DA62'],['P28A','Piper PA-28 family'],
+    ['A332','Airbus A330 family'],['FA50','Dassault Falcon 50'],['T50','Cessna T-50 Bobcat'],
+    ['RFAL','Dassault Rafale'],['EUFI','Eurofighter Typhoon'],['SB39','Saab JAS 39 Gripen'],
+    ['P8','Boeing P-8 Poseidon'],['E3TF','Boeing E-3 Sentry (AWACS)'],['T22M','Tupolev Tu-22M']
+  ];
+  for(const [t,name] of models){
+    assert.equal(aircraftName({t:t.toLowerCase(),flight:'FORTE10'}),name);
+    assert.equal(aircraftName({t,desc:t}),name);
+    assert.equal(aircraftName({},{type:t,maker:'Other',model:''}),name);
+  }
+  assert.equal(aircraftName({t:'P06T'},{maker:'Tecnam',model:'P-2006T'}),'Tecnam P2006T');
+  assert.equal(aircraftName({t:'DA62'},{maker:'Diamond',model:'DA-62'}),'Diamond DA62');
+  assert.equal(aircraftName({t:'P28A',desc:'PA-28-161 Warrior'}),'PA-28-161 Warrior');
+  assert.equal(aircraftName({t:'A332',flight:'MRTT01'}),'Airbus A330 family');
+  assert.equal(aircraftName({t:'FA50',flight:'FA50PL'}),'Dassault Falcon 50');
+  assert.equal(aircraftName({flight:'FORTE10'}),'Aircraft type unknown');
+  assert.equal(aircraftName({flight:'DEIIH',disputed_label:'D-FERO'}),'Unverified aircraft identity');
+  assert.equal(aircraftName({t:'SU54'}),'SU54');
+});
+
+test('confirmed variants can refine a family, never a different aircraft',()=>{
+  for(const [t,desc,expected] of [
+    ['P28A','PA-28-181 Archer LX','Piper PA-28-181 Archer LX'],
+    ['A332','A-330-MRTT Voyager','Airbus A330 MRTT'],['P8','P-8A','Boeing P-8A Poseidon'],
+    ['Q4','RQ-4D','Northrop Grumman RQ-4D Phoenix'],['Q9','MQ-9 Reaper','General Atomics MQ-9 Reaper'],
+    ['K50','FA-50PL','KAI FA-50PL'],['K50','FA-50GF','KAI FA-50GF'],
+    ['M346','M-346FA','Leonardo M-346FA'],['L39','L-39NG','Aero L-39NG Skyfox'],
+    ['MG29','MiG-35','Mikoyan MiG-35'],['SU27','Su-30','Sukhoi Su-30'],
+    ['F18H','EF-18M','McDonnell Douglas EF-18M Hornet'],['F4','F-4E','McDonnell Douglas F-4E Phantom II'],
+    ['F5','F-5M','Northrop F-5M'],['HAWK','Hawk Mk. 66','BAE Hawk 66'],
+    ['HAWK','Hawk 51','BAE Hawk 51'],['L159','L-159A','Aero L-159A ALCA']
+  ]){
+    assert.equal(aircraftName({t,desc}),expected);
+    assert.equal(aircraftName({t},{model:desc}),expected);
+    assert.notEqual(aircraftName({t,flight:desc}),expected);
+  }
+});

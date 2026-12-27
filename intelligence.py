@@ -1,6 +1,8 @@
 """Read-only, on-device aircraft and callsign lookups. No network access."""
 from contextlib import closing, nullcontext
 from datetime import datetime, timezone
+import json
+from pathlib import Path
 import re
 import sqlite3
 from standing_data import connect_readonly
@@ -11,10 +13,39 @@ def code(value):
     return str(value or '').strip().upper()
 
 
+# Shared with the map and replay. Type designators describe families, never an
+# individual airframe. Keep the supplement separate from replaceable VRS caches.
+with (Path(__file__).resolve().parent / 'web' / 'aircraft-types.json').open(encoding='utf-8') as stream:
+    FAMILIES = {key: row for row in json.load(stream) for key in row['codes'].split()}
+
+# A tracking label on a disputed transponder is not a verified registration.
+# Do not propagate this association into history, watch lists or type statistics.
+DISPUTED = {'3D55A8': 'D-FERO'}
+CALLSIGN_HINTS = {
+    'FORTE': ('RQ-4 Global Hawk', ('Q4', 'RQ4')),
+    'MAGMA': ('RQ-4D Phoenix', ('Q4', 'RQ4', 'RQ4D')),
+    'NATO': ('RQ-4D Phoenix', ('Q4', 'RQ4', 'RQ4D')),
+    **{prefix: ('MQ-9 Reaper', ('Q9', 'MQ9')) for prefix in ('TROY', 'RFR', 'COMET', 'PHONX')},
+}
+
+
+def callsign_hint(flight, typ, description):
+    """Community hints with strict boundaries. Never assign a type or operator."""
+    match = re.fullmatch(r'([A-Z]+)[0-9]{0,4}', flight)
+    entry = CALLSIGN_HINTS.get(match[1]) if match and len(flight) <= 8 else None
+    if not entry or (typ and typ not in entry[1]):
+        return None
+    # Prefer explicit model evidence, including other members of the Q4/Q9 families.
+    if description and code(description) not in ('UNKNOWN', 'AIRCRAFT TYPE UNKNOWN', 'N/A', typ):
+        return None
+    return 'Shared callsign · possible ' + entry[0] + '. Aircraft identity unconfirmed.'
+
+
 # Community-reported individual airframes. Exact ICAO24 only (never a callsign).
 # User-supplied identity details and individually verified address associations.
 # Provenance and maintenance rules: THIRD_PARTY_NOTICES.md.
 REFERENCE = {
+    '3D1A9F': ('D-EIIH', 'C172', 'Reims-Cessna', 'F172M Skyhawk', None, None, '1'),
     '394C6C': ('F-GTDM', 'C206', 'Cessna', 'U206F Stationair', '1974', 'U206-02340', '1'),
     '3472CA': ('EC-NUV', 'P208', 'Tecnam', 'P2008JC MkII', '2021', '1223', '1'),
     '34334A': ('EC-GHS', 'P68', 'Partenavia', 'P.68 Observer', '1985', '329-20/OB', '2'),
@@ -48,6 +79,8 @@ def resolve_identity(db, plane, secondary=None):
     """Decoder first, compatible VRS and local references, then Mictronics gap-fill."""
     ident = code(plane.get('hex'))
     typ, reg = type_code(plane.get('t')), registration(plane.get('r'))
+    if ident in DISPUTED:
+        return typ, reg, {}, False, True
     if not re.fullmatch('[A-F0-9]{6}', ident):
         return typ, reg, {}, False, False
     row = db.execute('SELECT * FROM aircraft WHERE hex=?', (ident,)).fetchone() if db else None
@@ -63,7 +96,7 @@ def resolve_identity(db, plane, secondary=None):
             aircraft['identity_reference'] = not (typ and reg)
             # Do not mix the serial or model of a different receiver target.
             for field, value in fallback.items():
-                if not aircraft.get(field):
+                if value and not aircraft.get(field):
                     aircraft[field] = value
                     reference = True
             typ, reg = typ or fallback['type'], reg or fallback['reg']
@@ -95,6 +128,9 @@ def enrich_snapshot(path, snapshot):
     def enrich(db, secondary):
         result = []
         for plane in planes:
+            if isinstance(plane, dict) and code(plane.get('hex')) in DISPUTED:
+                result.append(dict(plane, disputed_label=DISPUTED[code(plane['hex'])]))
+                continue
             if not isinstance(plane, dict) or (type_code(plane.get('t')) and registration(plane.get('r'))):
                 result.append(plane)
                 continue
@@ -182,6 +218,19 @@ def lookup(path, plane, *, secondary_path=None):
         typ, reg, aircraft, reference, mismatch = resolve_identity(db, plane, secondary)
         if mismatch:
             data['conflict'] = True
+        if ident in DISPUTED:
+            label = DISPUTED[ident]
+            data['identity_warning'] = (f'{ident} · reported as {label} · possible transponder error. '
+                                        'The aircraft identity is unverified.')
+            if flight in ('DEIIH', 'D-EIIH'):
+                data['identity_warning'] += ' DEIIH resembles D-EIIH (3D1A9F), a different address.'
+        if ident == '3D1A9F' and not mismatch and (typ, reg) == ('C172', 'D-EIIH'):
+            data['club'] = 'Itzehoer Luftsportverein · Itzehoe (EDHF)'
+        family = FAMILIES.get(typ)
+        if family:
+            data['family'] = family['name']
+            if family['role']:
+                data['category'] = family['role']
         if aircraft.get('mictronics'):
             data.update(mictronics=True, mictronics_updated=metadata(secondary))
         models = db.execute('SELECT * FROM models WHERE type=?', (typ,)).fetchall() if db and typ else []
@@ -202,7 +251,16 @@ def lookup(path, plane, *, secondary_path=None):
             engines, engine_name = engines or aircraft.get('engines'), engine_name or ('Piston' if ident in REFERENCE else 'Jet')
         # These individual GA aircraft have no verified scheduled route. A
         # school, registration or reused callsign is not evidence of a destination.
-        route = {'status': 'general-aviation'} if reference and ident in REFERENCE else route_info(db, flight, reg) if db else {'status': 'unknown'}
+        if ident in DISPUTED:
+            route = {'status': 'disputed'}
+        elif reference and ident in REFERENCE:
+            route = {'status': 'general-aviation'}
+        else:
+            route = route_info(db, flight, reg) if db else {'status': 'unknown'}
+            if not mismatch and not reg and route['status'] == 'unknown' and not route.get('airline'):
+                hint = callsign_hint(flight, typ, plane.get('desc') or plane.get('model') or aircraft.get('model'))
+                if hint:
+                    data['callsign_hint'] = hint
         data.update(type=typ, registration=reg, maker=maker, model=model, year=year,
                     engines=engines, engine=engine_name, route=route)
         if db and aircraft.get('airline'):

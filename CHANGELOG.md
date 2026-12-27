@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1 — Aircraft families and identity checks
+
+- Add an offline catalog for light aircraft, military types, Antonov transports and uncrewed aircraft. Search by family name and use distinct local map silhouettes in live traffic and replay.
+- Recognize the Tecnam P2006T, Diamond DA62 and Piper PA-28 family. Identify the Archer LX and other subvariants from explicit model records.
+- Add the Itzehoe D-EIIH reference and flag the disputed D-FERO address separately. Keep uncertain callsign hints out of type assignments, routes and type-based alerts.
+
 ## 0.10.0 — Receiver Health Center & Smart Alerts
 
 - Add a Health page and a live dashboard badge for active receiver faults. Inspect host resources, decoder freshness, radio measurements, systemd services, MLAT peer reports and Chrony offset.

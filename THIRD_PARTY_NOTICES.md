@@ -102,6 +102,18 @@ catalogue, analytics provider or additional runtime library is used.
   and serial numbers. Their scheduled routes are not hard-coded.
   Decoder and compatible VRS
   identity fields take precedence. No personal owner information is included.
+- The offline [aircraft catalog](web/aircraft-types.json) uses family names
+  and designator associations checked against [VRS model types (CC0)](https://github.com/vradarserver/standing-data/tree/main/model-type/schema-01)
+  and the [FAA Aircraft Type Designators order](https://www.faa.gov/regulations_policies/orders_notices/index.cfm/go/document.current/documentNumber/7360.1).
+  It includes local display aliases, original labels and original SkyScope vector symbols.
+  Additional terminology references include [NATO's RQ-4D Phoenix](https://nisrf.nato.int/home/about-us/nato-rq4d.aspx)
+  and [Aero's L-39 Skyfox](https://www.aero.cz/en/aero-to-deliver-four-more-l-39-skyfox-aircraft-for-pilot-training/).
+  Callsign patterns are unverified community suggestions. No live military tracking feed is used.
+- The additional D-EIIH reference uses the [Itzehoer Luftsportverein aircraft page](https://fliegen-itzehoe.de/der-ilv/motorflug/)
+  and [club airfield website](https://fliegen-itzehoe.de/). The individual ICAO24
+  match was checked against the public [D-EIIH record](https://www.flightradar24.com/data/aircraft/d-eiih).
+  The community-reported [D-FERO discrepancy](https://www.flightradar24.com/data/aircraft/d-fero)
+  is retained as a caution only. No flight records or imagery from these sites are imported.
 - [OurAirports](https://ourairports.com/data/) releases its airport data to the
   public domain. The optional airports.csv supplement fills missing names,
   locations, IATA codes and coordinates using an exact ICAO match. No warranties

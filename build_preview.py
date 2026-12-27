@@ -15,7 +15,7 @@ html = html.replace('href="THIRD_PARTY_NOTICES.md"', 'href="https://github.com/h
 html = html.replace('<head>', '<head>\n<!--\n'+(root/'LICENSE').read_text()+'-->')
 css = (web/'style.css').read_text() + (web/'weather.css').read_text()
 html = html.replace('<link rel="stylesheet" href="weather.css">','')
-modules = []
+modules = ['const aircraftFamilies = '+(web/'aircraft-types.json').read_text()+';']
 for name in ('core','vector','aircraft','intelligence','weather','map','demo','terrain','app'):
     source=(web/(name+'.mjs')).read_text()
     source=re.sub(r'^import .*?;\n', '', source, flags=re.M)

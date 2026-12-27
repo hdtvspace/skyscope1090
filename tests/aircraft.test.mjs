@@ -101,3 +101,30 @@ test('general aviation uses small single and twin piston silhouettes',()=>{
   assert.equal(markerProfile({t:'P68'}).shape,'twinProp');
   assert.ok(markerProfile({t:'P68'}).size<markerProfile({t:'A320'}).size);
 });
+
+test('catalog designators are unique and resolve to drawable vector profiles',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const catalog=JSON.parse(readFileSync(new URL('../web/aircraft-types.json',import.meta.url)));
+  const codes=new Set();
+  for(const row of catalog){
+    for(const t of row.codes.split(' ')){
+      assert.match(t,/^[A-Z0-9]{2,5}$/);
+      assert.ok(!codes.has(t),t);codes.add(t);
+      const profile=markerProfile({t,category:'A7'});
+      assert.notEqual(profile.kind,'rotorcraft',t);
+      assert.notEqual(profile.kind,'unknown',t);
+      assert.ok(record(profile,150).paths.length,t);
+    }
+  }
+  for(const t of 'C30J A400 P06T DA62 P28A F18H F18S F35 F16 F22 F4 F5 RFAL TOR M346 MIR2 MG29 MG31 E314 Y130 SU24 SU25 SU27 SU57 T22M T160 TU95 AN2 AN12 AN22 A124 A225 Q4 Q9'.split(' ')){
+    assert.ok(codes.has(t),t);
+  }
+  assert.equal(markerProfile({t:'FA50'}).kind,'business');
+  assert.equal(markerProfile({t:'K50'}).kind,'trainer');
+  assert.equal(markerProfile({t:'Q4'}).kind,'uas');
+  assert.notEqual(markerProfile({t:'Q4'}).shape,markerProfile({t:'Q9'}).shape);
+  assert.equal(markerProfile({flight:'FORTE10'}).kind,'unknown');
+  assert.equal(markerProfile({t:'SU54'}).kind,'unknown');
+  assert.equal(markerProfile({t:'E3CF'}).shape,'awacs');
+  assert.ok(markerProfile({t:'A225'}).size>markerProfile({t:'A124'}).size);
+});

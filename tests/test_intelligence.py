@@ -133,6 +133,61 @@ class StandingDataTests(unittest.TestCase):
         self.assertFalse(data.get('reference'))
         self.assertNotIn('serial', data)
 
+    def test_itz_reference_and_disputed_address_stay_separate(self):
+        import sqlite3
+        with sqlite3.connect(self.db) as db:
+            db.execute("INSERT INTO aircraft VALUES ('3D55A8','D-FERO','C208','Cessna','Caravan','2018','XYZ')")
+        for path in (None, self.db):
+            for flight in ('DEIIH', 'D-EIIH', 'XYZ1'):
+                data = lookup(path, {'hex':'3d55a8', 'flight':flight})
+                self.assertEqual((data['type'], data['registration']), ('',''))
+                self.assertIn('D-FERO', data['identity_warning'])
+                self.assertEqual('3D1A9F' in data['identity_warning'], flight != 'XYZ1')
+                self.assertNotIn('club', data)
+                self.assertNotIn('operator', data)
+                self.assertEqual(data['route'], {'status':'disputed'})
+            data = lookup(path, {'hex':'3D1A9F', 'flight':'DEIIH'})
+            self.assertEqual((data['registration'],data['type'],data['model']), ('D-EIIH','C172','F172M Skyhawk'))
+            self.assertIn('EDHF', data['club'])
+            self.assertNotIn('club', lookup(path, {'hex':'3D1A9F','r':'D-OTHER'}))
+            self.assertFalse(lookup(path, {'hex':'A00001','flight':'DEIIH'})['type'])
+            planes = [{'hex':'3d55a8','flight':'DEIIH'}, {'hex':'3D1A9F','flight':'DEIIH'},
+                      {'hex':'3d55a8','t':'P06T','r':'D-OTHER'}]
+            copy = enrich_snapshot(path, {'aircraft':planes})['aircraft']
+            self.assertEqual(copy[0],dict(planes[0],disputed_label='D-FERO'))
+            self.assertEqual((copy[1]['r'], copy[1]['t']), ('D-EIIH','C172'))
+            self.assertEqual(copy[2],dict(planes[2],disputed_label='D-FERO'))
+            self.assertNotIn('disputed_label', planes[0])
+
+    def test_callsign_hints_never_become_aircraft_identity(self):
+        for flight, hint in [('FORTE10','RQ-4'),('FORTE11','RQ-4'),('FORTE12','RQ-4'),
+                             ('MAGMA10','Phoenix'),('NATO01','Phoenix'),('TROY1','MQ-9'),
+                             ('RFR','MQ-9'),('COMET12','MQ-9'),('PHONX22','MQ-9')]:
+            plane = {'hex':'A00001','flight':flight.lower()+' '}
+            data = lookup(self.db, plane)
+            self.assertIn(hint, data['callsign_hint'])
+            self.assertEqual((data['type'], data['registration'], data['model']), ('','',''))
+            self.assertNotIn('category', data)
+            self.assertNotIn('operator', data)
+            self.assertEqual(enrich_snapshot(self.db, {'aircraft':[plane]})['aircraft'][0], plane)
+        for plane in ({'flight':'NATO5','t':'E3TF'}, {'flight':'COMET9','t':'A332'},
+                      {'flight':'RFR12','r':'G-ABCD'}, {'flight':'NATO5','desc':'Sentry'},
+                      {'flight':'FORTE99','t':'Q4','desc':'MQ-4 Triton'}, {'flight':'NOTFORTE'},
+                      {'flight':'FORTE1X'}, {'flight':'MAGMA1234'}, {'flight':'COMETARY'}):
+            self.assertNotIn('callsign_hint', lookup(None,dict(plane,hex='A00001')))
+        self.assertNotIn('callsign_hint',lookup(self.db,{'hex':'ABCDEF','flight':'FORTE12'}))
+
+    def test_local_type_families_require_no_import(self):
+        for path in (None, self.db):
+            for typ, name in [('P06T','Tecnam P2006T'),('DA62','Diamond DA62'),
+                              ('P28A','Piper PA-28 family'), ('EUFI','Eurofighter Typhoon'),
+                              ('FA50','Dassault Falcon 50'), ('RQ4D','Northrop Grumman RQ-4D Phoenix')]:
+                data = lookup(path,{'hex':'A00001','t':typ.lower()})
+                self.assertEqual(data['family'], name)
+                self.assertEqual(data['type'], typ)
+                self.assertFalse(data['registration'])
+            self.assertNotIn('family',lookup(path,{'hex':'A00001','t':'SU54'}))
+
     def test_snapshot_enrichment_keeps_decoder_fields_and_falls_back(self):
         snapshot = {'now': 1234, 'aircraft': [
             {'hex': '394c6c', 'flight': 'FGTDM5', 't': 'ZZZZ', 'r': 'unknown', 'lat': 10, 'rssi': -15},
@@ -236,6 +291,9 @@ class StandingDataTests(unittest.TestCase):
                 urlopen(base+key)
             err.exception.close()
             self.assertEqual(err.exception.code, 404)
+        with urlopen(base+'aircraft-types.json') as response:
+            self.assertEqual(response.headers.get_content_type(), 'application/json')
+            self.assertTrue(any(row['codes'] == 'P06T' for row in json.load(response)))
         for key in ['intelligence.mjs', 'LICENSE', 'THIRD_PARTY_NOTICES.md']:
             with urlopen(base+key) as response:
                 self.assertTrue(response.read())

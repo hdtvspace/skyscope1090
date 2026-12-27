@@ -1,5 +1,5 @@
 // Local aircraft selection, conservative route estimates and presentation (MIT).
-import {isGroundStation,coord,finite,haversine,rad,longitude,destination,clamp} from './core.mjs';
+import {aircraftFamily,isGroundStation,coord,finite,haversine,rad,longitude,destination,clamp} from './core.mjs';
 
 export class SelectionLookup {
   constructor(fetchJSON, changed) {
@@ -74,19 +74,58 @@ export function estimateLeg(a,data,fresh,age=0,now=Date.now()){
 const modelFamilies=new Map(Object.entries({
   C206:'Cessna 206 Stationair',P208:'Tecnam P2008',P68:'Partenavia P.68',PIVI:'Pipistrel Virus family',
   AT75:'ATR 72-500',AT76:'ATR 72-600',E295:'Embraer E195-E2',
-  A400:'Airbus A400M Atlas',A400M:'Airbus A400M Atlas',
   A19N:'Airbus A319neo',A20N:'Airbus A320neo',A21N:'Airbus A321neo',
   A318:'Airbus A318',A319:'Airbus A319',A320:'Airbus A320',A321:'Airbus A321',
-  A332:'Airbus A330 family',A333:'Airbus A330-300',A339:'Airbus A330-900',
+  A333:'Airbus A330-300',A339:'Airbus A330-900',
   A359:'Airbus A350-900',A35K:'Airbus A350-1000',A388:'Airbus A380-800',
   B38M:'Boeing 737 MAX 8 family',B39M:'Boeing 737 MAX 9',
   B738:'Boeing 737-800',B739:'Boeing 737-900',B744:'Boeing 747-400',B748:'Boeing 747-8',
   B77W:'Boeing 777-300ER',B788:'Boeing 787-8',B789:'Boeing 787-9',B78X:'Boeing 787-10'
 }));
 
+// Only refine a shared designator from explicit, compatible model evidence.
+// Do not use the callsign for variants, labels, silhouettes or type alerts.
+function specificModel(type,labels){
+  for(const label of labels){
+    const value=String(label||'').trim();
+    if(type==='P28A'&&/\bArcher[\s-]*LX\b/i.test(value))return 'Piper PA-28-181 Archer LX';
+    if(type==='A332'&&/\b(?:MRTT|KC[- ]?30A?|KC[- ]?330)\b/i.test(value))return 'Airbus A330 MRTT';
+    if(type==='P8A'||(type==='P8'&&/\bP[- ]?8A\b/i.test(value)))return 'Boeing P-8A Poseidon';
+    if(type==='Q4'||type==='RQ4'){
+      if(/\bRQ[- ]?4D\b/i.test(value))return 'Northrop Grumman RQ-4D Phoenix';
+      if(/\bRQ[- ]?4[AB]?\b/i.test(value)&&/Global Hawk/i.test(value))return 'Northrop Grumman RQ-4 Global Hawk';
+    }
+    if(['Q9','MQ9'].includes(type)&&/\bReaper\b/i.test(value))return 'General Atomics MQ-9 Reaper';
+    if(type==='K50'){
+      const variant=/\bFA[- ]?50[- ]?(GF|PL)\b/i.exec(value);
+      if(variant)return 'KAI FA-50'+variant[1].toUpperCase();
+    }
+    if(type==='M346'&&/\bM[- ]?346[- ]?FA\b/i.test(value))return 'Leonardo M-346FA';
+    if(type==='L39'&&/\bL[- ]?39[- ]?NG\b|\bSkyfox\b/i.test(value))return 'Aero L-39NG Skyfox';
+    if(type==='L159'&&/\bL[- ]?159A\b/i.test(value))return 'Aero L-159A ALCA';
+    if(type==='HAWK'){
+      const variant=/\bHawk\s+(?:Mk\.?\s*)?(51A?|66)\b/i.exec(value);
+      if(variant)return 'BAE Hawk '+variant[1].toUpperCase();
+    }
+    if(type==='F4'&&/\bF[- ]?4E\b/i.test(value))return 'McDonnell Douglas F-4E Phantom II';
+    if(type==='F5'&&/\bF[- ]?5M\b/i.test(value))return 'Northrop F-5M';
+    if(['F18','F18H','EF18'].includes(type)){
+      const variant=/\bEF[- ]?18([ABM])\b/i.exec(value);
+      if(variant)return 'McDonnell Douglas EF-18'+variant[1].toUpperCase()+' Hornet';
+    }
+    if(type==='MG29'&&/\bMiG[- ]?35\b/i.test(value))return 'Mikoyan MiG-35';
+    if(type==='SU27'&&/\bSu[- ]?30\b/i.test(value))return 'Sukhoi Su-30';
+  }
+  return '';
+}
+
 export function aircraftName(a,data={}){
   if(isGroundStation(a))return 'ADS-B ground station';
   const type=String(a.t||data.type||'').trim().toUpperCase();
+  const catalog=aircraftFamily(type);
+  if((data.identity_warning||a.disputed_label)&&(!type||['ZZZZ','UNKN'].includes(type)))return 'Unverified aircraft identity';
+  const specific=specificModel(type,[a.desc,a.model,data.model]);
+  if(specific)return specific;
   // A20N also includes other engine variants. Require a specific airframe record.
   if(type==='A20N'){
     for(const label of [a.desc,a.model,data.model]){
@@ -94,8 +133,14 @@ export function aircraftName(a,data={}){
       if(variant)return 'Airbus A320-'+variant[1]+'N (A320neo)';
     }
   }
-  if(['AT75','AT76','E295','A400','A400M'].includes(type))return modelFamilies.get(type);
-  if(typeof a.desc==='string' && a.desc.trim() && !/^(?:aircraft type )?unknown$|^n\/a$|^[-?]$/i.test(a.desc.trim()) && !data.reference)return a.desc.trim();
+  if(['AT75','AT76','E295'].includes(type))return modelFamilies.get(type);
+  if(type==='A400'||type==='A400M')return catalog.name;
+  const usable=v=>typeof v==='string'&&v.trim()&&v.trim().toUpperCase()!==type&&
+    !/^(?:(?:aircraft type )?unknown|unkn|n\/a|zzzz|[-?]|[LHA][1-8][JPT])$/i.test(v.trim());
+  if(!data.reference){
+    for(const text of [a.desc,a.model])if(usable(text))return text.trim();
+  }
+  if(catalog&&(!usable(data.model)||/^(P-?2006T|DA-?62|P-?8 Poseidon|Rafale|Typhoon|Tornado|MiG-?31|FA-?18 Hornet)$/i.test(data.model)))return catalog.name;
   const maker=data.maker||'';
   const model=maker==='Airbus'?data.model?.replace(/^A-(\d)/,'A$1'):data.model;
   if(model)return !maker||model.toUpperCase().startsWith(maker.toUpperCase())?model:maker+' '+model;
@@ -125,11 +170,13 @@ export function drawItinerary(container, data){
     loading:'Looking up local data…', pending:'Local database pending · retrying automatically',
     disabled:'Local route data not configured', unavailable:'Local lookup unavailable',
     changed:'Flight identification changed', ambiguous:'Ambiguous callsign · no route shown',
+    disputed:'No route shown · unverified identity',
     'general-aviation':'No verified route · general aviation'
   };
   container.replaceChildren();
   if(route?.status!=='probable'){
-    container.textContent=missing[route?.status==='general-aviation'?route.status:data.status||route?.status]||'No known route for this callsign';
+    const status=['general-aviation','disputed'].includes(route?.status)?route.status:data.status||route?.status;
+    container.textContent=missing[status]||'No known route for this callsign';
     return;
   }
   const ends=document.createElement('div'), connector=document.createElement('span');

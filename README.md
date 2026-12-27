@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.10.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.10.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -20,7 +20,7 @@ A small, independent, modern web interface for **readsb** and **dump1090-fa** re
 
 For a no-install offline preview, build the standalone HTML with `python3 build_preview.py` and open the resulting file in your browser. The preview has synthetic traffic and offline grid only; live mode/map providers require the normal server.
 
-Requires Python 3.9+ and a modern browser. Download/extract the source ZIP or clone the GitHub repository. From the project directory:
+Requires Python 3.9+ and a modern browser with JSON module support (import attributes). Download/extract the source ZIP or clone the GitHub repository. From the project directory:
 
 ```sh
 python3 fetch_maplibre.py  # optional, enables vector maps
@@ -406,11 +406,11 @@ Two additional community-reported airframes are available immediately even witho
 
 These are exact-address references, not assignments to SAS827 or NSZ5422. Aircraft can change between flights; the normal callsign route lookup still applies.
 
-### General aviation reference supplement (v0.7.1)
+### General aviation reference supplement
 
 The ICAO type reference table can contain a model family even when no individual airframe exists in the public VRS aircraft subset. ADS-B broadcasts a 24-bit address; registration and model generally come from separate reference data. Missing type/registration can therefore also affect the map silhouette and aircraft filter.
 
-Four individual community-reported airframes are available immediately, even before a bulk import:
+Five individual airframes are available immediately, even before a bulk import:
 
 | ICAO24 | Registration | Type | Model |
 |---|---|---|---|
@@ -418,10 +418,13 @@ Four individual community-reported airframes are available immediately, even bef
 | 3472CA | EC-NUV | P208 | Tecnam P2008JC MkII |
 | 34334A | EC-GHS | P68 | Partenavia P.68 Observer |
 | 398268 | F-HATI | PIVI | Pipistrel Explorer (Virus SW 121A) |
+| 3D1A9F | D-EIIH | C172 | Reims-Cessna F172M Skyhawk |
 
-The reference includes the community-supplied build year and serial number for these four records. A precise six-digit ICAO24 match is required; a callsign alone is never used to assign an identity. Compatible decoder and VRS fields take precedence, and conflicting registrations or types suppress the supplement. P68 uses a light twin-piston silhouette; C206, P208 and PIVI use small single-piston silhouettes. Other aircraft with these type codes get family names, not an asserted exact variant. The supplement is disclosed in the card's data credit (see [data notices](THIRD_PARTY_NOTICES.md)).
+The first four records include the community-supplied build year and serial number. A precise six-digit ICAO24 match is required; a callsign alone is never used to assign an identity. Compatible decoder and VRS fields take precedence, and conflicting registrations or types suppress the supplement. P68 uses a light twin-piston silhouette; C206, P208 and PIVI use small single-piston silhouettes. Other aircraft with these type codes get family names, not an asserted exact variant. The supplement is disclosed in the card's data credit (see [data notices](THIRD_PARTY_NOTICES.md)).
 
 For these general aviation examples the card shows **No verified route · general aviation**. Training, parachute and other local flights may have no scheduled route to resolve. No origin, destination, mission or ETA is inferred from their registration or callsign. The received session trail is still available.
+
+**Itzehoe (EDHF)** · The club Cessna D-EIIH is associated with `3D1A9F`. The separate address `3D55A8` has been reported as D-FERO with a transponder warning. A `DEIIH` callsign on that address is insufficient to identify the aircraft. SkyScope flags the row, displays the discrepancy on selection and skips automatic identity and route matching for that address. The reported label is searchable and is never copied into missing registration or type fields. Decoder-provided fields remain visible.
 
 ### Manual or disconnected operation
 
@@ -449,12 +452,35 @@ The local display includes AT75 (ATR 72-500), AT76 (ATR 72-600), E295 (Embraer E
 
 The exact identifier `7777XCAN` (callsign or registration, ignoring case and surrounding whitespace) identifies a fixed ADS-B transmitter on Gran Canaria. It has an upright radio mast, receiver details and no flight route. It remains selectable in the target list and on the map when a position is available. New aircraft totals, trails and coverage samples exclude this station. Existing aggregate history is preserved.
 
+### Aircraft families and variants (v0.10.1)
+
+The [local aircraft catalog](web/aircraft-types.json) supplements VRS and Mictronics with shared labels, categories and map profiles for live traffic and replay. It works before the first database download and survives daily cache rebuilds. Search the aircraft list by family name or code. A family entry helps display a known type. It cannot identify an unknown ICAO24 address by itself.
+
+| Designators | Examples and limits |
+| --- | --- |
+| `P06T`, `DA62`, `P28A` | Tecnam P2006T, Diamond DA62 and the Piper PA-28 family. The Archer LX needs an explicit model match because Warrior and other Archer variants share P28A. |
+| `A400`, `C130`, `C30J`, `A332` | Airbus A400M, Hercules and Super Hercules. A332 includes commercial A330s. The card identifies the A330 MRTT only with tanker model evidence. |
+| `P8`, `E3CF`, `E3TF` | Boeing P-8 Poseidon and E-3 Sentry (AWACS). Explicit P-8A details take precedence. |
+| `RFAL`, `EUFI`, `SB39`, `MIR2`, `TOR` | Rafale, Eurofighter Typhoon, JAS 39 Gripen, Mirage 2000 and Tornado. |
+| `F4`, `F5`, `F16`, `F18H`, `F18S`, `F22`, `F35` | Phantom II, F-5, Fighting Falcon, Hornet, Super Hornet / Growler, Raptor and Lightning II. Specific records can identify F-4E, F-5M or EF-18A/B/M. |
+| `HAWK`, `M346`, `K50`, `E314`, `Y130`, `L159`, `L39` | Hawk 51/66, M-346FA, FA-50GF/PL, Super Tucano, Yak-130, L-159A and L-39NG Skyfox where the variant is known. `FA50` denotes the Dassault Falcon 50 and `T50` the Cessna Bobcat. |
+| `MG29`, `MG31`, `SU24`, `SU25`, `SU27`, `SU57` | MiG-29/35, MiG-31 and Sukhoi families. Su-30 shares SU27. No unverified Su-54 code is assigned. |
+| `T22M`, `TU95`, `T160` | Tupolev Tu-22M, Tu-95 / Tu-142 and Tu-160. `TU22` is a separate designator. |
+| `AN2`, `AN12`, `AN22`, `AN24`, `AN26`, `AN32`, `AN72`, `A124`, `A225` and others | Antonov families from the An-2 to heavy transports. Inclusion of a historical model does not imply active service. |
+| `Q4`, `Q9` | Uncrewed aircraft families including RQ-4 Global Hawk, RQ-4D Phoenix, MQ-4 Triton, MQ-9 Reaper and Guardian. |
+
+The catalog also recognizes selected decoder spellings such as `C130J`, `RQ4D` and `MQ9`. These aliases are for display. Type filters, CSV and exact-match Health rules use the received or locally resolved code.
+
+**Callsign hints** · Community-reported patterns include FORTE, MAGMA, NATO, TROY, RFR, COMET and PHONX. A matching prefix with an optional numeric suffix can show a tentative note on the aircraft card. These callsigns are reused. Existing model, registration and airline evidence takes precedence. A hint never sets the type, registration, operator, route, base or icon, and cannot trigger an aircraft-type alert. An explicitly configured favorite callsign can still match the received callsign.
+
 ### Reading the symbols
 
 The silhouette represents an aircraft family. The type code in the aircraft list comes from the decoder or compatible local identity data when the decoder does not supply it. Sizes are relative screen sizes, independent of map zoom. Rotor blades are static and schematic. Shapes are shared across OpenFreeMap, OpenMapTiles, raster imagery and the offline grid. All paths are stored locally and cached by the browser.
 
 | Example designators | What to look for |
 | --- | --- |
+| EUFI, F16, F35, MIR2, TOR | Canard, conventional fighter, stealth, delta and swept-wing profiles |
+| E3CF, Q4, Q9, A225 | Radar disc, long-span uncrewed aircraft, pusher and six-engine transport |
 | C172, DA42, PC12, GLID | Single or twin propellers, single turboprop or glider wings |
 | AT75, AT76, A400 | Twin and four-engine turboprops |
 | C56X, CRJ7, E190, E295 | Business jet, rear-mounted or wing-mounted regional jet engines |
@@ -537,13 +563,14 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 bash -n install.sh && bash -n uninstall.sh && bash -n weather-setup.sh && sh -n upintheair.sh
 ```
 
-Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. A push to main changing standing_data.py or mictronics_data.py also checks the respective public bulk import in the temporary runner directory. The downloaded data is never committed or uploaded as an artifact. The Python suite also exercises the aircraft card, weather controls, gain and hardware comparison, health alerts and configuration export, and analytics plots at two viewport widths if Google Chrome is installed or `CHROMIUM_EXECUTABLE` is set. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. The optional `tests/browser_terrain.py` starts a temporary local server with a synthetic terrain file and tests actual Canvas rendering, vector integration, unit/theme changes, analytics, site mismatch and error states. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
+Node 20.10+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. A push to main changing standing_data.py or mictronics_data.py also checks the respective public bulk import in the temporary runner directory. The downloaded data is never committed or uploaded as an artifact. The Python suite also exercises the aircraft card, weather controls, gain and hardware comparison, health alerts and configuration export, and analytics plots at two viewport widths if Google Chrome is installed or `CHROMIUM_EXECUTABLE` is set. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. The optional `tests/browser_terrain.py` starts a temporary local server with a synthetic terrain file and tests actual Canvas rendering, vector integration, unit/theme changes, analytics, site mismatch and error states. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
 
 ### Project structure
 
 ```text
 web/           HTML, CSS, ES modules, map renderer and demo data
 web/aircraft.mjs  original vector silhouettes and Canvas renderer
+web/aircraft-types.json  offline aircraft families, categories and map profiles
 web/intelligence.mjs  selection, local itinerary and direct-distance estimates
 standing_data.py  public bulk file import and daily cache replacement
 intelligence.py   local aircraft, airline and callsign matching
