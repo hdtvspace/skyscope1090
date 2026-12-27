@@ -296,6 +296,7 @@ function csv(){
 }
 $('liveLink').href='/'+(demo?'?demo=1'+(qs.get('grid')==='1'?'&grid=1':''):'');
 $('gainLink').href='gain.html'+(demo?'?demo=1'+(qs.get('grid')==='1'?'&grid=1':''):'');
+$('healthLink').href='health.html'+(demo?'?demo=1'+(qs.get('grid')==='1'?'&grid=1':''):'');
 $('historyLink').href='history.html'+(demo?'?demo=1'+(qs.get('grid')==='1'?'&grid=1':''):'');
 txt('stationName',demo?'Demo receiver':cfg.name||'Local receiver');$('coverageBase').value=coverageBase;
 $('coverageBase').onchange=e=>{coverageBase=e.target.value;configureMap()};

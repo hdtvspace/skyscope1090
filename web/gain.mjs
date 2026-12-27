@@ -25,7 +25,7 @@ if(demo&&!profiles.length){
   profiles=defaults.map((w,i)=>({...w,id:'profile-demo'+i,name:i?'Filtered receiver':'Baseline receiver',
     sdr:'Example SDR',antenna:'1090 MHz vertical',lna:i?'Inline LNA':'None',filter:i?'1090 MHz bandpass':'None',cable:'3 m',notes:'Synthetic'}));
 }
-for(const [id,path] of [['liveLink','/'],['analyticsLink','analytics.html'],['historyLink','history.html']])$(id).href=path+mode;
+for(const [id,path] of [['liveLink','/'],['analyticsLink','analytics.html'],['historyLink','history.html'],['healthLink','health.html']])$(id).href=path+mode;
 $('demoLink').href='gain.html'+(demo?'':'?demo=1&grid=1');
 txt('demoLink',demo?'Go live':'Try demo');
 txt('stationName',demo?'Demo receiver':settings.name||'Local receiver');

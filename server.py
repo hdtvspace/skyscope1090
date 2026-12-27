@@ -9,6 +9,7 @@ import sqlite3
 import time
 import weather
 import gain_analyzer
+import health
 from flight_history import FlightHistory, PERIODS as HISTORY_PERIODS, SOURCES as HISTORY_SOURCES
 from intelligence import lookup, enrich_snapshot
 from standing_data import start_updates
@@ -23,7 +24,7 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 DECODERS = (Path('/run/readsb'), Path('/run/dump1090-fa'))
 JSON_NAMES = frozenset(('aircraft.json', 'stats.json', 'receiver.json'))
-ASSETS = frozenset(('gain.html','gain.css','gain.mjs','gain-core.mjs','index.html','style.css','app.mjs','core.mjs','map.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','history.html','history.css','history.mjs','history-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
+ASSETS = frozenset(('health.html','health.css','health.mjs','gain.html','gain.css','gain.mjs','gain-core.mjs','index.html','style.css','app.mjs','core.mjs','map.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','history.html','history.css','history.mjs','history-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
 MAX_BYTES = 32 * 1024 * 1024
 DEFAULT_PORT = 8089
 mimetypes.add_type('text/javascript', '.mjs')
@@ -52,12 +53,12 @@ def read_snapshots(explicit):
     for name in ('stats.json','aircraft.json','receiver.json'):
         try:
             result.append(decoder_json(directory,name)[1])
-        except (OSError,ValueError,UnicodeError,OverflowError):
+        except (OSError,ValueError,UnicodeError,OverflowError,RecursionError):
             result.append(None)
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.9.1'
+    server_version = 'SkyScope1090/0.10.0'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -79,6 +80,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
+        if path in ('/api/health', '/api/health/summary'):
+            if url.query not in ('', 'demo=0', 'demo=1'):
+                return self.error_json(400, 'Invalid health filter')
+            now = int(time.time())
+            monitor = getattr(self.server, 'health', None)
+            result = health.demo_snapshot(now) if url.query == 'demo=1' else (
+                monitor.snapshot if monitor else None)
+            if not result or not health.fresh(result['now'], now, 60):
+                return self.error_json(503, 'Receiver health is starting, disabled or unavailable')
+            if path.endswith('/summary'):
+                result = dict(active=len(result['active']), pending=len(result['pending']))
+            return self.respond(200, json.dumps(result, allow_nan=False).encode())
         if path == '/api/weather' or path.startswith('/api/radar/'):
             return weather.serve(self, path)
         if path in ('/LICENSE', '/THIRD_PARTY_NOTICES.md'):
@@ -265,6 +278,7 @@ def main():
     p.add_argument('--history-days', type=int, default=int(os.getenv('SKYSCOPE_HISTORY_DAYS','7')))
     p.add_argument('--history-interval', type=int, default=int(os.getenv('SKYSCOPE_HISTORY_INTERVAL','15')))
     p.add_argument('--history-max-points', type=int, default=int(os.getenv('SKYSCOPE_HISTORY_MAX_POINTS','500000')))
+    p.add_argument('--no-health', action='store_true', default=os.getenv('SKYSCOPE_HEALTH_ENABLED','1')=='0')
     p.add_argument('--no-analytics', action='store_true', default=os.getenv('SKYSCOPE_ANALYTICS_ENABLED','1')=='0')
     p.add_argument('--station-lat', type=float, default=os.getenv('SKYSCOPE_STATION_LAT') or None)
     p.add_argument('--station-lon', type=float, default=os.getenv('SKYSCOPE_STATION_LON') or None)
@@ -305,6 +319,16 @@ def main():
             server.analytics = analytics
         except Exception as exc:
             print(f'SkyScope: analytics unavailable ({type(exc).__name__}); live dashboard remains available.',flush=True)
+    server.health = None
+    if not args.no_health:
+        try:
+            state = Path(str(server.analytics.path)+'.health.json') if server.analytics else None
+            monitor = health.Monitor(state, station, server.intelligence_db)
+            monitor.start(lambda: read_snapshots(args.data_dir), server.analytics,
+                          not args.no_analytics and server.analytics is None)
+            server.health = monitor
+        except Exception as exc:
+            print(f'SkyScope: health unavailable ({type(exc).__name__}).', flush=True)
     server.flight_history = None
     if args.history is True or (args.history is None and args.history_db):
         try:
@@ -350,6 +374,8 @@ def main():
     finally:
         if server.weather:
             server.weather.stop_event.set()
+        if server.health is not None:
+            server.health.stop()
         if server.analytics is not None:
             server.analytics.stop()
         if server.flight_history is not None:

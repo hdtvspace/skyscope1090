@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 — Receiver Health Center & Smart Alerts
+
+- Add a Health page and a live dashboard badge for active receiver faults. Inspect host resources, decoder freshness, radio measurements, systemd services, MLAT peer reports and Chrony offset.
+- Confirm faults and recoveries with two readings. Track favorites, aircraft types and observed ADS-B range records in a bounded local log.
+- Export threshold and watch list settings as `health.env`. Enable optional ntfy, Telegram or Home Assistant delivery on the receiver. No destinations are configured by default.
+- Include isolated demo events and desktop and mobile browser tests. The installer preserves existing receiver settings on `--upgrade`.
+
 ## 0.9.1 — Hardware selection in live mode
 
 - Offer ten editable receiver and component combinations in both Hardware A/B menus, even on the first visit. Keep demo profiles and synthetic measurements separate.

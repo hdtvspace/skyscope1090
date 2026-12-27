@@ -2,13 +2,13 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.9.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.10.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
 ## Screenshots
 
-[Aircraft Intelligence](#aircraft-intelligence) · [Weather Center](#weather-center) · [Receiver Analytics](#receiver-analytics) · [Gain Analyzer](#gain-analyzer) · [Flight History & Replay](#flight-history--replay) · [Display setup](#display-setup)
+[Aircraft Intelligence](#aircraft-intelligence) · [Weather Center](#weather-center) · [Receiver Analytics](#receiver-analytics) · [Receiver Health](#receiver-health-center--smart-alerts) · [Gain Analyzer](#gain-analyzer) · [Flight History & Replay](#flight-history--replay) · [Display setup](#display-setup)
 
 [![SkyScope Airspace in dark mode over the Canary Islands with airport weather markers, wind arrows, a terrain contour and the aircraft list sorted by range](docs/screenshots/airspace-dark.png)](docs/screenshots/airspace-dark.png)
 
@@ -27,7 +27,7 @@ python3 fetch_maplibre.py  # optional, enables vector maps
 python3 server.py
 ```
 
-Open <http://127.0.0.1:8089/?demo=1> for synthetic traffic, or <http://127.0.0.1:8089/?demo=1&grid=1> for a fully offline demonstration. The demo mode is clearly marked and never represents real aircraft. Switch to **Go live** to use the decoder. Open **Analytics** to see a synthetic history in demo mode or use `/analytics.html?demo=1&grid=1` for the offline analytics demonstration. Open **History** or `/history.html?demo=1&grid=1` for a completely synthetic offline replay. Try [Gain Analyzer](http://127.0.0.1:8089/gain.html?demo=1) and [Hardware A/B](http://127.0.0.1:8089/gain.html?demo=1#hardware) with synthetic receiver windows. Press Ctrl-C to stop the server.
+Open <http://127.0.0.1:8089/?demo=1> for synthetic traffic, or <http://127.0.0.1:8089/?demo=1&grid=1> for a fully offline demonstration. The demo mode is clearly marked and never represents real aircraft. Switch to **Go live** to use the decoder. Open **Analytics** to see a synthetic history in demo mode or use `/analytics.html?demo=1&grid=1` for the offline analytics demonstration. Open **History** or `/history.html?demo=1&grid=1` for a completely synthetic offline replay. Try [Gain Analyzer](http://127.0.0.1:8089/gain.html?demo=1) and [Hardware A/B](http://127.0.0.1:8089/gain.html?demo=1#hardware) with synthetic receiver windows. Try [Receiver Health](http://127.0.0.1:8089/health.html?demo=1&grid=1) for sample alerts without sending notifications. Press Ctrl-C to stop the server.
 
 ## Raspberry Pi / Debian / Ubuntu installation
 
@@ -73,6 +73,8 @@ git pull --ff-only
 sudo bash install.sh --upgrade
 ```
 
+**Health in 0.10.0** · Open **Health** after the upgrade. Monitoring starts locally with default thresholds. [Configure alerts](#receiver-health-center--smart-alerts) separately on each receiver. External delivery is off by default.
+
 **Weather in 0.7.0** · The installed service selects a regional profile locally when coordinates are available. See [Weather Center](#weather-center) for setup and offline operation. To opt out before upgrading, set `SKYSCOPE_WEATHER=off` in the existing server.env if no separate weather.env is present.
 
 **Aircraft data since 0.6.0** · The installed service automatically downloads public reference files in the background on first use and once per day. For an offline upgrade add `SKYSCOPE_INTELLIGENCE_UPDATE=0` to the existing `/etc/skyscope1090/server.env` before running the upgrade. On a new installation use `--no-intelligence-update`. A regular installation without `--upgrade` writes a fresh environment file, so repeat your custom arguments if you choose that mode.
@@ -101,6 +103,7 @@ Open the new port in your browser. The previous installation can be updated even
 - Live receiver gain (reported dB value, where available), messages/s and local messages above −3 dBFS, plus mean/peak signal and noise where supplied. 1/5/15 minute and since-start statistics. No gain changes are made.
 - Optional HeyWhatsThat terrain-based line-of-sight contours on both the live radar and Analytics coverage map, using a local `upintheair.json`; choose all contours, a single altitude, or off.
 - Receiver Analytics: background recording of receiver statistics, gain change log, time-series charts, coverage heatmap and 360° range plot by altitude band and position source, with CSV export.
+- [Receiver Health Center & Smart Alerts](#receiver-health-center--smart-alerts) monitors host resources, decoder data, feeder services, MLAT and Chrony. Get local alerts for faults, recoveries, aircraft and range records.
 - **Gain Analyzer and Hardware A/B** compare stable SDR gain levels, local message rates, strong signals, signal and noise, and observed range by bearing. Save hardware profiles in the browser and export results to CSV.
 - Flight History & Replay: a local observation logbook, search by aircraft identity, source filters, time slider, replay speeds, altitude profile and track CSV. Independent, bounded SQLite storage.
 - Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. Automatic colors are bright turquoise (ADS-B) and amber (MLAT) in dark mode, and deep teal and burnt orange respectively in light mode. Choosing a custom source color in Setup disables automatic contrast for that source; re-enable its checkbox to restore it. Existing non-default color choices are preserved. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
@@ -229,6 +232,73 @@ sudo bash install.sh --lan --port 8089 --no-analytics
 ```
 
 Receiver location normally comes from `receiver.json`. If it is unavailable, receiver history still works, but coverage requires explicit coordinates at install/start time via `--station-lat LATITUDE --station-lon LONGITUDE` (replace placeholders with your own coordinates). The browser-only Setup coordinates are not sent to the collector. Keep station overrides local and do not commit them. For manual server operation, `--analytics-db /path/to/analytics.sqlite3` overrides the storage path. An unavailable analytics database is reported without disabling live traffic.
+
+## Receiver Health Center & Smart Alerts
+
+Open **Health** on the live dashboard. Its badge counts active faults. **Try demo** shows synthetic readings, a strong-signal warning and examples of each event type. These examples never enter the live log or the delivery queue. The real receiver keeps running independently of any open browser.
+
+| Check | What to look for |
+| --- | --- |
+| Host | CPU temperature where Linux exposes thermal zone 0, RAM use, storage on the analytics volume (root volume without analytics) and time since boot. |
+| Decoder | SkyScope checks the timestamps inside `aircraft.json` and `stats.json`. Aircraft data expires after 30 seconds. An empty fresh list is valid. A completed one-minute interval expires after 180 seconds. Missing stats on a decoder that has never provided them are shown as unavailable. |
+| Radio | Local accepted messages per second, gain, noise, strong-signal share and dropped blocks depend on the SDR and decoder. Two intervals with dropped blocks trigger a warning. A strong-signal reading needs at least 1,000 local messages. |
+| Services | Detected systemd units include readsb, dump1090-fa, Wingbits, PiAware, FR24, RadarBox and supported feed and MLAT clients. A failed unit or a previously active unit becoming inactive triggers an alert. Active only confirms local service state. |
+| Clock and MLAT | Chrony reports the signed system clock error in ms. A positive value means fast. Missing synchronization or excessive absolute error can trigger a warning. For supported MLAT clients SkyScope shows peers, outlier percentage and reported sync status when available. |
+
+The server samples the host and decoder about every 15 seconds and probes services and Chrony about every minute. A fault or recovery requires two readings. Re-reading one completed SDR interval, clock probe or MLAT report cannot confirm an alert. Unknown measurements cannot confirm a recovery. Check the event log for the UTC time and reason. A stopped SkyScope process, power failure or complete loss of connectivity requires a separate external monitor.
+
+### Configure local rules
+
+Choose **Health → Alert rules**, adjust the thresholds and lists, then download `health.env`. Copy the file to the receiver and review it. From that directory run
+
+```sh
+sudo install -m 0600 health.env /etc/skyscope1090/health.env
+sudo systemctl restart skyscope1090
+```
+
+Refresh **Health** to verify the settings. The dashboard has read-only access. You can also edit `/etc/skyscope1090/health.env` directly. The following example uses the default thresholds plus two example watch lists. Both lists are empty by default.
+
+```ini
+SKYSCOPE_HEALTH_TEMP_C=80
+SKYSCOPE_HEALTH_RAM_PCT=95
+SKYSCOPE_HEALTH_DISK_PCT=90
+SKYSCOPE_HEALTH_CLOCK_MS=100
+SKYSCOPE_HEALTH_STRONG_PCT=10
+SKYSCOPE_HEALTH_MIN_RATE=0
+SKYSCOPE_HEALTH_RECORD_KM=100
+SKYSCOPE_HEALTH_TYPES=AT76,E295,A400
+SKYSCOPE_HEALTH_FAVORITES=DEMO42,000042
+```
+
+- Set `STRONG_PCT`, `MIN_RATE` or `RECORD_KM` to zero to disable the corresponding alert. The minimum local rate is off by default to avoid warnings during quiet periods. Invalid settings are flagged and use their defaults.
+- Use up to 50 comma-separated entries per list. Types use exact ICAO type codes. Favorites match an exact six-digit hex address, registration or callsign. Local aircraft data can fill in missing types and registrations. A favorite takes precedence over a type match. SkyScope alerts once per address until the matching aircraft has been absent for 30 minutes. Very short visits between samples may be missed.
+- The first fresh ADS-B range sets a baseline for this site. A new maximum must reach the configured minimum and exceed the last notified distance by at least 1 km. Alerts are at least 15 minutes apart. Changing the server-side station coordinates (rounded to three decimals) resets the record. Observations may include network-fed aircraft. MLAT and positions older than 15 seconds are excluded.
+
+### Optional external delivery
+
+Without a destination SkyScope only displays events locally. To enable delivery, create `/etc/skyscope1090/notifications.env` as a root-owned file with mode `0600`. For a new file run `sudo touch /etc/skyscope1090/notifications.env` and `sudo chmod 0600 /etc/skyscope1090/notifications.env`, then use `sudoedit /etc/skyscope1090/notifications.env`. Add only the settings for your chosen service and restart `skyscope1090`. Keep secrets out of browser settings, terminal history, Git and screenshots.
+
+| Destination | Variables in `notifications.env` |
+| --- | --- |
+| [ntfy](https://docs.ntfy.sh/publish/) | `SKYSCOPE_NTFY_URL` is a full HTTPS topic URL. Use a protected topic with a separate `SKYSCOPE_NTFY_TOKEN` where supported. Anyone with access to the topic can read alerts. |
+| [Telegram](https://core.telegram.org/bots/api#sendmessage) | `SKYSCOPE_TELEGRAM_TOKEN` and `SKYSCOPE_TELEGRAM_CHAT` select a bot and chat. Start a conversation with the bot first. |
+| [Home Assistant](https://www.home-assistant.io/docs/automation/trigger/#webhook-trigger) | `SKYSCOPE_HA_WEBHOOK` is the full `/api/webhook/<secret-id>` URL. Enable POST. Read `receiver`, `kind`, `title`, `detail` and Unix `time` from `trigger.json`. Prefer HTTPS. Plain HTTP is supported only with a private LAN or loopback IP literal. |
+
+`SKYSCOPE_NOTIFY_NAME` optionally sets the receiver label. Only `fault,recovery` are forwarded by default. To include aircraft identifiers and range events explicitly set `SKYSCOPE_NOTIFY_EVENTS=fault,recovery,favorite,type,range`. Review recipient access first. Delivery is best effort. **Ready** means configured, **Delivered** means the endpoint returned HTTP success. The bounded in-memory queue expires messages after ten minutes and does not retry failed sends.
+
+### MLAT permissions and privacy
+
+SkyScope checks `/run/<unit>/stats.json` and recent readable journal entries for known MLAT clients. Reports expire after 20 minutes. Zero peers or a positive `bad_sync_timeout` can trigger an alert. A peer count alone cannot establish synchronization. If the unprivileged service has no journal access, it can still show the service state.
+
+On a systemd installation with cron, you can optionally put this line in `/etc/cron.d/skyscope1090-mlat` to export only numeric MLAT statistics from the journal. Use the root-owned installed copy. This grants no additional journal access to the web service.
+
+```text
+* * * * * root /usr/bin/python3 /opt/skyscope1090/health_probes.py --export-mlat
+```
+
+The helper writes `/run/skyscope1090-mlat.json`, readable by local users. Remove the cron entry and export if no longer needed or before uninstalling. A client must actually report peer statistics for them to appear.
+
+Keep the dashboard on a trusted network. Anyone with access can read the watch lists, events and service states via `/api/health`. Credentials and raw logs are excluded. The private file `analytics.sqlite3.health.json` next to the analytics database stores up to 200 events for 30 days, active faults, recent matches, known services, rounded site coordinates and the range record. When analytics is disabled the monitor uses memory only. Set `SKYSCOPE_HEALTH_ENABLED=0` in `server.env` or pass `--no-health` to disable the live monitor. Upgrades and uninstall preserve the state file and optional environment files. Remove them separately if retiring the receiver.
 
 ## Gain Analyzer
 
@@ -467,7 +537,7 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 bash -n install.sh && bash -n uninstall.sh && bash -n weather-setup.sh && sh -n upintheair.sh
 ```
 
-Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. A push to main changing standing_data.py or mictronics_data.py also checks the respective public bulk import in the temporary runner directory. The downloaded data is never committed or uploaded as an artifact. The Python suite also exercises the aircraft card, weather controls, gain and hardware comparison, and analytics plots at two viewport widths if Google Chrome is installed or `CHROMIUM_EXECUTABLE` is set. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. The optional `tests/browser_terrain.py` starts a temporary local server with a synthetic terrain file and tests actual Canvas rendering, vector integration, unit/theme changes, analytics, site mismatch and error states. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
+Node 20+ is only required for development tests. CI runs automatically on GitHub pushes and pull requests. A push to main changing standing_data.py or mictronics_data.py also checks the respective public bulk import in the temporary runner directory. The downloaded data is never committed or uploaded as an artifact. The Python suite also exercises the aircraft card, weather controls, gain and hardware comparison, health alerts and configuration export, and analytics plots at two viewport widths if Google Chrome is installed or `CHROMIUM_EXECUTABLE` is set. The browser smoke script `tests/browser_smoke.py` requires Playwright and its Chromium installation (`pip install playwright && playwright install chromium`), not needed for normal use. Run with the test server on port 8089. Map smoke testing uses the offline grid and synthetic data so it does not fetch public tiles. Optional `tests/browser_vector.py` requires `python3 fetch_maplibre.py` and WebGL-capable Chromium; it exercises the actual local MapLibre renderer against deterministic style fixtures and checks fallback, theme changes, filters and kiosk. It does not depend on the public provider. The optional `tests/browser_analytics.py` runs against the same test server and verifies synthetic analytics, controls, map, CSV and mobile layout. For the additional live-path test, start a separate server with a fresh synthetic decoder fixture (as in `tests/test_analytics.py`, use current Unix timestamps, gain 38.6 dB, 6,000 messages in 60 sec and a known receiver location), a temporary analytics database, and run `ANALYTICS_FIXTURE=1 python3 tests/browser_analytics.py`. Do not run that fixture test against a real receiver. The optional `tests/browser_terrain.py` starts a temporary local server with a synthetic terrain file and tests actual Canvas rendering, vector integration, unit/theme changes, analytics, site mismatch and error states. Set `CHROMIUM_EXECUTABLE` to a custom Chromium binary if needed.
 
 ### Project structure
 
@@ -483,6 +553,9 @@ weather.py     regional selection, background cache and on-demand radar
 weather_sources.py   DWD, AEMET, NOAA and RainViewer adapters
 weather-setup.sh     local profile and optional AEMET key
 analytics.py   local SQLite receiver history and coverage aggregation
+health.py      receiver checks, watch lists, event state and demo data
+health_probes.py   Linux host, systemd, MLAT and Chrony readings
+notifications.py   optional ntfy, Telegram and Home Assistant delivery
 gain_analyzer.py   stable gain and hardware comparisons using stored observations
 terrain.py     local terrain validation/discovery and CLI checker
 upintheair.sh  validated HeyWhatsThat download and atomic installation
@@ -498,6 +571,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.10.0** · [Receiver Health Center & Smart Alerts](#receiver-health-center--smart-alerts).
 - Verify against real readsb and dump1090-fa installations (including RTL-SDR, Airspy and non-local input).
 - Test all map providers with valid, restricted keys and real network access; improve attribution handling for imagery-specific coverage.
 - Add optional permanent flight history, multi-receiver comparison, and translated UI; validate analytics on real receiver hardware.

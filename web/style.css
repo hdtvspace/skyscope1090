@@ -164,3 +164,5 @@ body.kiosk .map{height:100%;min-height:0}
 .attribution.imagery-attribution{background:rgb(255 255 255 / 92%)}
 
 @media(max-width:1150px){.topbar,.headbuttons{flex-wrap:wrap}.topbar .station>div{min-width:0}}
+.topbar .headbuttons{flex-wrap:wrap}
+.nav-button.has-alert{border-color:var(--mlat);color:var(--mlat)}

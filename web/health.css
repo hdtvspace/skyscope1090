@@ -1,0 +1,67 @@
+.health-page .analysis-main{max-width:1480px;gap:16px}
+.health-page .topbar{flex-wrap:wrap}
+.health-page .station b{overflow-wrap:anywhere}
+.health-page .analysis-main a:not(.nav-button),#editor a{color:var(--accent);text-underline-offset:3px}
+#dashboard,#resources,.health-grid,#readings,#thresholds{display:grid;gap:14px;min-width:0}
+#dashboard[hidden]{display:none}
+.health-grid,#thresholds{grid-template-columns:repeat(2,minmax(0,1fr))}
+.health-panel,.resource{border:1px solid var(--border);background:var(--panel);border-radius:12px;min-width:0;overflow-wrap:anywhere;padding:16px}
+.health-panel h2{font-size:1.13rem}
+.health-panel .section-title{margin-bottom:13px}
+.health-panel p,#editor p,.event p{color:var(--muted);font-size:.92rem;line-height:1.55}
+.health-panel p:empty{display:none}
+#overview{border-left:4px solid var(--adsb)}
+#overview.attention{border-left-color:var(--mlat)}
+#overview .section-title{margin-bottom:5px}
+#pending{margin-top:5px}
+#resources{grid-template-columns:repeat(5,minmax(0,1fr))}
+.resource{display:grid;gap:7px;align-content:space-between}
+.resource strong{font-size:clamp(1.38rem,2vw,1.88rem);font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.resource small:first-child{font-weight:650;font-size:.94rem}
+.track{height:5px;background:var(--border);border-radius:4px;overflow:hidden}
+.track i{height:100%;display:block;background:var(--adsb);border-radius:4px}
+.attention .track i{background:var(--mlat)}
+#readings{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0 16px}
+#readings div{padding:9px 0}
+#readings dt{font-size:.88rem;color:var(--muted)}
+#readings dd{margin:5px 0 0;font-size:1.25rem;font-weight:650;font-variant-numeric:tabular-nums}
+.health-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--border);padding:10px 0}
+.health-row strong{display:block;font-weight:620;font-size:1rem}
+.health-row small{display:block;line-height:1.5;margin-top:3px}
+.health-row>div{flex:1;min-width:110px}
+#services,#watch{margin-bottom:9px}
+.pill{display:inline-block;font-size:.83rem;font-weight:660;border-radius:6px;padding:4px 8px;background:var(--panel2);color:var(--muted);text-transform:capitalize}
+.health-page .good{color:var(--adsb)}
+.health-page .warning,.attention strong{color:var(--mlat)}
+.health-page .match{color:var(--accent)}
+#events{scroll-margin:100px}
+.event{display:grid;grid-template-columns:10.5rem 6.8rem 1fr;gap:10px;justify-items:start;align-items:baseline;border-top:1px solid var(--border);padding:12px 0}
+.event time{font-size:.88rem;font-variant-numeric:tabular-nums;color:var(--muted)}
+.event p{margin-top:3px}
+#faults .event:first-child{border-top:none;padding-bottom:5px}
+#editor{width:min(650px,calc(100vw - 24px))}
+#editor form{padding:20px;gap:13px;overflow:auto;max-height:86vh}
+#editor form>*{flex:none}
+#editor label{display:grid;gap:6px;font-weight:550;min-width:0}
+#editor input{width:100%;min-width:0;padding:9px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:6px}
+#editor summary{font-weight:650;cursor:pointer;color:var(--accent)}
+#editor details p{margin-top:8px}
+#editor pre{background:var(--bg);padding:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.88rem}
+#editor #ruleMessage{color:var(--adsb)}
+#editor #ruleMessage:empty{display:none}
+@media(max-width:1000px){
+  #resources{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .health-grid{grid-template-columns:1fr}
+}
+@media(max-width:680px){
+  .health-page .analysis-main{padding:10px;gap:12px;grid-template-columns:minmax(0,1fr)}
+  .health-page .topbar{position:static}
+  #resources,#readings{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #resources .resource:last-child{grid-column:1/-1}
+  #dashboard,#resources,.health-grid,#readings{gap:9px}
+  .health-panel,.resource,#editor form{padding:12px}
+  .event{grid-template-columns:1fr auto;align-items:center;gap:6px}
+  .event div{grid-column:1/-1}
+  #events{scroll-margin:10px}
+  #thresholds{grid-template-columns:1fr}
+}

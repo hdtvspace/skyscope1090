@@ -1,0 +1,88 @@
+"""Verify the complete receiver health page in Chrome without contacting a provider."""
+from http.server import ThreadingHTTPServer
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+import unittest
+
+from server import Handler
+
+CHROME = os.getenv('CHROMIUM_EXECUTABLE') or shutil.which('google-chrome')
+SCRIPT = """<script type="module">
+const el=id=>document.getElementById(id);
+function check(ok,msg){if(!ok)throw Error(msg)}
+try{
+  if(el('refresh').disabled)await new Promise(resolve=>{
+    const observer=new MutationObserver(()=>{
+      if(!el('refresh').disabled){observer.disconnect();resolve()}
+    });
+    observer.observe(el('refresh'),{attributes:true});
+  });
+  const fits=()=>document.documentElement.scrollWidth<=innerWidth+1;
+  if(location.search.includes('demo=1')){
+    check(!el('dashboard').hidden,'dashboard '+el('banner').textContent);
+    check(el('summary').textContent.includes('1 active alert'),'active alert');
+    check(el('services').textContent.includes('52 peers'),'MLAT sample');
+    check(el('resources').textContent.includes('52.4'),'temperature');
+    check(el('gainLink').href.includes('demo=1&grid=1'),'demo navigation');
+    check(el('readings').textContent.includes('NM'),'aviation');
+    check(fits(),'dashboard overflow');
+    el('units').click();el('theme').click();
+    check(el('readings').textContent.includes('412.8 km'),'metric');
+    check(document.documentElement.dataset.theme==='light','theme');
+    el('filter').value='type';el('filter').dispatchEvent(new Event('change'));
+    check(el('timeline').children.length===1&&el('timeline').textContent.includes('A400'),'event filter');
+    el('configure').click();
+    check(el('editor').open&&el('temp_c').value==='80','rules');
+    check(el('editor').scrollWidth<=el('editor').clientWidth+1,'rule overflow');
+    el('types').value='AT76=bad';el('download').click();
+    check(!el('types').validity.valid,'invalid rule');
+    el('types').value='at76,AT76 e295';el('types').dispatchEvent(new Event('input',{bubbles:true}));
+    let file,blob;
+    URL.createObjectURL=b=>{blob=b;return 'blob:test'};
+    HTMLAnchorElement.prototype.click=function(){file=this.download};
+    el('download').click();
+    check(file==='health.env','env filename');
+    const config=await blob.text();
+    check(config.includes('SKYSCOPE_HEALTH_TYPES=AT76,E295')&&!config.includes('TOKEN'),'env rules');
+    el('close').click();
+    check(fits(),'metric overflow');
+  }else{
+    check(el('dashboard').hidden&&!el('banner').hidden,'no invented status');
+    check(el('configure').disabled&&fits(),'unavailable state');
+  }
+  document.body.dataset.smoke='passed';
+}catch(error){document.body.dataset.smoke=String(error)}
+</script>"""
+
+
+class BrowserHandler(Handler):
+    def respond(self, code, payload, *args, **kwargs):
+        if self.path.startswith('/health.html'):
+            payload=payload.replace(b'</body>', SCRIPT.encode()+b'</body>')
+        return super().respond(code,payload,*args,**kwargs)
+
+
+@unittest.skipUnless(CHROME, 'set CHROMIUM_EXECUTABLE or install Google Chrome')
+class HealthBrowserTests(unittest.TestCase):
+    def test_demo_and_unavailable(self):
+        server=ThreadingHTTPServer(('127.0.0.1',0),BrowserHandler)
+        server.verbose=False
+        worker=threading.Thread(target=server.serve_forever,daemon=True)
+        worker.start()
+        self.addCleanup(worker.join)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        for width,mode in ((1600,'?demo=1&grid=1'),(390,'?demo=1&grid=1'),(390,'')):
+            with self.subTest(width=width,mode=mode), tempfile.TemporaryDirectory() as profile:
+                url=f'http://127.0.0.1:{server.server_port}/health.html{mode}'
+                result=subprocess.run([CHROME,'--headless','--disable-gpu','--disable-background-networking',
+                  '--no-first-run','--no-default-browser-check','--disable-extensions',f'--user-data-dir={profile}',
+                  f'--window-size={width},950','--virtual-time-budget=12000','--dump-dom',url],
+                  stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=40,text=True)
+                mark=re.search(r'<body[^>]*data-smoke="([^"]+)"',result.stdout)
+                self.assertEqual(mark.group(1) if mark else None,'passed',
+                                 f'{width}px: {mark} {result.stderr[-500:]} {result.stdout[900:2400]}')

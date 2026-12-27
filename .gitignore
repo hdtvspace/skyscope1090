@@ -25,3 +25,6 @@ weather.env
 
 .mictronics-*/
 aircraft_db.zip
+
+# Private receiver monitoring state
+*.health.json

@@ -20,6 +20,7 @@ const value=(n,kind,d=0)=>finite(n)?fmt(converted(n,kind,cfg.metric),d)+' '+unit
 const dataMode=demo?'?demo=1'+(qs.get('grid')==='1'?'&grid=1':''):'';
 $('liveLink').href='/'+dataMode;
 $('gainLink').href='gain.html'+dataMode;
+$('healthLink').href='health.html'+dataMode;
 $('analyticsLink').href='analytics.html'+dataMode;
 $('demoLink').href=demo?'history.html':'history.html?demo=1&grid=1';
 txt('demoLink',demo?'Go to local history':'Demo');

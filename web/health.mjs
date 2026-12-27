@@ -1,0 +1,226 @@
+import {finite,clamp,units,converted} from './core.mjs';
+
+const $=id=>document.getElementById(id);
+const txt=(id,text)=>$(id).textContent=text;
+const qs=new URLSearchParams(location.search),demo=qs.get('demo')==='1';
+const mode=demo?'?demo=1'+(qs.get('grid')==='1'?'&grid=1':''):'';
+const storage='skyscope1090.settings.v1';
+let settings={},data=null,timer;
+try{settings=JSON.parse(localStorage.getItem(storage)||'{}')||{}}catch{}
+const format=(v,unit='',digits=1)=>finite(v)?Number(v.toFixed(digits))+(unit?' '+unit:''):'—';
+const range=km=>format(converted(km,'dist',settings.metric),units(settings.metric).dist);
+const time=(stamp,full=false)=>new Date(stamp*1000).toISOString().slice(full?0:11,full?16:19).replace('T',' ');
+const age=seconds=>!finite(seconds)?'No timestamp':seconds<0?format(-seconds,'s')+' ahead':
+  seconds<60?format(seconds,'s')+' ago':format(seconds/60,'min',0)+' ago';
+function make(tag,text,css){
+  const node=document.createElement(tag);
+  if(text!==undefined)node.textContent=text;
+  if(css)node.className=css;
+  return node;
+}
+for(const [id,path] of [['liveLink','/'],['analyticsLink','analytics.html'],['historyLink','history.html'],
+                        ['gainLink','gain.html'],['analyze','gain.html']])$(id).href=path+mode;
+$('demoLink').href='health.html'+(demo?'':'?demo=1&grid=1');
+txt('demoLink',demo?'Go live':'Try demo');
+txt('stationName',demo?'Demo receiver':settings.name||'Local receiver');
+
+function theme(save=false){
+  const root=document.documentElement;
+  root.dataset.theme=settings.theme==='light'?'light':'dark';
+  root.style.setProperty('--font',clamp(Number(settings.font)||13,11,18)+'px');
+  root.style.setProperty('--accent',root.dataset.theme==='light'?'#087f75':'#25c9ca');
+  txt('theme',root.dataset.theme==='light'?'☾':'☀');
+  txt('units',settings.metric?'Metric · km / m':'Aviation · NM / ft');
+  if(save)try{
+    const old=JSON.parse(localStorage.getItem(storage)||'{}');
+    localStorage.setItem(storage,JSON.stringify({...old,theme:settings.theme,metric:settings.metric}));
+  }catch{}
+  if(data)render();
+}
+function row(parent,title,detail,status,tone=''){
+  const line=make('div',undefined,'health-row'),label=make('div');
+  label.append(make('strong',title));
+  if(detail)label.append(make('small',detail));
+  line.append(label,make('span',status,'pill '+tone));
+  parent.append(line);
+}
+function resource(label,reading,note,v,attention=false){
+  const box=make('div',undefined,'resource'+(attention?' attention':''));
+  box.append(make('small',label),make('strong',reading));
+  if(finite(v)){
+    const track=make('div',undefined,'track'),fill=make('i');
+    fill.style.width=clamp(v,0,100)+'%';
+    track.append(fill);box.append(track);
+  }
+  box.append(make('small',note));$('resources').append(box);
+}
+function resources(){
+  const {host:h,clock:c,rules:r}=data;
+  $('resources').replaceChildren();
+  resource('CPU temperature',format(h.cpu_c,'°C'),'Alert at '+r.temp_c+' °C',h.cpu_c,h.cpu_c>=r.temp_c);
+  resource('Memory used',format(h.ram_pct,'%'),'Alert at '+r.ram_pct+'%',h.ram_pct,h.ram_pct>=r.ram_pct);
+  resource('Storage used',format(h.disk_pct,'%'),finite(h.free_gib)?format(h.free_gib,'GiB')+' free':'Unavailable',h.disk_pct,h.disk_pct>=r.disk_pct);
+  const up=h.uptime;
+  resource('Host uptime',finite(up)?Math.floor(up/86400)+'d '+Math.floor(up%86400/3600)+'h':'—',
+    finite(up)?Math.floor(up%3600/60)+'m · since boot':'Unavailable');
+  const sync=c.synced===true?'Synchronized':c.synced===false?'Unsynchronized':'Sync unknown';
+  resource('Chrony offset',(c.offset_ms>0?'+':'')+format(c.offset_ms,'ms',3),sync+' · ±'+r.clock_ms+' ms',
+    null,c.synced===false||Math.abs(c.offset_ms)>=r.clock_ms);
+}
+function receiver(){
+  const x=data.receiver;
+  $('feeds').replaceChildren();
+  for(const [name,ok,seconds] of [['aircraft.json',x.aircraft_ok,x.age],['stats.json',x.stats_ok,x.stats_age]]){
+    row($('feeds'),name,age(seconds),ok?'Current':finite(seconds)?'Stale or invalid':'Unavailable',ok?'good':'warning');
+  }
+  $('readings').replaceChildren();
+  const metrics=[['Aircraft',format(x.aircraft)],['MLAT',format(x.mlat)],['Local rate',format(x.rate,'msg/s')],
+    ['SDR gain',format(x.gain,'dB')],['Strong > −3 dBFS',format(x.strong_pct,'%',2)],['Noise',format(x.noise,'dBFS')],
+    ['Dropped blocks',format(x.dropped)],['ADS-B range',range(x.range_km)],['Range record',range(data.record_km)]];
+  for(const [label,value] of metrics){
+    const pair=make('div');
+    const over=label==='Strong > −3 dBFS'&&data.rules.strong_pct&&x.accepted>=1000&&x.strong_pct>=data.rules.strong_pct;
+    pair.append(make('dt',label),make('dd',value,over?'warning':''));$('readings').append(pair);
+  }
+  txt('probed','Checked '+time(data.probe_time)+' UTC');
+  const list=$('services');
+  list.replaceChildren();
+  for(const s of data.services){
+    const m=s.mlat;
+    let detail=s.group;
+    if(m)detail+=' · '+m.peer_count+' peers · '+m.sync+' · '+format(m.outlier_percent,'%',2)+' outliers · '+age(data.now-m.now);
+    else if(s.group==='MLAT')detail+=' · Peer and sync data unavailable';
+    const problem=['failed','inactive'].includes(s.status)||['bad sync','no peers'].includes(m?.sync);
+    row(list,s.name,detail,s.status,problem?'warning':s.status==='active'?'good':'');
+  }
+  if(!data.services.length)list.append(make('p','No supported services visible. Check systemd access on this host.'));
+}
+const kinds={fault:'Fault',recovery:'Recovery',type:'Type',favorite:'Favorite',range:'Range'};
+function events(target,items,empty){
+  const node=$(target);
+  node.replaceChildren();
+  for(const item of items){
+    const line=make('div',undefined,'event'),desc=make('div'),stamp=make('time',time(item.time,true));
+    stamp.dateTime=new Date(item.time*1000).toISOString();stamp.title=stamp.dateTime;
+    desc.append(make('b',item.title),make('p',item.detail));
+    const tone=item.kind==='fault'?'warning':item.kind==='recovery'?'good':'match';
+    line.append(stamp,make('span',kinds[item.kind],'pill '+tone),desc);
+    node.append(line);
+  }
+  if(!items.length&&empty)node.append(make('p',empty));
+}
+function timeline(){
+  if(!data)return;
+  const kind=$('filter').value;
+  const items=data.events.filter(e=>!kind||e.kind===kind);
+  events('timeline',items,'No events for this selection.');
+  txt('logTitle','Event log · '+items.length+' · UTC');
+}
+function render(){
+  const {active,pending,receiver:x,rules:r}=data;
+  const partial=!x.aircraft_ok||!x.stats_ok||data.clock.synced===null||!data.services.length||
+    Object.values(data.host).includes(null)||!finite(data.clock.offset_ms)||
+    data.services.some(s=>s.status==='unknown'||s.group==='MLAT'&&(!s.mlat||s.mlat.sync==='peers only'));
+  const attention=active.length||pending.length||partial;
+  const status=active.length?active.length+' active alert'+(active.length===1?'':'s'):pending.length?'Checking readings':
+    partial?'Partial data':'No active alerts';
+  txt('collectorStatus',(demo?'DEMO · ':'')+status);
+  $('statusDot').className='status-dot'+(attention?'':' live');
+  txt('subtitle',(demo?'Synthetic example':'Updated')+' · '+time(data.now)+' UTC · Refresh every 15 s');
+  const messages=[];
+  if(demo)messages.push('Demo only. Synthetic readings and alerts. No messages sent.');
+  if(data.invalid.length)messages.push('Invalid rules using defaults: '+data.invalid.join(', ')+'.');
+  if(!demo&&!data.persistent)messages.push('In-memory history only. Events and records may be lost on restart.');
+  txt('banner',messages.join(' '));$('banner').hidden=!messages.length;
+  $('overview').classList.toggle('attention',!!attention);
+  txt('summary',status);
+  events('faults',active,'');
+  const notes=[];
+  if(pending.length){
+    const labels={aircraft:'decoder feed',analytics:'analytics',stats:'decoder statistics',temp_c:'CPU temperature',
+      ram_pct:'RAM',disk_pct:'storage',clock:'clock',strong_pct:'strong signals',min_rate:'local rate',dropped:'dropped blocks'};
+    notes.push('Awaiting a second reading · '+pending.map(k=>labels[k]||k.replace(':',' ')).join(', ')+'.');
+  }
+  if(partial)notes.push('Some checks are unavailable. A dash means no reading.');
+  if(!attention)notes.push('No confirmed faults in the latest checks.');
+  txt('pending',notes.join(' '));
+  resources();receiver();
+  txt('retention',demo?'Synthetic history':data.persistent?'Up to 200 events · 30 days':'Current session only');
+  const watch=$('watch');watch.replaceChildren();
+  row(watch,'Aircraft types',r.types.join(', ')||'No type filters',r.types.length+' selected');
+  row(watch,'Favorites',r.favorites.join(', ')||'No aircraft filters',r.favorites.length+' selected');
+  row(watch,'Range records',r.record_km?'From '+range(r.record_km)+' · first observation sets the baseline':'Recording only',r.record_km?'Enabled':'Off');
+  const channels=Object.entries(data.channels);
+  txt('channels',channels.length?'External delivery · '+channels.map(([k,v])=>k+' — '+v).join(' · '):
+    'Local alerts only. External delivery is off.');
+  timeline();
+}
+async function refresh(){
+  clearTimeout(timer);
+  $('refresh').disabled=true;
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
+  try{
+    const response=await fetch('api/health'+(demo?'?demo=1':''),{cache:'no-store',signal:controller.signal});
+    if(!response.ok)throw Error();
+    data=await response.json();
+    if(data.demo!==demo)throw Error();
+    render();
+    $('dashboard').hidden=false;$('configure').disabled=false;
+  }catch{
+    data=null;
+    $('dashboard').hidden=true;$('configure').disabled=true;
+    $('statusDot').className='status-dot offline';
+    txt('collectorStatus','Unavailable');
+    txt('subtitle','Waiting for fresh data');
+    txt('banner','Health monitor unavailable. Check that SkyScope is running with monitoring enabled. Retrying in 15 seconds.');
+    $('banner').hidden=false;
+  }finally{
+    clearTimeout(timeout);$('refresh').disabled=false;timer=setTimeout(refresh,15000);
+  }
+}
+
+const fields=[
+  ['temp_c','CPU temperature (°C)',40,110],['ram_pct','RAM used (%)',50,100],
+  ['disk_pct','Storage used (%)',50,100],['clock_ms','Clock error (ms)',1,60000],
+  ['strong_pct','Strong signals (%)',0,100],['min_rate','Minimum local msg/s',0,10000],
+  ['record_km','Range record minimum (km)',0,1000]
+];
+for(const [id,title,min,max] of fields){
+  const label=make('label',title),input=make('input');
+  Object.assign(input,{id,type:'number',min,max,step:'any',required:true});
+  label.append(input);$('thresholds').append(label);
+}
+const lists=['types','favorites'];
+$('configure').onclick=()=>{
+  for(const [key,value] of Object.entries(data.rules)){
+    $(key).value=Array.isArray(value)?value.join(', '):value;
+    $(key).setCustomValidity('');
+  }
+  txt('ruleMessage',demo?'This file starts with example rules. Replace them before use.':'');
+  $('editor').showModal();
+};
+$('close').onclick=()=>$('editor').close();
+$('ruleForm').oninput=e=>{e.target.setCustomValidity('');txt('ruleMessage','')};
+$('ruleForm').onsubmit=e=>{
+  e.preventDefault();
+  const lines=fields.map(([id])=>'SKYSCOPE_HEALTH_'+id.toUpperCase()+'='+String($(id).valueAsNumber));
+  for(const id of lists){
+    const input=$(id);
+    const terms=[...new Set(input.value.trim().toUpperCase().split(/[,\s]+/).filter(Boolean))];
+    if(terms.length>50||terms.some(t=>!/^[A-Z0-9-]{1,12}$/.test(t))){
+      input.setCustomValidity('Use up to 50 codes, each 1–12 letters, numbers or hyphens.');
+      input.reportValidity();return;
+    }
+    lines.push('SKYSCOPE_HEALTH_'+id.toUpperCase()+'='+terms.join(','));
+  }
+  const link=make('a');
+  link.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/plain'}));
+  link.download='health.env';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  txt('ruleMessage','Download requested. Install the file on the receiver to apply these rules.');
+  $('editor').querySelector('details').open=true;
+};
+$('filter').onchange=timeline;
+$('refresh').onclick=refresh;
+$('theme').onclick=()=>{settings.theme=settings.theme==='light'?'dark':'light';theme(true)};
+$('units').onclick=()=>{settings.metric=!settings.metric;theme(true)};
+theme();refresh();

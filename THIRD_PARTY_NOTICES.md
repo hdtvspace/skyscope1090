@@ -23,6 +23,23 @@ retain their source terms. Keep their credits when sharing screenshots.
   [setup-python](https://github.com/actions/setup-python/blob/v5/LICENSE) (MIT).
   These runtimes, tools and actions are installed separately or run in CI.
 
+## Receiver Health Center and Smart Alerts
+
+The health monitor, rule editor and demo data are original SkyScope software under the MIT license.
+They use local decoder measurements and the same aircraft identity sources credited below,
+including VRS (CC0) and the [Mictronics Aircraft Database](https://github.com/Mictronics/aircraft-database)
+([ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/)). Retain source credits when sharing aircraft alerts.
+
+- Linux host readings, [systemd](https://www.freedesktop.org/software/systemd/man/latest/systemctl.html)
+  unit states, [journalctl](https://www.freedesktop.org/software/systemd/man/latest/journalctl.html)
+  statistics and [Chrony](https://chrony-project.org/doc/4.6/chronyc.html) tracking output come from
+  the receiver. MLAT support reads numeric client statistics where available.
+  These programs and the monitored feeder clients are installed separately.
+- Optional [ntfy](https://docs.ntfy.sh/publish/), [Telegram Bot API](https://core.telegram.org/bots/api#sendmessage)
+  and [Home Assistant webhook](https://www.home-assistant.io/docs/automation/trigger/#webhook-trigger)
+  integrations use the Python standard library. No provider SDKs are bundled.
+  Operators choose destinations and event categories. The selected providers' terms and privacy policies apply.
+
 ## Gain Analyzer and Hardware A/B
 
 The analysis code, charts and synthetic examples are original SkyScope software
