@@ -1,6 +1,7 @@
 {
   "sources": {
     "faa": "FAA designator",
+    "drf": "DRF Luftrettung station",
     "reported": "Community report",
     "shared": "Shared callsign",
     "eurocontrol": "EUROCONTROL example",
@@ -54,6 +55,10 @@
     {"id":"TROY","group":"Drones","label":"Possible MQ-9 Reaper","source":"reported","match":"number","types":["Q9","MQ9","MQ9A"]},
     {"id":"COMET","group":"Drones","label":"Possible MQ-9 Reaper","source":"reported","match":"number","types":["Q9","MQ9","MQ9A"]},
     {"id":"PHONX","group":"Drones","label":"Possible MQ-9 Reaper","source":"reported","match":"number","types":["Q9","MQ9","MQ9A"]},
+
+    {"id":"CHX42","group":"Helicopters","label":"Christoph 42 · DRF Luftrettung · Rendsburg","stationModel":"Airbus H145 (five-blade)","source":"drf","match":"exact"},
+    {"id":"CHXE5","group":"Helicopters","label":"Christoph Europa 5 · DRF Luftrettung · Niebüll","stationModel":"Airbus H145 (five-blade)","source":"drf","match":"exact"},
+    {"id":"CHX","group":"Helicopters","label":"German air rescue helicopters","voice":"CHRISTOPH","source":"faa","match":"number"},
 
     {"id":"HBAL","group":"Balloons","label":"High-altitude balloon series","examples":["HBAL01","HBAL03","HBAL356","HBAL527"],"source":"reported","match":"number","types":["BALL"]},
     {"id":"HBALAERO","group":"Balloons","label":"Aerostar high-altitude balloon planning example","source":"eurocontrol","match":"exact","types":["BALL"]},

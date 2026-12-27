@@ -1,8 +1,8 @@
-import {setupFlightIDs} from './flight-ids.mjs';
+import {setupFlightIDs,flightIDEntry} from './flight-ids.mjs';
 import {WeatherCenter} from './weather.mjs';
-import {AIRCRAFT_DATA_CREDITS,aircraftFamily,isGroundStation,finite,coord,normalize,stats,units,converted,sortAircraft,clamp,ADSB_COLORS,automaticAdsbColor,resolveAdsbColor,MLAT_COLORS,automaticMlatColor,resolveMlatColor,ALTITUDE_BANDS,markerProfile,iconScale,trafficMatches} from './core.mjs';
+import {AIRCRAFT_DATA_CREDITS,aircraftFamily,isGroundStation,finite,coord,normalize,stats,units,converted,sortAircraft,clamp,ADSB_COLORS,automaticAdsbColor,resolveAdsbColor,MLAT_COLORS,automaticMlatColor,resolveMlatColor,ALTITUDE_BANDS,markerProfile,markerColors,markerFill,markerHeading,displayType,iconScale,trafficMatches} from './core.mjs';
 import {vectorBase,vectorStyle,safeStyleURL,OFM_STYLES} from './vector.mjs';
-import {drawSymbol} from './aircraft.mjs';
+import {drawSymbol,updateSymbolBadge} from './aircraft.mjs';
 import {RadarMap} from './map.mjs';
 import {SelectionLookup,estimateLeg,aircraftName,drawItinerary} from './intelligence.mjs';
 import {demo,demoDetails} from './demo.mjs';
@@ -173,10 +173,10 @@ function renderDetail(){
     if(ground){lookupSelection.reset();$('itinerary').replaceChildren()}
     else drawItinerary($('itinerary'),data);
     txt('selectedFlight',a.flight||a.hex);
-    const type=ground?'GROUND':a.t||data.type;
+    const type=ground?'GROUND':displayType(a,data);
     txt('selectedType',type);$('selectedType').hidden=!type;
     txt('selectedAirline',ground?'Gran Canaria':data.club||route?.airline||data.operator||'');
-    showFlightID(data.flight_id);
+    showFlightID(data.flight_id,!type&&!a.model&&!data.model);
     const warning=data.identity_warning||(!data.flight_id&&data.callsign_hint)||(data.conflict?'Conflicting aircraft record · using decoder identity':'');
     txt('selectionConflict',warning);
     $('selectionConflict').hidden=!warning;
@@ -187,10 +187,20 @@ function renderDetail(){
     const credits=[data.reference||data.identity_warning||data.flight_id||data.callsign_hint?'Local reference supplement':'',data.mictronics?'Mictronics · ODC-By 1.0 · imported '+new Date(data.mictronics_updated*1000).toISOString().slice(0,10):'',data.updated?source:''].filter(Boolean);
     txt('aircraftSource',isDemo?'Synthetic example':credits.join(' · ')||'Decoder');
   }
+  // A station match can illustrate the rescue service on the card. Only
+  // independent type or category evidence controls the marker on the map.
+  const target={...a,t:displayType(a,data),model:a.model||data.model};
+  let profile=markerProfile(target);
+  if(profile.kind==='unknown'&&flightIDEntry(data.flight_id)?.group==='Helicopters'){
+    profile=markerProfile({category:'A7'});
+  }
+  const css=getComputedStyle(document.documentElement);
+  const colors=markerColors(key=>css.getPropertyValue(key).trim());
+  updateSymbolBadge($('selectedSymbol'),profile,markerFill(a,cfg,colors),markerHeading(a));
   const modelName=aircraftName(a,data);
   txt('selectedModel',modelName);
   const engine=[data.engines==='C'?'Combined':data.engines,data.engine].filter(Boolean).join(' × ');
-  const role=modelName==='Airbus A330 MRTT'?'Tanker / transport':aircraftFamily(a.t||data.type)?.role;
+  const role=modelName==='Airbus A330 MRTT'?'Tanker / transport':aircraftFamily(target.t)?.role;
   txt('selectedSpecs',ground?'Fixed transmitter':[a.r||data.registration,a.year||data.year,data.category||role,engine].filter(Boolean).join(' · '));
   const leg=estimateLeg(a,data,fresh,staleAge);
   $('fitLeg').hidden=!leg.points||!cfg.routeLine;
@@ -315,7 +325,7 @@ $('adsbColor').addEventListener('input',()=>{$('adsbAuto').checked=false});$('ad
 for(const id of ['iconSize','adsbColor','mlatColor'])$(id).addEventListener('input',previewSymbols);
 for(const id of ['adsbAuto','mlatAuto'])$(id).addEventListener('change',previewSymbols);
 $('retryMap').onclick=()=>map.retryVector();
-$('colorMode').onchange=e=>{cfg.colorMode=e.target.value;persist();mapOptions()};
+$('colorMode').onchange=e=>{cfg.colorMode=e.target.value;persist();mapOptions();renderDetail()};
 $('toggleTraffic').onclick=()=>{cfg.sidebarHidden=!cfg.sidebarHidden;persist();syncSidebar()};
 $('kiosk').onclick=()=>setKiosk(!document.body.classList.contains('kiosk'));
 $('fullScreen').onclick=async()=>{

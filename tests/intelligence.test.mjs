@@ -196,3 +196,19 @@ test('U2 covers both Dragon Lady and ER-2, with no operator inferred',()=>{
   assert.equal(aircraftName({t:'ER2'}),'Lockheed ER-2');
   assert.equal(aircraftName({flight:'U21234'}),'Aircraft type unknown');
 });
+
+test('helicopters get local names and callsigns never identify a specific aircraft',()=>{
+  for(const [t,name] of [['EC45','Airbus EC145 / H145 family'],['H145','Airbus H145'],
+      ['EC35','Airbus EC135 / H135 family'],['H135','Airbus H135'],['R44','Robinson R44'],
+      ['AW139','Leonardo AW139'],['H47','Boeing CH-47 Chinook']]){
+    assert.equal(aircraftName({t,desc:'H2T'}),name);
+    assert.equal(aircraftName({flight:'CHX42'},{type:t,flight_id:'CHX42'}),name);
+  }
+  assert.equal(aircraftName({category:'A7',t:'ZZZZ'}),'Helicopter');
+  assert.equal(aircraftName({desc:'H2T'}),'Helicopter');
+  assert.equal(aircraftName({flight:'CHX42'},{flight_id:'CHX42'}),'Rescue helicopter · callsign match');
+  assert.equal(aircraftName({t:'EC45',desc:'MBB-BK117 D-3'}),'Airbus H145 (D-3)');
+  assert.equal(aircraftName({},{type:'EC45',model:'H145 D2'}),'Airbus H145 (D-2)');
+  assert.equal(aircraftName({flight:'CHX42',t:'A320'}),'Airbus A320');
+  assert.equal(aircraftName({t:'EC35',desc:'Airbus H135 P3'}),'Airbus H135 P3');
+});

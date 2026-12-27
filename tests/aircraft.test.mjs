@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {markerProfile,iconScale} from '../web/core.mjs';
-import {drawSymbol,symbolOutline} from '../web/aircraft.mjs';
+import {drawSymbol,symbolOutline,updateSymbolBadge} from '../web/aircraft.mjs';
 import {demo} from '../web/demo.mjs';
 
 // Canvas calls are recorded in Node. Browser smoke tests also check pixels.
@@ -110,8 +110,9 @@ test('catalog designators are unique and resolve to drawable vector profiles',as
     for(const t of row.codes.split(' ')){
       assert.match(t,/^[A-Z0-9]{2,5}$/);
       assert.ok(!codes.has(t),t);codes.add(t);
-      const profile=markerProfile({t,category:'A7'});
-      assert.notEqual(profile.kind,'rotorcraft',t);
+      const helicopter=row.role==='Helicopter';
+      const profile=markerProfile({t,category:helicopter?'A3':'A7'});
+      assert.equal(profile.kind==='rotorcraft',helicopter,t);
       assert.notEqual(profile.kind,'unknown',t);
       assert.ok(record(profile,150).paths.length,t);
     }
@@ -153,4 +154,24 @@ test('only an explicit BALL type gets an upright balloon including without a tra
   assert.ok(markerProfile({t:'C5M'}).size>markerProfile({t:'C17'}).size);
   assert.equal(markerProfile({t:'Q25'}).kind,'uas');
   assert.notEqual(markerProfile({flight:'RCH042'}).shape,'airlift');
+});
+
+test('selection SVG shares the map paths and replaces details on every shape change',()=>{
+  const svg={children:[{},{}].map(()=>({setAttribute(key,v){this[key]=v}})),style:{},dataset:{}};
+  const [body,detail]=svg.children;
+  for(const [plane,heading,rotation] of [
+    [{t:'EC45',desc:'MBB-BK117 D-3'},235,235],[{t:'EC35'},null,0],[{t:'B738'},125,125],
+    [{t:'H47'},350,350],[{t:'BALL'},220,0],[{flight:'7777XCAN'},32,0],[{t:'R44'},70,70]]){
+    const profile=markerProfile(plane);
+    updateSymbolBadge(svg,profile,'#006b63',heading);
+    const paths=record(profile,90,160).paths;
+    assert.equal(body.d,paths[0].d);
+    assert.equal(detail.d,paths[1]?.d||'');
+    assert.equal(svg.style.transform,'rotate('+rotation+'deg)');
+    assert.equal(body.stroke,'#ffffff');
+  }
+  updateSymbolBadge(svg,markerProfile({category:'B2'}),'#49e0c1',90);
+  assert.equal(detail.d,'');
+  assert.match(body.d,/^M/);
+  assert.equal(body.stroke,'#081522');
 });

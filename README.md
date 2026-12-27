@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.11.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.11.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -94,7 +94,7 @@ Open the new port in your browser. The previous installation can be updated even
 
 ## Features
 
-- [Flight ID guide](#flight-id-guide) for military callsigns, drones and balloons. Search by ID or radio name even when the receiver is offline.
+- [Flight ID guide](#flight-id-guide) for military callsigns, drones, rescue helicopters and balloons. Search by ID or radio name even when the receiver is offline.
 - [Weather Center](#weather-center) in Airspace with regional observations, selectable airport reports, wind, radar, warnings and a receiver history comparison.
 
 - [Aircraft Intelligence](#aircraft-intelligence) in Airspace. Select a symbol or row to inspect the aircraft, a possible route and estimates calculated locally. Try **DEMO03** for a direct flight or **DEMO01** for an itinerary with stops.
@@ -502,7 +502,7 @@ Obtain the original [Mictronics aircraft_db.zip](https://github.com/Mictronics/a
 
 ## Aircraft type data
 
-SkyScope uses the ICAO type designator (`t`) already supplied by readsb or another compatible decoder, with a built-in non-exhaustive classification of common aircraft types. If no recognized type is available, the ADS-B emitter `category` is used (A1–A7, B and C categories where meaningful). When both are missing or unknown, the marker is generic. MLAT aircraft can also display type-specific markers when the decoder knows their type. No type is inferred from speed, altitude, callsign or the data-source field `type`.
+SkyScope uses the ICAO type designator (`t`) already supplied by readsb or another compatible decoder, with a built-in non-exhaustive classification of common aircraft types. If no recognized type is available, the ADS-B emitter `category` is used (A1–A7, B and C categories where meaningful). With neither field available, a recognizable helicopter description such as `H2T` can still supply the general class. Other unidentified targets use a generic marker. MLAT aircraft can also display type-specific markers when the decoder knows their type. No type is inferred from speed, altitude, callsign or the data-source field `type`.
 
 The local display includes AT75 (ATR 72-500), AT76 (ATR 72-600), E295 (Embraer E195-E2), A400 (Airbus A400M Atlas military transport) and A20N (Airbus A320neo). The A320-251N variant is shown when a matching decoder or aircraft record supplies the detail. A20N alone covers multiple variants.
 
@@ -532,21 +532,32 @@ The [local aircraft catalog](web/aircraft-types.json) supplements VRS and Mictro
 
 The catalog also recognizes selected decoder spellings such as `C130J`, `RQ4D` and `MQ9`. These aliases are for display. Type filters, CSV and exact-match Health rules use the received or locally resolved code.
 
+### Rescue helicopters
+
+The local catalog includes 54 helicopter entries covering 91 type codes and decoder aliases. Examples include Airbus EC135 / H135 (`EC35`), EC145 / H145 (`EC45`), Leonardo AW139 (`A139`), Robinson R44, Sikorsky S-92 and Boeing CH-47 Chinook (`H47`). With only category `A7` or a generic helicopter description such as `H2T` the card can identify the class while leaving the type code blank.
+
+Try **Demo → CHX42**. The synthetic target has an A7 category and no type code. Its card links to **Christoph 42** at DRF Luftrettung in Rendsburg. The usual station aircraft is an Airbus H145 with five blades. A substitute may fly under the same callsign. SkyScope keeps this reference separate from the received model and hides the usual station model on the card when a type is available.
+
+Try **CHXE5** for an example with `EC45` and explicit BK117 D-3 model data. This displays **Airbus H145 (D-3)** and the five-blade symbol. A bare `EC45` covers several variants. The callsign alone never chooses a variant.
+
 ### Flight ID guide
 
-Open **Aircraft → Flight IDs** next to **CSV**. Search by ID, name or radio name, or choose **Military**, **Drones** or **Balloons**. The [local guide](web/flight-ids.json) ships with SkyScope and needs no API key or extra download. You can browse all 43 entries without receiving a matching signal.
+Open **Aircraft → Flight IDs** next to **CSV**. Search by ID, name or radio name, or choose **Military**, **Drones**, **Helicopters** or **Balloons**. The [local guide](web/flight-ids.json) ships with SkyScope and needs no API key or extra download. You can browse all 46 entries without receiving a matching signal.
 
 | Group | Examples | How to read a match |
 | --- | --- | --- |
 | Military (31) | `RCH` (REACH), `RRR` (ASCOT), `GAF`, `AME`, `QID`, `MMF` | The guide distinguishes three-letter designators from spoken radio names. `RFR` is a general Royal Air Force prefix. `NATO` is ambiguous. Neither identifies a drone. |
 | Drones (7) | `MAG` (MAGMA), `NOU`, `FORTE`, `MAGMA`, `TROY`, `COMET`, `PHONX` | `MAG` and `NOU` are published designators. The five longer patterns are community reports and appear as **Unverified**. |
+| Helicopters (3) | `CHX` (CHRISTOPH), `CHX42`, `CHXE5` | German air rescue prefix and two [DRF station references](#rescue-helicopters). Only exact station IDs show the station aircraft. |
 | Balloons (5) | `HBAL` followed by digits, `HBAL AERO`, `D-O…`, `OH-FIN`, `HB-QIK` | These include a reported high-altitude series, a flight-planning example, a German registration format and two historical registrations. The guide lists historical examples such as `HBAL01` and `HBAL356`. |
 
 Select a target on the map or in the list. When a reference applies, open it from **Aircraft Intelligence** to see its source and format. Try the synthetic **Demo** targets `RCH042`, `FORTE42` and `HBAL042`. The demo provides their type codes separately.
 
-The guide accepts partial searches. Live checks use the whole ID and require digits after callsign prefixes. Existing route matches, disputed identities and conflicting type evidence can suppress a hint. Callsigns are reused. A reference never sets the type, registration, operator, route, base or icon, and cannot trigger an aircraft-type alert. An explicitly configured favorite callsign can still match the received callsign. See [sources and limitations](THIRD_PARTY_NOTICES.md).
+The guide accepts partial searches. Live checks use the whole ID. Exact station IDs take precedence over numeric prefix patterns. Existing route matches, disputed identities and conflicting type evidence can suppress a hint. Callsigns are reused. A reference never sets a target’s type, registration, operator, route, base or map marker, and cannot trigger an aircraft-type alert. For a rescue callsign without other evidence the card can show a generic helicopter badge labeled as a callsign match. An explicitly configured favorite callsign can still match the received callsign. See [sources and limitations](THIRD_PARTY_NOTICES.md).
 
 ### Reading the symbols
+
+Select a map marker or an aircraft row. A small SVG beside the callsign in **Aircraft Intelligence** follows the selected object, its track or true heading and the active **Color by** setting. It remains visible when you collapse the card. Without direction data, the card shows the silhouette in its default orientation. The map keeps its neutral marker.
 
 The silhouette represents an aircraft family. The type code in the aircraft list comes from the decoder or compatible local identity data when the decoder does not supply it. Sizes are relative screen sizes, independent of map zoom. Rotor blades are static and schematic. Shapes are shared across OpenFreeMap, OpenMapTiles, raster imagery and the offline grid. All paths are stored locally and cached by the browser.
 
@@ -642,7 +653,7 @@ Node 20.10+ is only required for development tests. CI runs automatically on Git
 
 ```text
 web/           HTML, CSS, ES modules, map renderer and demo data
-web/aircraft.mjs  original vector silhouettes and Canvas renderer
+web/aircraft.mjs  original vector silhouettes, Canvas map and SVG selection badge
 web/aircraft-types.json  offline aircraft families, categories and map profiles
 web/intelligence.mjs  selection, local itinerary and direct-distance estimates
 standing_data.py  public bulk file import and daily cache replacement

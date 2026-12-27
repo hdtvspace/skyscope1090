@@ -54,6 +54,12 @@
 </dialog>
 <div id="map" class="map" tabindex="0" aria-label="Interactive map. Arrow keys pan, plus and minus zoom."><div id="vectorMap" class="vector-map" data-state="inactive" aria-hidden="true"></div><canvas id="mapCanvas"></canvas><div class="map-controls"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="home" aria-label="Center on receiver" title="Center on receiver"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><circle cx="12" cy="8" r="1.5" fill="currentColor"/><path d="M8 4a5.7 5.7 0 0 0 0 8M16 4a5.7 5.7 0 0 1 0 8M5 1.5a9.5 9.5 0 0 0 0 13M19 1.5a9.5 9.5 0 0 1 0 13M8 22l4-13 4 13M9.5 18h5"/></svg></button><button id="fit" aria-label="Fit all visible aircraft" title="Fit all visible aircraft">⤢</button><button id="fullScreen" aria-label="Toggle fullscreen" title="Fullscreen">⛶</button><button id="kiosk" aria-label="Kiosk mode" title="Kiosk mode">▣</button></div><div class="map-corner"><span class="live-indicator" id="mapStatus">Waiting for receiver</span><span id="weatherStatus"></span><span id="mapProviderStatus" role="status"></span><button id="retryMap" hidden>Retry vector map</button></div><aside id="selectedCard" class="selected-card" aria-label="Aircraft Intelligence" hidden>
   <div class="sel-head">
+    <span class="symbol-badge" aria-hidden="true">
+      <svg id="selectedSymbol" viewBox="-61 -61 122 122">
+        <path stroke-width="6" stroke-linejoin="round"></path>
+        <path></path>
+      </svg>
+    </span>
     <div><small id="selectionTitle">Aircraft Intelligence</small><h3 id="selectedFlight"></h3></div>
     <span id="selectedType" class="flight-type"></span>
     <button id="collapseCard" type="button" aria-controls="flightBody" aria-expanded="true" aria-label="Collapse aircraft details">−</button>
@@ -89,15 +95,15 @@
 <label>Max altitude (<span class="altUnit">ft</span>)<input id="maxAlt" type="number" step="any" placeholder="Any"></label>
 <label>Max range (<span id="rangeUnit">NM</span>)<input id="maxDist" type="number" min="0" step="any" placeholder="Any"></label>
 <button id="clearFilters" type="button">Reset advanced filters</button></div></details><div class="table-scroll"><table><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty">Waiting for aircraft.json…</div></div><div class="table-footer"><span id="foot">Waiting for receiver data</span><button class="quiet" id="clear">Clear selection</button></div></section></main>
-<footer class="bottom"><span>SkyScope 1090 <b>v0.11.0</b> · <a href="LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Data &amp; licenses</a></span><span id="clock">—</span><span>For reception monitoring · Not for navigation</span></footer>
+<footer class="bottom"><span>SkyScope 1090 <b>v0.11.1</b> · <a href="LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Data &amp; licenses</a></span><span id="clock">—</span><span>For reception monitoring · Not for navigation</span></footer>
 <dialog id="flightIDs" aria-labelledby="idTitle" aria-describedby="idDisclaimer">
   <div class="settings-head">
     <div><h2 id="idTitle">Flight ID guide</h2><p>Local reference · <span id="idCount" role="status"></span></p></div>
     <button id="closeIDs" aria-label="Close flight ID guide">×</button>
   </div>
   <div class="id-tools">
-    <input autofocus type="search" id="idSearch" aria-label="Search flight IDs, names and radio names" placeholder="Try RCH123, FORTE or HBAL…" maxlength="60">
-    <select id="idGroup" aria-label="Flight ID group"><option value="">All groups</option><option>Military</option><option>Drones</option><option>Balloons</option></select>
+    <input autofocus type="search" id="idSearch" aria-label="Search flight IDs, names and radio names" placeholder="Try CHX42, FORTE or HBAL…" maxlength="60">
+    <select id="idGroup" aria-label="Flight ID group"><option value="">All groups</option><option>Military</option><option>Drones</option><option>Helicopters</option><option>Balloons</option></select>
   </div>
   <ul id="idResults" tabindex="0" aria-label="Flight ID references"></ul>
   <div class="id-footer"><p id="idDisclaimer">Callsigns can be reused. A match alone cannot confirm an aircraft, operator or mission. BALL is a balloon type code.</p>

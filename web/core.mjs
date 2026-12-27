@@ -53,7 +53,7 @@ const markerProfiles = Object.freeze(Object.fromEntries([
   ['globalHawk',30,'globalHawk','uas'], ['reaper',24,'reaper','uas'],
   ['highPerformance',21,'generic'], ['rotorcraft',26,'helicopter'],
   ['lightRotor',23,'lightRotor','rotorcraft'], ['heavyRotor',30,'heavyRotor','rotorcraft'],
-  ['fiveRotor',30,'fiveRotor','rotorcraft'], ['tandem',32,'tandem','rotorcraft'], ['glider',23,'glider'],
+  ['rescueFive',27,'rescueFive','rotorcraft'], ['fiveRotor',30,'fiveRotor','rotorcraft'], ['tandem',32,'tandem','rotorcraft'], ['glider',23,'glider'],
   ['station',29,'mast'], ['vehicle',16,'vehicle'], ['other',14,'dot'], ['unknown',23,'generic'],
 ].map(([key,size,shape,kind=key])=>[key,Object.freeze({kind,size,shape})])));
 const typeGroups = {
@@ -76,11 +76,6 @@ const typeGroups = {
   trijet:'DC10 MD11',
   jumbo:'B741 B742 B743 B744 B748 B74R B74S',
   super:'A388',
-  lightRotor:'R22 R44 R66 B06 B505 B212 UH1',
-  rotorcraft:'B105 B407 B412 B427 B429 BK17 EC20 EC30 EC35 EC45 H135 H145 H160 H175 AS50 AS55 A109 A119 A139 A169 A189 S76 S70 H60 MD52 MD60 EXPL EC75',
-  heavyRotor:'AS32 AS65 S92 NH90 H53',
-  fiveRotor:'EC25 H225 S61 EH10 MI8 MI17',
-  tandem:'H46 H47',
   glider:'GLID DG1T DG8T ASW2 ASW3 DUOD DISC',
 };
 const typeMarkers = new Map(Object.entries(typeGroups).flatMap(([key,types])=>types.split(' ').map(type=>[type,markerProfiles[key]])));
@@ -106,11 +101,42 @@ const categoryKinds = new Map(Object.entries({
 export function isGroundStation(a={}){
   return [a.flight,a.r].some(id=>typeof id==='string'&&id.trim().toUpperCase()==='7777XCAN');
 }
+// Placeholders carry no model evidence. Keep the original decoder fields intact.
+export function displayType(a,data={}){
+  const supplied=String(a.t??'').trim().toUpperCase();
+  return /^(?:|ZZZZ|UNKN|UNKNOWN|N\/A|-|\?)$/.test(supplied)?String(data.type??'').trim().toUpperCase():supplied;
+}
+export function h145Variant(type,labels){
+  if(type&&!['EC45','H145','BK17','BK117'].includes(type))return '';
+  for(const label of labels){
+    const found=/\b(?:BK[ -]?117|H[ -]?145)[ -]?D[ -]?([23])\b/i.exec(label||'');
+    if(found)return 'D-'+found[1];
+  }
+  return '';
+}
 export function markerProfile(a={}){
   if(isGroundStation(a))return markerProfiles.station;
-  const type=String(a.t??'').trim().toUpperCase();
+  const type=displayType(a);
   const category=String(a.category??'').trim().toUpperCase();
+  if(!type||typeMarkers.get(type)?.kind==='rotorcraft'){
+    if(h145Variant(type,[a.desc,a.model])==='D-3')return markerProfiles.rescueFive;
+    if(!type&&(!category||['A0','B0','A7'].includes(category))){
+      for(const field of [a.desc,a.model]){
+        if(/^(?:H[1-8][PT]|(?:Airbus(?: Helicopters)? )?(?:EC|H)[ -]?(?:135|145)|(?:MBB[ -]?)?BK[ -]?117[ -]?D[ -]?2)$/i.test(String(field??'').trim()))return markerProfiles.rotorcraft;
+      }
+    }
+  }
   return typeMarkers.get(type)??markerProfiles[categoryKinds.get(category)??'unknown'];
+}
+
+export function markerHeading(a){
+  return Number.isFinite(a.track)?a.track:Number.isFinite(a.true_heading)?a.true_heading:null;
+}
+export function markerColors(get){
+  return {'ADS-B':get('--adsb'),MLAT:get('--mlat'),other:get('--other')};
+}
+export function markerFill(a,opts,colors){
+  return opts.colorMode==='altitude'?altitudeColor(a.altitude,opts.theme):(colors[a.source]??colors.other);
 }
 
 export const finite = x => typeof x === 'number' && Number.isFinite(x);

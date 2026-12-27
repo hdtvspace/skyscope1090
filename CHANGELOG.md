@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.1 — Rescue helicopters and selection symbols
+
+- Add 54 helicopter entries with 91 codes and aliases. Show a helicopter class when category A7 or a rotorcraft description is the only evidence.
+- Add CHX, Christoph 42 in Rendsburg and Christoph Europa 5 in Niebüll to the Flight ID guide. Keep the usual DRF station model separate from the actual airframe.
+- Show a small SVG beside the selected callsign in Airspace. Reuse map colors and shapes, including a five-blade H145 when explicit D-3 model data is available.
+
 ## 0.11.0 — Flight ID guide
 
 - Search 43 local military, drone and balloon references from the aircraft list. Open a matching reference from the aircraft card or explore three synthetic examples in Demo.

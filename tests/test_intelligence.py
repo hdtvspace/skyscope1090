@@ -204,6 +204,38 @@ class StandingDataTests(unittest.TestCase):
         with patch('intelligence.route_info',return_value={'status':'unknown','airline':'Example Air'}):
             self.assertNotIn('flight_id',lookup(self.db,dict(flight='FORTE12')))
 
+    def test_rescue_callsign_is_a_station_reference_and_never_an_airframe(self):
+        for path in (None, self.db):
+            for flight, expected in [(' chx42 ', 'CHX42'), ('chxe5', 'CHXE5'),
+                                     ('CHX14', 'CHX'), ('CHX421', 'CHX')]:
+                plane = dict(hex='A00002', flight=flight)
+                result = lookup(path, plane)
+                self.assertEqual(result['flight_id'], expected)
+                self.assertFalse(result['type'] or result['model'] or result['registration'])
+                self.assertNotIn('operator', result)
+                self.assertNotIn('stops', result['route'])
+                self.assertEqual(enrich_snapshot(path, {'aircraft':[plane]})['aircraft'], [plane])
+        # The airline cache may already carry the common CHX operator label.
+        with patch('intelligence.route_info',return_value={'status':'unknown','airline':'DRF Luftrettung'}):
+            backup = lookup(self.db, dict(flight='CHX42', t='EC35', r='D-TEST'))
+            self.assertEqual((backup['flight_id'],backup['type'],backup['registration']), ('CHX42','EC35','D-TEST'))
+            self.assertIn('H135',backup['family'])
+            self.assertNotIn('H145',backup['family'])
+        for fields in [dict(t='A320'), dict(category='A3'), dict(desc='L2J'), dict(hex='3D55A8'),
+                       dict(r='CH-X42'), dict(hex='ABCDEF'), dict(t='BALL')]:
+            self.assertNotIn('flight_id',lookup(self.db,dict(flight='CHX42', **fields)))
+        for flight in ('CHX', 'CHX42A', 'XCHX42', 'CHX-42', 'CHXE55'):
+            self.assertNotIn('flight_id',lookup(self.db,dict(flight=flight)))
+
+    def test_helicopter_families_work_with_or_without_the_optional_databases(self):
+        for path in (None,self.db):
+            for typ, name in [('EC45','H145'),('EC35','H135'),('A139','AW139'),('R44','R44'),
+                              ('H145','Airbus H145'),('H60','Black Hawk'),('H47','Chinook')]:
+                result=lookup(path,dict(t=typ.lower()))
+                self.assertEqual(result['category'],'Helicopter')
+                self.assertIn(name,result['family'])
+                self.assertEqual(result['type'],typ)
+
     def test_balloon_flight_ids_registration_and_type_are_separate(self):
         for flight, prefix in [('hbal042 ','HBAL'),('HBAL AERO','HBALAERO'), ('HBALAERO','HBALAERO'),
                                ('D-OABC','D-O'),('HBQIK','HB-QIK'),('OH-FIN','OH-FIN')]:
@@ -308,8 +340,13 @@ class StandingDataTests(unittest.TestCase):
             self.assertEqual(json.load(response)['status'], 'disabled')
         original = json.dumps({'aircraft': [{'hex': 'abcdef', 'flight': 'XYZ1'},
                                              {'hex': '3472CA', 'flight': 'CNA10'},
-                                             {'hex': 'A00001', 'flight': 'RCH123'}]})
+                                             {'hex': 'A00001', 'flight': 'RCH123'},
+                                             {'hex': 'A00002', 'flight': 'CHX42', 'category': 'A7'}]})
         path.write_text(original)
+        with urlopen(endpoint+'A00002') as response:
+            result = json.load(response)
+            self.assertEqual(result['flight_id'],'CHX42')
+            self.assertFalse(result['type'])
         with urlopen(endpoint+'3472CA') as response:
             data = json.load(response)
             self.assertEqual(data['type'], 'P208')

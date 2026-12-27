@@ -29,6 +29,9 @@ function rotor(y,r,count,start,width){
   return path;
 }
 
+const mediumCabin=outline(-38,[10,-38,13,-29,13,-14],
+  [13,-2,10,6,5,9],[3,28],[15,31],[15,36],[3,35],[4,45],[0,50])
+  +'M-6 39L4 39L4 45L-6 44Z';
 const heavyCabin=outline(-40,[10,-40,13,-32,13,-20],
     [13,-5],[17,-2],[17,6],[11,6],[5,14],[3,31],[17,34],[17,39],
     [3,38],[4,47],[0,50]);
@@ -131,9 +134,8 @@ const silhouettes=Object.freeze({
   lightRotor:rotor(-9,47,2,-25,7)+outline(-36,[10,-36,12,-28,12,-16],
     [12,-4,9,1,4,5],[2.6,30],[13,34],[13,39],[2.6,37],[3,46],[0,50])
     +'M-8 43L3 41L3 46L-8 47Z',
-  helicopter:rotor(-9,47,4,-41,6.6)+outline(-38,[10,-38,13,-29,13,-14],
-    [13,-2,10,6,5,9],[3,28],[15,31],[15,36],[3,35],[4,45],[0,50])
-    +'M-6 39L4 39L4 45L-6 44Z',
+  helicopter:rotor(-9,47,4,-41,6.6)+mediumCabin,
+  rescueFive:rotor(-9,45,5,-36,6.4)+mediumCabin,
   heavyRotor:rotor(-8,47,4,-37,6.6)+heavyCabin,
   fiveRotor:rotor(-7,44,5,-29,6.1)+heavyCabin,
   tandem:rotor(-19,32,3,-101,6.2)+rotor(19,32,3,79,6.2)+outline(-34,
@@ -179,7 +181,7 @@ const details={
   raked:cockpit+intakes(19,-18),quad:cockpit+intakes(15.5,-15)+intakes(30.5,-6),
   trijet:cockpit+'M-3 27H3V31H-3Z',jumbo:cockpit+intakes(17,-18)+intakes(32,-7),
   super:cockpit+intakes(18.5,-21)+intakes(35.5,-9),
-  lightRotor:cabin+hub(-9),helicopter:cabin+hub(-9),heavyRotor:cabin+hub(-8),fiveRotor:cabin+hub(-7),
+  lightRotor:cabin+hub(-9),helicopter:cabin+hub(-9),rescueFive:cabin+hub(-9),heavyRotor:cabin+hub(-8),fiveRotor:cabin+hub(-7),
   tandem:hub(-19)+hub(19),rotor:hub(0),vehicle:'M-19 -22H19L16 -9H-16Z',
 };
 const pathCache=new Map();
@@ -199,6 +201,23 @@ export function symbolOutline(fill){
   const rgb=Number.parseInt(fill.slice(1),16);
   const brightness=299*(rgb>>16)+587*((rgb>>8)&255)+114*(rgb&255);
   return brightness>=135000?'#081522':'#ffffff';
+}
+
+// The detail badge reuses the map's vector paths. When heading is absent,
+// show a static plan view here while the map keeps its neutral marker.
+export function updateSymbolBadge(svg,profile,fill,heading){
+  const shape=profile.shape;
+  const [body,detail]=svg.children;
+  if(svg.dataset.shape!==shape){
+    svg.dataset.shape=shape;
+    body.setAttribute('d',shape==='dot'?'M-22 0a22 22 0 1 1 44 0a22 22 0 1 1 -44 0Z':silhouettes[shape]);
+    detail.setAttribute('d',details[shape]||'');
+  }
+  const angle=Number.isFinite(heading)&&!['mast','balloon','dot'].includes(shape)?heading:0;
+  svg.style.transform='rotate('+angle+'deg)';
+  body.setAttribute('fill',fill);
+  body.setAttribute('stroke',symbolOutline(fill));
+  detail.setAttribute('fill',symbolOutline(fill));
 }
 
 // Input is a trusted profile from markerProfile. The caller manages the

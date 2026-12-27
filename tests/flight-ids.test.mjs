@@ -9,8 +9,8 @@ test('local ID guide has unique, bounded entries and named sources',()=>{
   assert.equal(new Set(rows.map(r=>r.id)).size,rows.length);
   for(const row of rows){
     for(const example of row.examples||[])assert.deepEqual(findFlightIDs(example),[row]);
-    assert.match(row.id,/^[A-Z-]{2,8}$/);
-    assert.ok(row.label&&row.sourceName&&['Military','Drones','Balloons'].includes(row.group));
+    assert.match(row.id,row.match==='exact'?/^[A-Z][A-Z0-9-]{1,7}$/:/^[A-Z-]{2,8}$/);
+    assert.ok(row.label&&row.sourceName&&['Military','Drones','Helicopters','Balloons'].includes(row.group));
     assert.ok(row.rule.test(row.id+({exact:'',number:'1',flight:'1',letters:'XYZ'})[row.match]));
   }
   for(const a of demo(1000).aircraft.aircraft){
@@ -40,4 +40,15 @@ test('the card rechecks ID evidence when the decoder refines a target',async()=>
   assert.equal(lookup.read(plane).flight_id,'HBAL');
   assert.equal(lookup.read({...plane,category:'A1'}).status,'loading');
   assert.equal(lookup.read({...plane,desc:'Airliner'}).status,'loading');
+});
+
+test('rescue searches prefer exact stations, with no station implied for the CHX prefix',()=>{
+  assert.deepEqual(findFlightIDs(' chx42 ').map(row=>row.id),['CHX42']);
+  assert.deepEqual(findFlightIDs('chx421').map(row=>row.id),['CHX']);
+  assert.deepEqual(findFlightIDs('chx42A'),[]);
+  assert.deepEqual(findFlightIDs('chx42','Military'),[]);
+  for(const query of ['H145','DRF Luftrettung']){
+    assert.deepEqual(findFlightIDs(query,'Helicopters').map(row=>row.id),['CHX42','CHXE5']);
+  }
+  assert.equal(findFlightIDs('CHX14')[0].stationModel,undefined);
 });

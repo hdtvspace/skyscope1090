@@ -1,5 +1,6 @@
 // Local aircraft selection, conservative route estimates and presentation (MIT).
-import {aircraftFamily,isGroundStation,coord,finite,haversine,rad,longitude,destination,clamp} from './core.mjs';
+import {flightIDEntry} from './flight-ids.mjs';
+import {aircraftFamily,isGroundStation,displayType,markerProfile,h145Variant,coord,finite,haversine,rad,longitude,destination,clamp} from './core.mjs';
 
 export class SelectionLookup {
   constructor(fetchJSON, changed) {
@@ -127,9 +128,11 @@ function specificModel(type,labels){
 
 export function aircraftName(a,data={}){
   if(isGroundStation(a))return 'ADS-B ground station';
-  const type=String(a.t||data.type||'').trim().toUpperCase();
+  const type=displayType(a,data);
   const catalog=aircraftFamily(type);
   if((data.identity_warning||a.disputed_label)&&(!type||['ZZZZ','UNKN'].includes(type)))return 'Unverified aircraft identity';
+  const variant=h145Variant(type,[a.desc,a.model,data.model]);
+  if(variant)return 'Airbus H145 ('+variant+')';
   const specific=specificModel(type,[a.desc,a.model,data.model]);
   if(specific)return specific;
   // A20N also includes other engine variants. Require a specific airframe record.
@@ -143,12 +146,17 @@ export function aircraftName(a,data={}){
   if(type==='A400'||type==='A400M')return catalog.name;
   const usable=v=>typeof v==='string'&&v.trim()&&v.trim().toUpperCase()!==type&&
     !/^(?:(?:aircraft type )?unknown|unkn|n\/a|zzzz|[-?]|[LHA][1-8][JPT])$/i.test(v.trim());
+  if(catalog?.role==='Helicopter'&&![a.desc,a.model,data.model].some(text=>usable(text)&&!/^helicopter$/i.test(text.trim())))return catalog.name;
   if(!data.reference){
     for(const text of [a.desc,a.model])if(usable(text))return text.trim();
   }
   if(catalog&&(!usable(data.model)||/^(P-?2006T|DA-?62|P-?8 Poseidon|Rafale|Typhoon|Tornado|MiG-?31|FA-?18 Hornet)$/i.test(data.model)))return catalog.name;
   const maker=data.maker||'';
   const model=maker==='Airbus'?data.model?.replace(/^A-(\d)/,'A$1'):data.model;
+  if(!type&&!usable(model)){
+    if(flightIDEntry(data.flight_id)?.group==='Helicopters')return 'Rescue helicopter · callsign match';
+    if(markerProfile({...a,model:a.model||data.model}).kind==='rotorcraft')return 'Helicopter';
+  }
   if(model)return !maker||model.toUpperCase().startsWith(maker.toUpperCase())?model:maker+' '+model;
   const family=modelFamilies.get(type);
   if(family&&(!maker||family.toUpperCase().startsWith(maker.toUpperCase())))return family;
@@ -182,7 +190,8 @@ export function drawItinerary(container, data){
   container.replaceChildren();
   if(route?.status!=='probable'){
     const status=['general-aviation','disputed'].includes(route?.status)?route.status:data.status||route?.status;
-    container.textContent=missing[status]||'No known route for this callsign';
+    const rescue=flightIDEntry(data.flight_id)?.group==='Helicopters';
+    container.textContent=missing[status]||(rescue?'No scheduled route listed for this rescue callsign':'No known route for this callsign');
     return;
   }
   const ends=document.createElement('div'), connector=document.createElement('span');

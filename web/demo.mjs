@@ -1,4 +1,4 @@
-// Synthetic positions and identifiers, including three examples of ID patterns.
+// Synthetic positions, including examples of real callsign formats.
 export function demo(now=Date.now()/1000){const station={lat:53.82,lon:9.55,version:'Synthetic decoder',refresh:1000};const types=['A320','B738','A21N','B789','E190','A359','C172','AT76','A388','R44','C56X','DA42','B748','GLID','A346','EC35','A400','H47','MD11','CRJ7','S92','A333','PC12','EC45'];const aircraft=[];for(let i=0;i<42;i++){const t=now/240+i*2.399963, r=.12+(i%13)*.115;let pos=i<35;let type=i<29?'adsb_icao':i<35?'mlat':i<40?'mode_s':'other';aircraft.push({hex:`~${(0xd00000+i).toString(16)}`,flight:`DEMO${String(i+1).padStart(2,'0')}`,t:types[i%types.length],type, ...(pos?{lat:station.lat+Math.cos(t)*r,lon:station.lon+Math.sin(t)*r*1.6,seen_pos:i%5,track:(t*180/Math.PI+270)%360}:{}),alt_baro:i===3?'ground':1000+((i*2475)%37000),gs:120+(i*53)%365,baro_rate:(i%5-2)*640,rssi:-5-(i*7%342)/10,squawk:'1200',seen:i%7/2,messages:130+i*19,category:({C172:'A1',DA42:'A1',PC12:'A1',C56X:'A2',R44:'A7',EC35:'A7',EC45:'A7',S92:'A7',H47:'A7',GLID:'B1',A388:'A5',B748:'A5',A359:'A5',B789:'A5',A346:'A5',MD11:'A5',A333:'A5',A400:'A5'})[types[i%types.length]]||'A3',nic:8,nac_p:8});}
   // A deterministic southbound sample near the departure airport.
   const part=(now%360)/360;
@@ -7,6 +7,9 @@ export function demo(now=Date.now()/1000){const station={lat:53.82,lon:9.55,vers
   Object.assign(aircraft[23],{flight:'RCH042',t:'C17',category:'A5'});
   Object.assign(aircraft[24],{flight:'FORTE42',t:'Q4',category:'B6'});
   Object.assign(aircraft[25],{flight:'HBAL042',t:'BALL',category:'B2',alt_baro:58500,gs:19,baro_rate:80});
+  // A7 only vs an independently supplied BK117 D-3 model. No real tracks.
+  Object.assign(aircraft[26],{flight:'CHX42',t:'',category:'A7',alt_baro:1100,gs:124,baro_rate:0});
+  Object.assign(aircraft[27],{flight:'CHXE5',t:'EC45',desc:'MBB-BK117 D-3',category:'A7',alt_baro:1500,gs:117,baro_rate:0});
   const period=(seconds)=>({start:now-seconds,end:now,messages:Math.round(687*seconds),local:{accepted:[Math.round(640*seconds),Math.round(18*seconds)],strong_signals:Math.round(12.4*seconds),signal:-17.8,peak_signal:-1.6,noise:-34.2,gain_db:38.6}});return {receiver:station,aircraft:{now,messages:Math.floor(now*687),aircraft},stats:{gain_db:38.6,latest:period(15),last1min:period(60),last5min:period(300),last15min:period(900),total:period(3600)}}}
 
 // Synthetic routes only. Airport codes and rounded coordinates are public data.
@@ -20,6 +23,6 @@ export function demoDetails(a){
       registration:direct?'DEMO-03':'DEMO-01',engines:'2',engine:'Jet',
       route:{status:'probable',airline:'SkyScope Demo',stops:direct?[ham,lpa]:[ham,lpa,fue,ham]}};
   }
-  const id=({RCH042:'RCH',FORTE42:'FORTE',HBAL042:'HBAL'})[a.flight];
+  const id=({RCH042:'RCH',FORTE42:'FORTE',HBAL042:'HBAL',CHX42:'CHX42',CHXE5:'CHXE5'})[a.flight];
   return {route:{status:'unknown'},flight_id:id};
 }

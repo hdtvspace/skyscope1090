@@ -8,12 +8,18 @@ const idEntries=flightIDs.entries.map(entry=>({
 }));
 const idFormats={flight:'Number, optional final letter',number:'Number',letters:'Three letters',exact:'Exact ID'};
 
+export function flightIDEntry(id){
+  return id ? idEntries.find(row=>row.id===id) : undefined;
+}
+
 export function findFlightIDs(query='',group=''){
   const text=query.trim().toUpperCase();
   const id=text==='HBAL AERO'?'HBALAERO':text;
+  const exact=flightIDEntry(id);
+  if(exact?.match==='exact'&&(!group||group===exact.group))return [exact];
   return idEntries.filter(row=>(!group||row.group===group)&&(
     !text||(id.length<=8&&row.rule.test(id)&&(row.id!=='D-O'||id.startsWith('D-O')))||
-    [row.id,row.voice,row.label,row.sourceName].some(value=>value?.toUpperCase().includes(text))
+    [row.id,row.voice,row.label,row.sourceName,row.stationModel].some(value=>value?.toUpperCase().includes(text))
   ));
 }
 
@@ -33,6 +39,7 @@ export function setupFlightIDs(){
       code.append(node('b',entry.id),node('small',entry.group));
       const info=[entry.voice&&'Radio name '+entry.voice,idFormats[entry.match],entry.sourceName];
       detail.append(node('strong',entry.label),node('small',info.filter(Boolean).join(' · ')));
+      if(entry.stationModel)detail.append(node('small','Usual station aircraft · '+entry.stationModel+'. Substitutions are possible.'));
       if(entry.examples)detail.append(node('small','Historical examples · '+entry.examples.join(', ')));
       row.append(code,detail);
       fragment.append(row);
@@ -54,15 +61,16 @@ export function setupFlightIDs(){
   el('openIDs').onclick=()=>open('');
   el('closeIDs').onclick=()=>modal.close();
   const match=el('idMatch');
-  return id=>{
-    const row=idEntries.find(r=>r.id===id);
+  return (id,showStationModel=false)=>{
+    const row=flightIDEntry(id);
     match.hidden=!row;
     match.replaceChildren();
     match.onclick=null;
     if(!row)return;
-    const label=row.source==='reported'?'Unverified':row.source==='faa'?'Prefix only':'Reference only';
+    const label=row.stationModel?'Station reference':row.source==='reported'?'Unverified':row.source==='faa'?'Prefix only':'Reference only';
     const kind=['fi','de','ch'].includes(row.source)?'Registration':'Flight ID';
     match.append(node('small',kind+' · '+row.id+' · '+label+' ↗'),node('span',row.label));
+    if(row.stationModel&&showStationModel)match.append(node('small','Usual station aircraft · '+row.stationModel));
     match.onclick=()=>open(row.id);
   };
 }

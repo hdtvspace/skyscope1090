@@ -86,3 +86,14 @@ test('rotorcraft take precedence over a conflicting category and support A7 fall
   assert.ok(rotorcraft[0].size<rotorcraft[1].size&&rotorcraft[1].size<rotorcraft[2].size);
   assert.equal(markerProfile({type:'R44',gs:40}).kind,'unknown');
 });
+
+test('rescue variants require model evidence and only use category as fallback',()=>{
+  assert.equal(markerProfile({flight:'CHX42'}).kind,'unknown');
+  assert.equal(markerProfile({flight:'CHX42',category:'A7'}).shape,'helicopter');
+  assert.equal(markerProfile({desc:'H2T'}).shape,'helicopter');
+  assert.equal(markerProfile({desc:'H2T',category:'A3'}).kind,'large');
+  assert.equal(markerProfile({t:'EC45',model:'MBB-BK 117 D3'}).shape,'rescueFive');
+  assert.equal(markerProfile({t:'EC45',desc:'H145 D-2'}).shape,'helicopter');
+  assert.equal(markerProfile({t:'EC35',desc:'H145 D-3'}).shape,'helicopter');
+  assert.equal(markerProfile({t:'A320',desc:'H145 D-3'}).shape,'jet');
+});

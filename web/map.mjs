@@ -1,5 +1,5 @@
 import {drawWeather} from './weather.mjs';
-import {project,unproject,clamp,wrap,rad,destination,converted,markerProfile,iconScale,altitudeColor} from './core.mjs';
+import {project,unproject,clamp,wrap,rad,destination,converted,markerProfile,iconScale,markerHeading,markerColors,markerFill} from './core.mjs';
 import {VectorBasemap,vectorBase} from './vector.mjs';
 import {drawSymbol,symbolOutline} from './aircraft.mjs';
 const px=256;
@@ -190,15 +190,15 @@ export class RadarMap {
     if(this.opts.trail&&Array.isArray(this.trail)&&this.trail.length>1){let segment=[];for(const p of this.trail){if(segment.length&&p.time-segment.at(-1).time>90){this.line(segment.map(q=>[q.lat,q.lon]),accent,2);segment=[]}segment.push(p)}this.line(segment.map(q=>[q.lat,q.lon]),accent,2)}
     this.targets=[];
     const aircraft=this.planes.filter(a=>a.position).sort((a,b)=>Number(a.hex===this.selected)-Number(b.hex===this.selected));
-    const fills={'ADS-B':get('--adsb'),MLAT:get('--mlat')}, otherFill=get('--other');
+    const fills=markerColors(get);
     for(const a of aircraft){
       const [x,y]=this.screen(a.lat,a.lon);
       const profile=markerProfile(a), size=profile.size*iconScale(this.opts.iconSize), radius=size/2+5;
       if(x<-radius||x>w+radius||y<-radius||y>h+radius)continue;
       this.targets.push({hex:a.hex,x,y,radius:Math.max(14,radius)});
-      const selected=a.hex===this.selected, fill=this.opts.colorMode==='altitude'?altitudeColor(a.altitude,this.opts.theme):(fills[a.source]??otherFill);
+      const selected=a.hex===this.selected, fill=markerFill(a,this.opts,fills);
       // Do not infer a direction when the decoder reports neither track nor heading.
-      const heading=Number.isFinite(a.track)?a.track:Number.isFinite(a.true_heading)?a.true_heading:null;
+      const heading=markerHeading(a);
       ctx.save();
       ctx.translate(x,y);
       if(selected){

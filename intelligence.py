@@ -27,7 +27,7 @@ with (Path(__file__).resolve().parent / 'web' / 'flight-ids.json').open(encoding
 
 ID_RULES = [(re.compile(re.escape(row['id']).replace(r'\-', '-?') +
                         FLIGHT_IDS['patterns'][row['match']]), row)
-            for row in FLIGHT_IDS['entries']]
+            for row in sorted(FLIGHT_IDS['entries'], key=lambda item: item['match'] != 'exact')]
 
 
 def flight_id_reference(flight, reg, typ, description, category):
@@ -56,6 +56,14 @@ def flight_id_reference(flight, reg, typ, description, category):
             if category not in ('', 'A0', 'B0', 'B2', 'C0') and typ != 'BALL':
                 return None
             if description and not typ and not re.search(r'\b(BALL|BALLOON|UNKNOWN|UNKN|N/A)\b', description, re.I):
+                return None
+        elif row['group'] == 'Helicopters':
+            # CHX is a service callsign. A station can dispatch a substitute.
+            if typ and FAMILIES.get(typ, {}).get('role') != 'Helicopter':
+                return None
+            if not typ and category not in ('', 'A0', 'B0', 'C0', 'A7'):
+                return None
+            if not typ and re.fullmatch(r'[LAGST][1-8][JPT]', description):
                 return None
         elif row['group'] == 'Drones':
             if not typ and category not in ('', 'A0', 'B0', 'B6', 'C0'):
@@ -286,7 +294,7 @@ def lookup(path, plane, *, secondary_path=None):
             if not mismatch and route['status'] == 'unknown':
                 description = plane.get('desc') or plane.get('model') or aircraft.get('model')
                 entry = flight_id_reference(flight, reg, typ, code(description), code(plane.get('category')))
-                if entry and not ((route.get('airline') or aircraft.get('airline')) and entry['source'] != 'faa'):
+                if entry and not ((route.get('airline') or aircraft.get('airline')) and entry['source'] not in ('faa', 'drf')):
                     data['flight_id'] = entry['id']
                     if entry['source'] == 'reported':
                         data['callsign_hint'] = entry['label'] + ' · Unverified callsign match.'

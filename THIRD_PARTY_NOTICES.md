@@ -119,6 +119,16 @@ catalogue, analytics provider or additional runtime library is used.
   conservative display checks. The `NATO` label is shared. The `FORTE`, `MAGMA`, `TROY`,
   `COMET` and `PHONX` patterns are unverified community suggestions. The separate `MAG`
   designator uses the radio name MAGMA. No live third-party tracking feed is used for this guide.
+- Helicopter families use the VRS model types above and additional decoder aliases.
+  [EASA type certificate data sheet R.010](https://www.easa.europa.eu/en/downloads/7941/en)
+  covers the H145 and MBB-BK117 D-2 / D-3 designations. The FAA designator list
+  above identifies CHX as CHRISTOPH. DRF Luftrettung describes the usual station
+  aircraft for [Christoph 42 in Rendsburg](https://www.drf-luftrettung.de/luftrettung/luftrettungsstationen/rendsburg)
+  and [Christoph Europa 5 in Niebüll](https://www.drf-luftrettung.de/luftrettung/luftrettungsstationen/niebuell).
+  Callsign examples were cross-checked against the Schiffsradar24 station references for
+  [CHX42](https://schiffsradar24.de/luftradar/christoph-42/) and
+  [CHXE5](https://schiffsradar24.de/luftradar/christoph-europa-5/).
+  Only public reference facts are included. SkyScope uses its own artwork and synthetic demo positions.
 - Balloon references include the [EUROCONTROL planning example, p. 5](https://www.public.nm.eurocontrol.int/STATIC/docs/pdf/ON-25-075.pdf#page=5)
   and historical FlightAware community reports for [HBAL01 and HBAL03](https://discussions.flightaware.com/t/seven-balloons/67516),
   [HBAL356](https://discussions.flightaware.com/t/hbal356/18357) and [HBAL527](https://discussions.flightaware.com/t/hbal-balloons/76786).
