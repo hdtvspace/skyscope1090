@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2 — Receiver antenna and service diagnostics
+
+- Mark the receiver with a high-contrast antenna on the live and coverage maps. Use the antenna button to return to the receiver.
+- Read systemd properties across output formats and retry with the unit list when no supported services are visible. Explain service access failures separately from missing MLAT statistics.
+- Offer an optional local systemd timer for restricted receivers. It exports only supported service states, numeric MLAT statistics and timestamps. The web service keeps its existing permissions.
+
 ## 0.10.1 — Aircraft families and identity checks
 
 - Add an offline catalog for light aircraft, military types, Antonov transports and uncrewed aircraft. Search by family name and use distinct local map silhouettes in live traffic and replay.

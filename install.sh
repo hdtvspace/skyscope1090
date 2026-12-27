@@ -128,6 +128,43 @@ RestrictSUIDSGID=true
 [Install]
 WantedBy=multi-user.target
 SERVICE
+# Optional, disabled by default. Keep journal access out of the web service.
+cat > /etc/systemd/system/skyscope1090-probes.service <<'SERVICE'
+[Unit]
+Description=SkyScope local service states and numeric MLAT statistics
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -EsB /opt/skyscope1090/health_probes.py --export-health
+RuntimeDirectory=skyscope1090-probes
+RuntimeDirectoryPreserve=yes
+RuntimeDirectoryMode=0755
+TimeoutStartSec=20
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+SERVICE
+cat > /etc/systemd/system/skyscope1090-probes.timer <<'TIMER'
+[Unit]
+Description=Refresh optional SkyScope service and MLAT readings
+
+[Timer]
+OnActiveSec=1s
+OnUnitActiveSec=60s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target
+TIMER
 systemctl daemon-reload
 systemctl enable skyscope1090.service
 if ! systemctl restart skyscope1090.service || ! python3 "$BASE/portcheck.py" --port "$port" --wait; then

@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.10.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.10.2.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -75,6 +75,8 @@ git pull --ff-only
 sudo bash install.sh --upgrade
 ```
 
+**Service checks in 0.10.2** · If the **Services & MLAT** panel is empty, [check the diagnostic message](#services-and-mlat-troubleshooting) after upgrading. The optional helper is off by default.
+
 **Health in 0.10.0** · Open **Health** after the upgrade. Monitoring starts locally with default thresholds. [Configure alerts](#receiver-health-center--smart-alerts) separately on each receiver. External delivery is off by default.
 
 **Weather in 0.7.0** · The installed service selects a regional profile locally when coordinates are available. See [Weather Center](#weather-center) for setup and offline operation. To opt out before upgrading, set `SKYSCOPE_WEATHER=off` in the existing server.env if no separate weather.env is present.
@@ -112,6 +114,8 @@ Open the new port in your browser. The previous installation can be updated even
 - Interactive vector or raster map with zoom, pan, fit, home, and readable attribution. A geographic grid is available offline; unavailable tiles do not block access to receiver data. Live status reports missing/stale aircraft and labels stale statistics. Map view uses a simplified Mercator projection, not a navigation product.
 
 ### Airspace in dark mode
+
+The antenna badge marks the receiver on the live map and the coverage heatmap. Use the antenna button to centre the live map on your receiver. Older screenshots show the previous RX marker.
 
 Aircraft colours show altitude. The dashed yellow line marks the theoretical reception limit at 12,192 m. Airport markers show flight categories and arrows show wind direction.
 
@@ -300,17 +304,46 @@ Without a destination SkyScope only displays events locally. To enable delivery,
 
 `SKYSCOPE_NOTIFY_NAME` optionally sets the receiver label. Only `fault,recovery` are forwarded by default. To include aircraft identifiers and range events explicitly set `SKYSCOPE_NOTIFY_EVENTS=fault,recovery,favorite,type,range`. Review recipient access first. Delivery is best effort. **Ready** means configured, **Delivered** means the endpoint returned HTTP success. The bounded in-memory queue expires messages after ten minutes and does not retry failed sends.
 
-### MLAT permissions and privacy
+### Services and MLAT troubleshooting
 
-SkyScope checks `/run/<unit>/stats.json` and recent readable journal entries for known MLAT clients. Reports expire after 20 minutes. Zero peers or a positive `bad_sync_timeout` can trigger an alert. A peer count alone cannot establish synchronization. If the unprivileged service has no journal access, it can still show the service state.
+**Health → Services & MLAT** checks the host running SkyScope. It can only see local services. A missing status alone does not establish a feeder outage. SkyScope first reads unit properties with `systemctl show`, then tries `systemctl list-units` if it finds no supported units. The dashboard distinguishes missing tools, system bus errors, denied access, timeouts and a successful query with no matching units.
 
-On a systemd installation with cron, you can optionally put this line in `/etc/cron.d/skyscope1090-mlat` to export only numeric MLAT statistics from the journal. Use the root-owned installed copy. This grants no additional journal access to the web service.
+Run this read-only check on the receiver. Adjust the names for your installation.
 
-```text
-* * * * * root /usr/bin/python3 /opt/skyscope1090/health_probes.py --export-mlat
+```sh
+systemctl --system list-units --all --plain --no-pager --full \
+  readsb.service dump1090-fa.service wingbits.service piaware.service \
+  fr24feed.service rbfeeder.service chrony.service '*mlat*.service'
 ```
 
-The helper writes `/run/skyscope1090-mlat.json`, readable by local users. Remove the cron entry and export if no longer needed or before uninstalling. A client must actually report peer statistics for them to appear.
+- **No matching units** — compare the names with the supported [decoder, feeder and MLAT units](health_probes.py). A remote decoder or a service in another container may have no local unit.
+- **No systemd or missing systemctl** — check where SkyScope is running. The helper below requires a systemd installation on the same host.
+- **Access denied or system bus unavailable** — if the terminal lists services but SkyScope cannot read them, enable the optional helper below. If the terminal also fails, check systemd on the receiver first.
+- **Active with missing peers** — service state and MLAT reports are separate. SkyScope checks `/run/<unit>/stats.json` and recent readable journal entries. A client must report numeric statistics. Reports expire after 20 minutes. Zero peers or a positive `bad_sync_timeout` can trigger an alert. Peer count alone cannot establish synchronization.
+
+#### Optional local helper
+
+After [upgrading](#upgrade-an-existing-systemd-installation), enable the helper only if you need it.
+
+```sh
+sudo systemctl enable --now skyscope1090-probes.timer
+```
+
+Allow up to two minutes, then refresh **Health**. To inspect the last run, use `systemctl status skyscope1090-probes.service --no-pager`. A successful one-shot service can be inactive between runs.
+
+The timer runs a separate, restricted root process once a minute. It has no network access to remote hosts and exports only supported unit states, numeric MLAT statistics and timestamps to `/run/skyscope1090-probes/status.json`. Local users can read this file. SkyScope still runs as an unprivileged dynamic user without additional journal permissions. Direct service readings take priority. Fallback unit readings expire after 150 seconds. Reusing the same snapshot cannot confirm an alert.
+
+To turn off the helper and clear its last export, run
+
+```sh
+sudo systemctl disable --now skyscope1090-probes.timer
+sudo systemctl stop skyscope1090-probes.service
+sudo rm -f /run/skyscope1090-probes/status.json
+```
+
+### MLAT permissions and privacy
+
+Existing `--export-mlat` cron jobs still work for numeric MLAT statistics alone. If you switch to the timer, remove the old SkyScope job from `/etc/cron.d/skyscope1090-mlat` and its `/run/skyscope1090-mlat.json` export. The timer also handles MLAT reports.
 
 Keep the dashboard on a trusted network. Anyone with access can read the watch lists, events and service states via `/api/health`. Credentials and raw logs are excluded. The private file `analytics.sqlite3.health.json` next to the analytics database stores up to 200 events for 30 days, active faults, recent matches, known services, rounded site coordinates and the range record. When analytics is disabled the monitor uses memory only. Set `SKYSCOPE_HEALTH_ENABLED=0` in `server.env` or pass `--no-health` to disable the live monitor. Upgrades and uninstall preserve the state file and optional environment files. Remove them separately if retiring the receiver.
 

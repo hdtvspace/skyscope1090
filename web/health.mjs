@@ -67,6 +67,17 @@ function resources(){
   resource('Chrony offset',(c.offset_ms>0?'+':'')+format(c.offset_ms,'ms',3),sync+' · ±'+r.clock_ms+' ms',
     null,c.synced===false||Math.abs(c.offset_ms)>=r.clock_ms);
 }
+const probeMessages={
+  missing:'SkyScope could not find systemctl on this host.',
+  'no-systemd':'This environment did not boot with systemd. Check services on the receiver host.',
+  denied:'SkyScope was denied access to the system service manager.',
+  bus:'SkyScope could not reach the system bus.',
+  timeout:'The systemd query timed out. SkyScope will retry in about a minute.',
+  failed:'The systemd query failed. Service states are unknown.',
+  'no-units':'Systemd responded but found no supported services. Check the service names on this host.',
+  helper:'Service states come from the local SkyScope helper.',
+  'list-units':'Service states come from the systemd unit list.'
+};
 function receiver(){
   const x=data.receiver;
   $('feeds').replaceChildren();
@@ -82,7 +93,7 @@ function receiver(){
     const over=label==='Strong > −3 dBFS'&&data.rules.strong_pct&&x.accepted>=1000&&x.strong_pct>=data.rules.strong_pct;
     pair.append(make('dt',label),make('dd',value,over?'warning':''));$('readings').append(pair);
   }
-  txt('probed','Checked '+time(data.probe_time)+' UTC');
+  txt('probed','Checked '+time(data.service_time??data.probe_time)+' UTC');
   const list=$('services');
   list.replaceChildren();
   for(const s of data.services){
@@ -93,7 +104,15 @@ function receiver(){
     const problem=['failed','inactive'].includes(s.status)||['bad sync','no peers'].includes(m?.sync);
     row(list,s.name,detail,s.status,problem?'warning':s.status==='active'?'good':'');
   }
-  if(!data.services.length)list.append(make('p','No supported services visible. Check systemd access on this host.'));
+  const note=probeMessages[data.service_source]||(!data.services.length?'No service information available.':'');
+  if(note)list.append(make('p',note));
+  const missingPeers=data.services.some(s=>s.group==='MLAT'&&!s.mlat);
+  if(!demo&&(!data.services.length||missingPeers||data.services.some(s=>s.status==='unknown'))){
+    const help=make('a','Check service access and MLAT reports ↗');
+    help.href='https://github.com/hdtvspace/skyscope1090#services-and-mlat-troubleshooting';
+    help.target='_blank';help.rel='noopener noreferrer';
+    list.append(help);
+  }
 }
 const kinds={fault:'Fault',recovery:'Recovery',type:'Type',favorite:'Favorite',range:'Range'};
 function events(target,items,empty){

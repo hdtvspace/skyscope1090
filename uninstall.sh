@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo 'Run with sudo: sudo bash uninstall.sh'; exit 1; }
+systemctl disable --now skyscope1090-probes.timer 2>/dev/null || true
+systemctl stop skyscope1090-probes.service 2>/dev/null || true
+rm -f /etc/systemd/system/skyscope1090-probes.{service,timer} /run/skyscope1090-probes/status.json
+rmdir /run/skyscope1090-probes 2>/dev/null || true
 systemctl disable --now skyscope1090.service 2>/dev/null || true
 rm -f /etc/systemd/system/skyscope1090.service /etc/skyscope1090/server.env /opt/skyscope1090/server.py /opt/skyscope1090/flight_history.py /opt/skyscope1090/intelligence.py /opt/skyscope1090/standing_data.py /opt/skyscope1090/mictronics_data.py /opt/skyscope1090/weather.py /opt/skyscope1090/weather_sources.py /opt/skyscope1090/weather-setup.sh /opt/skyscope1090/LICENSE /opt/skyscope1090/THIRD_PARTY_NOTICES.md /opt/skyscope1090/analytics.py /opt/skyscope1090/gain_analyzer.py /opt/skyscope1090/health.py /opt/skyscope1090/health_probes.py /opt/skyscope1090/notifications.py /opt/skyscope1090/terrain.py /opt/skyscope1090/upintheair.sh
 for asset in index.html style.css app.mjs core.mjs aircraft-types.json map.mjs aircraft.mjs intelligence.mjs weather.mjs weather.css demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs history.html history.css history.mjs history-core.mjs gain.html gain.css gain.mjs gain-core.mjs health.html health.css health.mjs; do rm -f "/opt/skyscope1090/web/$asset"; done

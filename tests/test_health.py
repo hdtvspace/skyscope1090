@@ -1,6 +1,7 @@
 """Receiver health, rule transitions and opt-in delivery. No outbound traffic."""
 from http.server import ThreadingHTTPServer
 import json
+import subprocess
 from pathlib import Path
 import tempfile
 import threading
@@ -100,6 +101,15 @@ class HealthTests(unittest.TestCase):
         tick(m, 300, host=probe(NOW+300, offset=None))
         self.assertEqual(len(m.active), 3)
 
+    def test_helper_snapshot_is_one_reading_across_multiple_polls(self):
+        m = Monitor(env={})
+        rows = [dict(name='readsb', group='Decoder', status='failed', mlat=None)]
+        for t in (0, 60):
+            tick(m, t, host=dict(probe(NOW+t, rows=rows), service_time=NOW))
+        self.assertFalse(m.active)
+        tick(m, 120, host=dict(probe(NOW+120, rows=rows), service_time=NOW+95))
+        self.assertIn('unit:readsb', m.active)
+
     def test_watch_matches_dedup_and_local_lookup(self):
         m = Monitor(env={'SKYSCOPE_HEALTH_FAVORITES':'demo42, f-abcd, a00003',
                          'SKYSCOPE_HEALTH_TYPES':'at76,A400'})
@@ -181,10 +191,91 @@ class ProbeTests(unittest.TestCase):
     def test_service_allowlist_and_host(self):
         text = 'Id=readsb.service\nLoadState=loaded\nActiveState=active\n\nId=unknown.service\nLoadState=loaded\nActiveState=active\n\nId=wingbits.service\nLoadState=not-found\nActiveState=inactive'
         with patch('health_probes.command', return_value=text):
-            self.assertEqual(probes.services(), {'readsb':'active'})
+            self.assertEqual(probes.service_probe(), ({'readsb':'active'}, 'show'))
         with patch('health_probes.read_text', side_effect=['51200', 'MemTotal: 1000 kB\nMemAvailable: 600 kB', '123.9 20']), \
                 patch('health_probes.shutil.disk_usage', side_effect=OSError):
             self.assertEqual(probes.host_stats('/'), dict(cpu_c=51.2, ram_pct=40, disk_pct=None, free_gib=None, uptime=123))
+
+    def test_systemctl_joined_records_and_partial_nonzero_output(self):
+        output = ('ActiveState=active\r\nId=readsb.service\r\nLoadState=loaded\r\n'
+                  'ActiveState=inactive\r\nId=missing.service\r\nLoadState=not-found\r\n'
+                  'ActiveState=failed\r\nId=adsbfi-mlat.service\r\nLoadState=loaded\r\n')
+        with patch('health_probes.subprocess.run', return_value=subprocess.CompletedProcess(
+                [], 4, output, 'unrelated missing unit')) as run:
+            self.assertEqual(probes.service_probe(), ({'readsb':'active', 'adsbfi-mlat':'failed'}, 'show'))
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(set(run.call_args.kwargs['env']), {'PATH', 'LC_ALL'})
+
+    def test_systemctl_list_fallback_only_exposes_supported_units_and_states(self):
+        listing = ('  wingbits.service loaded active running Private text\n'
+                   '  adsbexchange-mlat.service loaded failed failed Another client\n'
+                   '  other.service loaded active running\n'
+                   '  chrony.service not-found inactive dead\n'
+                   '  readsb.service loaded arbitrary unknown\n')
+        with patch('health_probes.subprocess.run', side_effect=[
+                subprocess.CompletedProcess([], 1, '', 'Cannot show a missing unit'),
+                subprocess.CompletedProcess([], 0, listing, '')]) as run:
+            self.assertEqual(probes.service_probe(), (
+                {'wingbits':'active','adsbexchange-mlat':'failed','readsb':'unknown'}, 'list-units'))
+            self.assertIn('list-units', run.call_args.args[0])
+
+    def test_systemctl_diagnostics_do_not_leak_errors(self):
+        for result, reason in [
+                (FileNotFoundError(), 'missing'), (PermissionError(), 'denied'),
+                (subprocess.TimeoutExpired('systemctl', 3), 'timeout'),
+                (subprocess.CompletedProcess([], 0, '', ''), 'no-units'),
+                (subprocess.CompletedProcess([], 1, '', 'Failed to connect to bus: Permission denied'), 'denied'),
+                (subprocess.CompletedProcess([], 1, '', 'System has not been booted with systemd'), 'no-systemd'),
+                (subprocess.CompletedProcess([], 1, '', 'Failed to connect to bus: secret'), 'bus'),
+                (subprocess.CompletedProcess([], 1, '', 'secret paths'), 'failed')]:
+            with self.subTest(reason=reason), patch('health_probes.subprocess.run', side_effect=[result]*2):
+                self.assertEqual(probes.service_probe(), ({}, reason))
+
+    def test_helper_freshness_allowlist_mlat_and_direct_priority(self):
+        snapshot = dict(now=NOW, units={'readsb':'active', 'other':'active','wingbits':'secret'},
+                        mlat={'adsblol-mlat':dict(now=NOW, peer_count=5, bad_sync_timeout=0, extra='secret')})
+        self.assertEqual(probes.exported_units(snapshot, NOW-1), ({},None))
+        self.assertEqual(probes.exported_units(snapshot, NOW+150), ({'readsb':'active'}, NOW))
+        def read(path):
+            return snapshot if path == probes.HEALTH_EXPORT else {}
+        with patch('health_probes.read_json', side_effect=read), patch('health_probes.command', return_value=''), \
+                patch('health_probes.service_probe', return_value=({},'denied')) as check:
+            p = probes.Probes('/')
+            first = p.read(NOW+120)
+            self.assertEqual(first['service_source'], 'helper')
+            self.assertEqual(first['service_time'], NOW)
+            self.assertEqual(first['services'][0]['status'], 'active')
+            self.assertEqual(first['services'][1]['mlat']['peer_count'], 5)
+            self.assertEqual(first['services'][1]['status'], 'unknown')
+            self.assertNotIn('secret', json.dumps(first))
+            self.assertEqual(p.read(NOW+150)['service_source'], 'helper')
+            self.assertEqual(check.call_count, 1)
+            expired = p.read(NOW+151)
+            self.assertEqual(expired['service_source'], 'denied')
+            self.assertEqual([u['name'] for u in expired['services']], ['adsblol-mlat'])
+            self.assertEqual(p.read(NOW+1201)['services'], [])
+            check.return_value = ({'readsb':'failed'}, 'show')
+            self.assertEqual(p.read(NOW+30)['services'][0]['status'], 'failed')
+
+    def test_restricted_helper_round_trip_and_legacy_mlat_format(self):
+        event = dict(_SYSTEMD_UNIT='adsbexchange-mlat.service', __REALTIME_TIMESTAMP=str(NOW*1000000),
+                     MESSAGE='private log entry peer_count: 7 bad_sync_timeout: 0')
+        units = 'Id=adsbexchange-mlat.service\nLoadState=loaded\nActiveState=active\nDescription=private'
+        with tempfile.TemporaryDirectory() as td, \
+                patch.object(probes, 'HEALTH_EXPORT', Path(td)/'status.json'), \
+                patch.object(probes, 'EXPORT', Path(td)/'mlat.json'):
+            with patch.object(probes, 'command', side_effect=[json.dumps(event), units, json.dumps(event)]):
+                probes.write_export(NOW, include_units=True)
+                probes.write_export(NOW, include_units=False)
+            self.assertNotIn('private', probes.HEALTH_EXPORT.read_text())
+            self.assertEqual(probes.read_json(probes.HEALTH_EXPORT)['mlat'], probes.read_json(probes.EXPORT))
+            probes.EXPORT.unlink()
+            with patch.object(probes, 'service_probe', return_value=({}, 'denied')), \
+                    patch.object(probes, 'command', return_value=''):
+                data = probes.Probes(td).read(NOW+1)
+            self.assertEqual(data['service_source'], 'helper')
+            self.assertEqual(data['services'][0]['status'], 'active')
+            self.assertEqual(data['services'][0]['mlat']['peer_count'], 7)
 
     def test_mlat_inputs_and_journal_privacy(self):
         event = dict(_SYSTEMD_UNIT='adsbfi-mlat.service', __REALTIME_TIMESTAMP=str(NOW*1000000),

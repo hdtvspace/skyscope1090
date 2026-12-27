@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {RadarMap} from '../web/map.mjs';
 
 test('map draws class-specific sizes, source colors and orientation; no fabricated track',()=>{
-  const paths=[], rotations=[], scales=[], labels=[], arcs=[];
+  const paths=[], rotations=[], scales=[], labels=[], arcs=[], origins=[];
   const ctx={
     fillStyle:'',strokeStyle:'',
-    setTransform(){},fillRect(){},save(){},restore(){},translate(){},
+    setTransform(){},fillRect(){},save(){},restore(){},translate(x,y){origins.push([x,y])},
     beginPath(){},moveTo(){},lineTo(){},stroke(){},strokeText(){},
     fill(path){if(path) paths.push({path,fill:this.fillStyle})},
     rotate(heading){rotations.push(heading)},scale(x,y){scales.push([x,y])},
@@ -55,6 +55,16 @@ test('map draws class-specific sizes, source colors and orientation; no fabricat
     map.draw();
     assert.equal(rotations.at(-1),0); // a northerly track takes precedence over heading
     assert.strictEqual(paths[3].path,paths[5].path); // reused Path2D
+    // Both Airspace and the coverage map can show a receiver without targets.
+    map.planes=[];
+    map.station={lat:80,lon:123};
+    map.draw();
+    assert.deepEqual(origins.at(-1),[123,80]);
+    assert.deepEqual(scales.at(-1),[.2,.2]);
+    assert.equal(paths.at(-1).fill,'#25c9ca');
+    assert.ok(arcs.includes(13));
+    assert.equal(labels.some(l=>l.t==='RX'),false);
+    assert.deepEqual(map.targets,[]);
   }finally{
     for(const [k,desc] of Object.entries(previous)){
       if(desc)Object.defineProperty(globalThis,k,desc);else delete globalThis[k];

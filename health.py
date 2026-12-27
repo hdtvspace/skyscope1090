@@ -271,7 +271,8 @@ class Monitor:
                 self.dirty = True
             stopped = status == 'failed' or status == 'inactive' and name in self.known_units
             self.check('unit:'+name, stopped if stopped or status == 'active' else None,
-                       name+' service stopped', 'Inspect the local systemd unit and its journal.', now, probe['probe_time'])
+                       name+' service stopped', 'Inspect the local systemd unit and its journal.',
+                       now, probe.get('service_time', probe['probe_time']))
             if row['group'] == 'MLAT':
                 m = row['mlat']
                 bad = m['sync'] in ('bad sync', 'no peers') if m and m['sync'] != 'peers only' else None

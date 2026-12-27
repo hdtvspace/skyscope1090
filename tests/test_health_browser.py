@@ -6,8 +6,11 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
+from types import SimpleNamespace
 import unittest
 
+from health import demo_snapshot
 from server import Handler
 
 CHROME = os.getenv('CHROMIUM_EXECUTABLE') or shutil.which('google-chrome')
@@ -50,6 +53,17 @@ try{
     check(config.includes('SKYSCOPE_HEALTH_TYPES=AT76,E295')&&!config.includes('TOKEN'),'env rules');
     el('close').click();
     check(fits(),'metric overflow');
+  }else if(location.search.includes('probe=')){
+    const helper=location.search.includes('probe=helper');
+    const services=el('services').textContent;
+    check(!el('dashboard').hidden&&fits(),'probe status at mobile width');
+    if(helper){
+      check(services.includes('local SkyScope helper')&&services.includes('52 peers'),'helper status');
+    }else{
+      check(services.includes('denied access')&&!services.includes('readsb'),'access error');
+      check(el('services').querySelector('a').hash==='#services-and-mlat-troubleshooting','probe help');
+      check(el('summary').textContent==='Partial data','missing service information');
+    }
   }else{
     check(el('dashboard').hidden&&!el('banner').hidden,'no invented status');
     check(el('configure').disabled&&fits(),'unavailable state');
@@ -76,8 +90,15 @@ class HealthBrowserTests(unittest.TestCase):
         self.addCleanup(worker.join)
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        for width,mode in ((1600,'?demo=1&grid=1'),(390,'?demo=1&grid=1'),(390,'')):
+        for width,mode in ((1600,'?demo=1&grid=1'),(390,'?demo=1&grid=1'),(390,''),
+                           (390,'?probe=denied'),(390,'?probe=helper')):
             with self.subTest(width=width,mode=mode), tempfile.TemporaryDirectory() as profile:
+                if mode.startswith('?probe='):
+                    snapshot=demo_snapshot(int(time.time()))
+                    snapshot.update(demo=False,active=[],service_source=mode.split('=')[1])
+                    if snapshot['service_source']=='denied':
+                        snapshot['services']=[]
+                    server.health=SimpleNamespace(snapshot=snapshot)
                 url=f'http://127.0.0.1:{server.server_port}/health.html{mode}'
                 result=subprocess.run([CHROME,'--headless','--disable-gpu','--disable-background-networking',
                   '--no-first-run','--no-default-browser-check','--disable-extensions',f'--user-data-dir={profile}',
