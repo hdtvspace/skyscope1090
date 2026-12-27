@@ -8,13 +8,15 @@ A small, independent, modern web interface for **readsb** and **dump1090-fa** re
 
 ## Screenshots
 
-[Aircraft Intelligence](#aircraft-intelligence) · [Weather Center](#weather-center) · [Receiver Analytics](#receiver-analytics) · [Receiver Health](#receiver-health-center--smart-alerts) · [Gain Analyzer](#gain-analyzer) · [Flight History & Replay](#flight-history--replay) · [Display setup](#display-setup)
+[![SkyScope 1090 live dashboard for Maspalomas with LGL403 selected on the map, its aircraft details and probable route, and the aircraft list sorted by range](docs/screenshots/start-skyscope.png)](docs/screenshots/start-skyscope.png)
 
-[![SkyScope Airspace in dark mode over the Canary Islands with airport weather markers, wind arrows, a terrain contour and the aircraft list sorted by range](docs/screenshots/airspace-dark.png)](docs/screenshots/airspace-dark.png)
+**Live traffic over the Canary Islands.** Select an aircraft on the map or in the list to see its details. For flight LGL403, the panel shows the Boeing 737 MAX 8 family and a probable route from Luxembourg (LUX) to Dakar (DSS).
 
-*[OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) ([design license](https://creativecommons.org/licenses/by/4.0/)) · [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · Terrain by [HeyWhatsThat](https://www.heywhatsthat.com/) · Weather data by [RainViewer](https://www.rainviewer.com/) · Airport reports from the [NOAA Aviation Weather Center](https://aviationweather.gov/data/api/)*
+*[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · Terrain by [HeyWhatsThat](https://www.heywhatsthat.com/) · Weather from [© AEMET](https://www.aemet.es/es/nota_legal) · Aircraft and route data from [Mictronics](https://github.com/Mictronics/aircraft-database) ([ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/)), [VRS](https://github.com/vradarserver/standing-data) and [OurAirports](https://ourairports.com/data/)*
 
-**Airspace over the Canary Islands.** The aircraft colours show altitude. The dashed yellow outline shows the theoretical reception limit at 12,192 m. Select any screenshot in this guide to view it at full resolution.
+Select any screenshot to view it at full resolution.
+
+[Dark mode](#airspace-in-dark-mode) · [Aircraft Intelligence](#aircraft-intelligence) · [Weather Center](#weather-center) · [Receiver Analytics](#receiver-analytics) · [Smart Alerts](#receiver-health-center--smart-alerts) · [Gain Analyzer](#gain-analyzer) · [Hardware A/B](#hardware-ab) · [Flight History & Replay](#flight-history--replay) · [Display setup](#display-setup)
 
 ## Quick start (demo, any computer)
 
@@ -108,6 +110,14 @@ Open the new port in your browser. The previous installation can be updated even
 - Flight History & Replay: a local observation logbook, search by aircraft identity, source filters, time slider, replay speeds, altitude profile and track CSV. Independent, bounded SQLite storage.
 - Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. Automatic colors are bright turquoise (ADS-B) and amber (MLAT) in dark mode, and deep teal and burnt orange respectively in light mode. Choosing a custom source color in Setup disables automatic contrast for that source; re-enable its checkbox to restore it. Existing non-default color choices are preserved. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
 - Interactive vector or raster map with zoom, pan, fit, home, and readable attribution. A geographic grid is available offline; unavailable tiles do not block access to receiver data. Live status reports missing/stale aircraft and labels stale statistics. Map view uses a simplified Mercator projection, not a navigation product.
+
+### Airspace in dark mode
+
+Aircraft colours show altitude. The dashed yellow line marks the theoretical reception limit at 12,192 m. Airport markers show flight categories and arrows show wind direction.
+
+[![SkyScope Airspace in dark mode over the Canary Islands with airport weather markers, wind arrows, a terrain contour and the aircraft list sorted by range](docs/screenshots/airspace-dark.png)](docs/screenshots/airspace-dark.png)
+
+*[OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) ([design license](https://creativecommons.org/licenses/by/4.0/)) · [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · Terrain by [HeyWhatsThat](https://www.heywhatsthat.com/) · Weather data by [RainViewer](https://www.rainviewer.com/) · Airport reports from the [NOAA Aviation Weather Center](https://aviationweather.gov/data/api/)*
 
 ### Display setup
 
@@ -237,6 +247,10 @@ Receiver location normally comes from `receiver.json`. If it is unavailable, rec
 
 Open **Health** on the live dashboard. Its badge counts active faults. **Try demo** shows synthetic readings, a strong-signal warning and examples of each event type. These examples never enter the live log or the delivery queue. The real receiver keeps running independently of any open browser.
 
+[![Smart Alerts with aircraft and range rules above a UTC event log showing strong-signal warnings, recoveries and a new ADS-B range record](docs/screenshots/smart-alerts.png)](docs/screenshots/smart-alerts.png)
+
+**Reading the event log.** At 09:53 UTC, 10.6% of local messages exceeded −3 dBFS. The recovery at 09:55 shows when two readings confirmed the condition had cleared.
+
 | Check | What to look for |
 | --- | --- |
 | Host | CPU temperature where Linux exposes thermal zone 0, RAM use, storage on the analytics volume (root volume without analytics) and time since boot. |
@@ -321,9 +335,17 @@ Each candidate must have at least **30 minutes** of valid paired observations wi
 
 Open **Gain → Hardware A/B**. Choose separate past UTC windows up to 30 days each. The defaults are the two preceding 24-hour periods ending on the last full hour. Use the same station and similar times of day and traffic. Record when you changed the hardware and vary one component at a time. For example, compare the same SDR and antenna before and after adding a filter.
 
+[![Hardware A/B with the RTL-SDR Blog V3 template highlighted, receiver measurements for two UTC windows and a directional range plot](docs/screenshots/hardware-setup.jpg)](docs/screenshots/hardware-setup.jpg)
+
 - In **Setup A** and **Setup B**, open **Hardware** and choose a **Hardware template** or leave **Custom window** selected for your own equipment. Templates keep the dates you entered. For example, choose **RTL-SDR Blog V3** for the period before you added a preamp and **RTL-SDR Blog V3 + Uputronics** for the period after. You can compare immediately. SkyScope cannot detect or configure your hardware. The demo has separate example profiles and synthetic measurements.
 - **Save profile** lets you customize the name, SDR, antenna, amplifier / LNA, filter, cable and notes. Choose from suggestions or type your own values. A saved profile includes the selected UTC dates. Selecting it under **Saved profiles** restores those dates. **Edit profile** updates the saved window and details. **Save as new** keeps the old profile.
 - Profiles stay in this browser for this server origin. Clearing browser storage removes them. A profile stores labels and dates only, so export results before the underlying history expires.
+<p align="center">
+  <a href="docs/screenshots/hardware-setup-gain-test.png"><img src="docs/screenshots/hardware-setup-gain-test.png" width="480" alt="Save setup A dialog for an RTL-SDR Blog V3 with antenna, Uputronics amplifier, filter, cable, notes and the selected UTC window"></a>
+</p>
+
+**Reading the comparison.** In this example, window B averaged 35.7 more local messages per second than window A, but its maximum observed ADS-B range was 15.2 km shorter.
+
 - **Compare windows** reports B minus A. Strong signal differences are percentage points. The comparison includes complete, non-overlapping receiver intervals even when gain changes or the decoder provides no gain. Duration and coverage warnings highlight uneven samples. A higher rate or a longer maximum range by itself cannot establish a hardware improvement.
 - **Directional range** uses maximum observed ADS-B distance in 36 ten-degree sectors. Only complete UTC hour buckets contained in the selected window are eligible. Coverage has its own retention and row cap (default up to 7 days). Missing bearings have no arc. A window containing multiple recorded sites has its ranges suppressed. Cross-site differences and the combined plot are hidden when locations differ. Positions can include network feeds. A receiver window cannot prove local RF coverage.
 - **CSV** exports both profile descriptions, windows, measurements, differences and sectors in the selected distance units. The export can include personal notes. Check before sharing.
