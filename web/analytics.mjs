@@ -308,3 +308,5 @@ $('zoomIn').onclick=()=>map.zoomAt(1);$('zoomOut').onclick=()=>map.zoomAt(-1);$(
 initCharts();
 const observer=new ResizeObserver(()=>{drawPolar();chartNodes.forEach(drawChart);drawWeatherPlot()});observer.observe($('wxPlot'));observer.observe($('polar'));chartNodes.forEach(n=>observer.observe(n.canvas));
 theme();terrain.load(demo,demo?{lat:50,lon:8}:null);load(true);
+
+document.getElementById('stationsLink').href='stations.html'+(new URLSearchParams(location.search).get('demo')==='1'?'?demo=1&grid=1':'');

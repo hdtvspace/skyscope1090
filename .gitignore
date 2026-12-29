@@ -28,3 +28,6 @@ aircraft_db.zip
 
 # Private receiver monitoring state
 *.health.json
+
+# Private, operator-managed multi-station configuration
+stations.json

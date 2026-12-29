@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.11.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.12.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -75,6 +75,8 @@ git pull --ff-only
 sudo bash install.sh --upgrade
 ```
 
+**Stations in 0.12.0** · Upgrade each receiver. Then [connect the receivers](#multi-station-dashboard) on just the one you want to use as your dashboard.
+
 **Service checks in 0.10.2** · If the **Services & MLAT** panel is empty, [check the diagnostic message](#services-and-mlat-troubleshooting) after upgrading. The optional helper is off by default.
 
 **Health in 0.10.0** · Open **Health** after the upgrade. Monitoring starts locally with default thresholds. [Configure alerts](#receiver-health-center--smart-alerts) separately on each receiver. External delivery is off by default.
@@ -94,6 +96,7 @@ Open the new port in your browser. The previous installation can be updated even
 
 ## Features
 
+- [Multi-Station Dashboard](#multi-station-dashboard) with live readings, 24-hour trends and directional ADS-B range for up to eight receivers.
 - [Flight ID guide](#flight-id-guide) for military callsigns, drones, rescue helicopters and balloons. Search by ID or radio name even when the receiver is offline.
 - [Weather Center](#weather-center) in Airspace with regional observations, selectable airport reports, wind, radar, warnings and a receiver history comparison.
 
@@ -247,6 +250,37 @@ sudo bash install.sh --lan --port 8089 --no-analytics
 ```
 
 Receiver location normally comes from `receiver.json`. If it is unavailable, receiver history still works, but coverage requires explicit coordinates at install/start time via `--station-lat LATITUDE --station-lon LONGITUDE` (replace placeholders with your own coordinates). The browser-only Setup coordinates are not sent to the collector. Keep station overrides local and do not commit them. For manual server operation, `--analytics-db /path/to/analytics.sqlite3` overrides the storage path. An unavailable analytics database is reported without disabling live traffic.
+
+## Multi-Station Dashboard
+
+Open **Stations** to see your local receiver and up to seven remote SkyScope installations together. **Try demo** opens two simulated stations without polling any receivers. A single receiver works without configuration.
+
+### Connect two receivers
+
+1. [Upgrade SkyScope](#upgrade-an-existing-systemd-installation) to 0.12.0 or later on both hosts. Choose one receiver to serve the dashboard. The other one only needs to accept connections from that host over a trusted LAN or private VPN such as Tailscale.
+2. On the dashboard host, open **Stations → Configure**. Enter the local name, the remote name and the remote SkyScope origin, for example `http://receiver-b:8089`. Use the actual SkyScope port. Omit credentials, paths and query strings.
+3. Copy the generated command, review the entire list and run it once in a terminal **on the dashboard host**. Close the dialog and click **Refresh**. No service restart is needed.
+
+For example, the following command names the local station North and adds South.
+
+```sh
+sudo python3 /opt/skyscope1090/stations.py --local 'North' --station 'South' 'http://receiver-b:8089'
+```
+
+Repeat `--station NAME ORIGIN` in the same command for more receivers. Each run replaces the complete list. To remove all remote stations, run the command with only `--local 'North'`. Avoid adding this receiver under another address. Each server can have its own list.
+
+The helper writes `/etc/skyscope1090/stations.json` atomically. Upgrades and uninstall preserve it. For a custom path, set `SKYSCOPE_STATIONS_FILE` or pass `--stations-file` to the server and use the same path with `--file` on the helper. The service must be able to read it. The default file is readable by local users and its names and addresses are visible to dashboard viewers. **Keep SkyScope on a trusted network.** It has no built-in authentication. Do not expose the port to the public internet. Use private networking or TLS for sensitive links.
+
+### What the dashboard shows
+
+- The overview refreshes about every ten seconds. Each card shows traffic, fresh positions, message rates, current ADS-B range, gain, strong-signal share, signal, noise and available health readings. The strong-signal percentage uses local accepted messages above −3 dBFS. The main rate includes all sources. Each station is counted separately because reception can overlap.
+- Choose **A** and **B** for a comparison over the last 24 completed UTC hours. Switch between message rate, mean aircraft count, peak ADS-B range, gain and strong-signal percentage. The range plot compares maximum observed ADS-B distance in 36 ten-degree sectors relative to each receiver. Open **Hourly values and range by bearing** for exact figures. These measurements can include network feeds.
+- History requires [Receiver Analytics](#receiver-analytics) on each host. For range, provide receiver coordinates in `receiver.json` or through the server station settings. Browser-only coordinates do not affect server measurements. Missing data stays blank. **CSV** exports the current snapshot in the selected units. Offline receivers retain a status and no live values.
+- The dashboard host reads only `GET /api/station` from each configured peer. This endpoint returns numeric summaries without coordinates, aircraft identifiers, credentials or other peers. The original databases stay on each host. `GET /api/stations` returns the configured overview. The browser does not need cross-origin access. Direct links to a remote station require network access from the browser as well.
+
+### Troubleshooting stations
+
+Run `curl -fsS http://receiver-b:8089/api/station` on the dashboard host, substituting the remote address. A working endpoint returns JSON with `skyscope-station-v1`. For **Offline**, check DNS, the remote listener, firewall, VPN permissions and HTTPS certificates. A loopback-only listener cannot be reached from another machine. An upgrade preserves the previous bind address. **Check version or port** indicates a missing endpoint. **Check clock** indicates a time difference greater than a minute. Check synchronization on both hosts. For **No fresh traffic**, inspect the remote decoder and its `aircraft.json` timestamp. A disconnected peer retries independently while the page is open.
 
 ## Receiver Health Center & Smart Alerts
 
@@ -682,11 +716,12 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.12.0** · [Multi-Station Dashboard](#multi-station-dashboard).
 - **Shipped in 0.11.0** · [Flight ID guide](#flight-id-guide) and additional aircraft silhouettes.
 - **Shipped in 0.10.0** · [Receiver Health Center & Smart Alerts](#receiver-health-center--smart-alerts).
 - Verify against real readsb and dump1090-fa installations (including RTL-SDR, Airspy and non-local input).
 - Test all map providers with valid, restricted keys and real network access; improve attribution handling for imagery-specific coverage.
-- Add optional permanent flight history, multi-receiver comparison, and translated UI; validate analytics on real receiver hardware.
+- Add optional permanent flight history and translated UI; validate analytics on real receiver hardware.
 - Accessibility, large traffic loads and Safari/mobile testing.
 
 This is a development preview, not full tar1090 feature parity. Contributions and issue reports welcome. Please redact exact receiver locations and credentials from logs.

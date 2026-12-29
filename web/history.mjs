@@ -274,3 +274,5 @@ $('profile').onclick=e=>{if(!loaded)return;const {canvas,w,left,right}=profileGe
 new ResizeObserver(drawProfile).observe($('profile'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 theme();loadList(true);
+
+document.getElementById('stationsLink').href='stations.html'+(new URLSearchParams(location.search).get('demo')==='1'?'?demo=1&grid=1':'');

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0 — Multi-Station Dashboard
+
+- Add Stations navigation, live readings for up to eight receivers, a two-station demo and snapshot CSV export.
+- Compare 24 complete UTC hours and 36 ADS-B range sectors using each receiver’s existing analytics database.
+- Add read-only station summaries, independent background polling and an administrator-managed station list with a command builder. Existing installations start in local-only mode.
+
 ## 0.11.1 — Rescue helicopters and selection symbols
 
 - Add 54 helicopter entries with 91 codes and aliases. Show a helicopter class when category A7 or a rotorcraft description is the only evidence.

@@ -401,3 +401,5 @@ const observer=new ResizeObserver(()=>hardware?drawRose():drawResponse());
 observer.observe($('response'));observer.observe($('rose'));
 window.addEventListener('hashchange',view);
 theme();view();
+
+document.getElementById('stationsLink').href='stations.html'+(new URLSearchParams(location.search).get('demo')==='1'?'?demo=1&grid=1':'');

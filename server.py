@@ -10,6 +10,7 @@ import time
 import weather
 import gain_analyzer
 import health
+import stations
 from flight_history import FlightHistory, PERIODS as HISTORY_PERIODS, SOURCES as HISTORY_SOURCES
 from intelligence import lookup, enrich_snapshot
 from standing_data import start_updates
@@ -24,7 +25,7 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 DECODERS = (Path('/run/readsb'), Path('/run/dump1090-fa'))
 JSON_NAMES = frozenset(('aircraft.json', 'stats.json', 'receiver.json'))
-ASSETS = frozenset(('health.html','health.css','health.mjs','gain.html','gain.css','gain.mjs','gain-core.mjs','index.html','style.css','app.mjs','core.mjs','aircraft-types.json','flight-ids.json','flight-ids.mjs','map.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','history.html','history.css','history.mjs','history-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
+ASSETS = frozenset(('stations.html','stations.css','stations.mjs','stations-core.mjs','health.html','health.css','health.mjs','gain.html','gain.css','gain.mjs','gain-core.mjs','index.html','style.css','app.mjs','core.mjs','aircraft-types.json','flight-ids.json','flight-ids.mjs','map.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','history.html','history.css','history.mjs','history-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
 MAX_BYTES = 32 * 1024 * 1024
 DEFAULT_PORT = 8089
 mimetypes.add_type('text/javascript', '.mjs')
@@ -58,7 +59,7 @@ def read_snapshots(explicit):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.11.1'
+    server_version = 'SkyScope1090/0.12.0'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -80,6 +81,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
+        if path in ('/api/station', '/api/stations'):
+            if path == '/api/stations' and url.query == 'demo=1':
+                return self.respond(200, json.dumps(stations.demo(int(time.time()))).encode())
+            if url.query:
+                return self.error_json(400, 'Station endpoints do not accept remote URLs or filters')
+            network = getattr(self.server, 'network', None)
+            if network is None:
+                return self.error_json(503, 'Station summary unavailable')
+            try:
+                payload = network.local(self.server) if path == '/api/station' else network.overview(self.server)
+                return self.respond(200, json.dumps(payload, allow_nan=False).encode())
+            except (OSError, ValueError, TypeError, RecursionError, OverflowError):
+                return self.error_json(503, 'Station data unavailable')
         if path in ('/api/health', '/api/health/summary'):
             if url.query not in ('', 'demo=0', 'demo=1'):
                 return self.error_json(400, 'Invalid health filter')
@@ -261,6 +275,8 @@ def main():
     p.add_argument('--host', default=os.getenv('SKYSCOPE_HOST','127.0.0.1'))
     p.add_argument('--port', type=int, default=int(os.getenv('SKYSCOPE_PORT', str(DEFAULT_PORT))), help='HTTP port (default: 8089)')
     p.add_argument('--data-dir', default=os.getenv('SKYSCOPE_DATA_DIR'), help='Decoder JSON directory; otherwise auto-detect')
+    p.add_argument('--stations-file', type=Path, default=os.getenv('SKYSCOPE_STATIONS_FILE') or stations.CONFIG,
+                   help='Administrator-managed receiver list for the multi-station dashboard')
     p.add_argument('--terrain-file', default=os.getenv('SKYSCOPE_TERRAIN_FILE') or None, help='Local upintheair.json path; otherwise auto-detect')
     p.add_argument('--intelligence-db', type=Path, default=os.getenv('SKYSCOPE_INTELLIGENCE_DB') or None,
                    help='Local aircraft and route cache (SQLite)')
@@ -303,6 +319,7 @@ def main():
         p.exit(1, f'SkyScope could not listen on {args.host}:{args.port}: {exc}. Choose a free port with --port.\n')
     server.data_dir = args.data_dir
     server.terrain_file = args.terrain_file
+    server.network = stations.Dashboard(args.stations_file, lambda: read_snapshots(args.data_dir), station)
     server.verbose = args.verbose
     server.intelligence_db = args.intelligence_db
     server.updates = args.update_intelligence

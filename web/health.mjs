@@ -243,3 +243,5 @@ $('refresh').onclick=refresh;
 $('theme').onclick=()=>{settings.theme=settings.theme==='light'?'dark':'light';theme(true)};
 $('units').onclick=()=>{settings.metric=!settings.metric;theme(true)};
 theme();refresh();
+
+document.getElementById('stationsLink').href='stations.html'+(new URLSearchParams(location.search).get('demo')==='1'?'?demo=1&grid=1':'');

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark light">
+  <title>SkyScope 1090 · Multi-Station Dashboard</title>
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="analytics.css"><link rel="stylesheet" href="stations.css">
+  <script type="module" src="stations.mjs"></script>
+</head>
+<body class="analytics-page stations-page">
+<header class="topbar">
+  <div class="brand"><div class="brandmark" aria-hidden="true"><span></span><i></i></div><div><h1>SkyScope<span>1090</span></h1><p>STATION NETWORK</p></div></div>
+  <div class="station"><span class="status-dot" id="statusDot"></span><div><b id="summary">Checking stations…</b><small id="mode">Receiver overview</small></div></div>
+  <nav class="headbuttons"><a class="nav-button" href="/">← Live traffic</a><a class="nav-button" href="analytics.html">Analytics</a><a class="nav-button" href="health.html">Health</a><button id="units">Aviation · NM / ft</button><button id="theme" class="iconbutton" aria-label="Toggle dark / light mode">☀</button></nav>
+</header>
+<main class="analysis-main">
+  <section class="analysis-title">
+    <div><h2>Multi-Station Dashboard</h2><p id="subtitle">Checking local and remote receivers…</p></div>
+    <div class="analysis-tools"><a id="demoLink" href="?demo=1&amp;grid=1">Try demo</a><button id="refresh" disabled>↻ Refresh</button>
+      <button id="csv" disabled>↓ CSV</button><button class="primary" id="configure" disabled>Configure</button></div>
+  </section>
+  <div id="banner" class="analysis-banner" hidden role="status"></div>
+  <section id="cards" aria-label="Receiver readings"></section>
+  <section id="intro" class="analysis-card" hidden>
+    <h3>Compare this receiver with another station</h3>
+    <p>Open Configure to connect a second SkyScope receiver over your private network. Try the demo to explore two sample stations.</p>
+  </section>
+  <section id="compare" hidden>
+    <div class="section-title">
+      <div><h2>Station comparison</h2><p id="period"></p></div>
+      <div class="analysis-tools">
+        <label class="key a">A <select id="first" aria-label="Station A"></select></label>
+        <label class="key b">B <select id="second" aria-label="Station B"></select></label>
+      </div>
+    </div>
+    <div class="plots">
+      <article class="analysis-card">
+        <div class="analysis-card-head"><h3>Hourly history</h3>
+          <select id="metric" aria-label="Hourly metric"><option value="rate">Messages / second</option><option value="aircraft">Aircraft</option>
+            <option value="range_km">Peak ADS-B range</option><option value="gain">SDR gain</option><option value="strong_pct">Strong signals</option></select>
+        </div>
+        <div id="trend" class="plot"></div><p id="coverage"></p>
+      </article>
+      <article class="analysis-card">
+        <div class="analysis-card-head"><h3>Directional range</h3><span class="small-tag" id="radius"></span></div>
+        <div id="bearings" class="plot"></div><p>Farthest ADS-B position in each 10° sector around each receiver.</p>
+      </article>
+    </div>
+    <details><summary>Hourly values and range by bearing</summary><div id="values"></div></details>
+    <p>Only completed UTC hours are compared. Gaps indicate missing samples. Ranges may include network feeds. A station can see the same aircraft as another.</p>
+  </section>
+  <footer class="analysis-footer"><span>SkyScope 1090 v0.12.0 · <a href="/LICENSE">MIT</a> · <a href="/THIRD_PARTY_NOTICES.md">Data &amp; licenses</a></span><span>Receiver monitoring only · All times UTC</span></footer>
+</main>
+<dialog id="editor" aria-labelledby="editorTitle">
+  <div class="section-title"><h2 id="editorTitle">Configure stations</h2><button id="close" aria-label="Close">✕</button></div>
+  <p>Update SkyScope on each receiver first. Use a private LAN or Tailscale address reachable from this receiver. Anyone who can view this dashboard can see the station names and addresses.</p>
+  <label>This receiver<input id="local" maxlength="48" autocomplete="off"></label>
+  <div id="peers"></div>
+  <div><button id="add">+ Add receiver</button></div>
+  <p>Run the command on this receiver to replace its entire list in /etc/skyscope1090/stations.json. Then close this window and refresh. The browser cannot change server files.</p>
+  <div id="warning" role="status"></div>
+  <textarea readonly id="command" aria-label="Installation command" rows="4" spellcheck="false"></textarea>
+  <button class="primary" id="copy">Copy command</button>
+</dialog>
+</body>
+</html>
