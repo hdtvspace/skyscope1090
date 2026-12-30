@@ -91,9 +91,33 @@ const silhouettes=Object.freeze({
   // remain distinct down to the smallest symbol size.
   generic:outline(-50,[5,-48,6,-36],[6,-12],[43,10],[45,12,45,19],[6,9],
     [4,31],[18,40],[18,46],[2,43],[0,50]),
+  // Business jets: short cabin and low sweep through to long-range twins.
+  smallBusiness:outline(-46,[6,-44,7,-31],[7,-10],[47,0],[49,-3],[49,7],[7,4],
+    [6,12],[10,12],[11,8,17,8,17,12],[16,23],[11,23],[9,19],[5,19],
+    [3,31],[19,37],[19,43],[3,40],[0,46]),
   business:outline(-50,[4,-48,6,-33],[6,-12],[44,12],[44,19],[6,6],[6,16],
     [10,16],[11,12,16,12,16,16],[15,27],[11,27],[9,23],[5,23],
     [3,32],[16,41],[16,46],[2,43],[0,50]),
+  largeBusiness:outline(-50,[5,-48,5.5,-35],[5.5,-13],[40,10],[46,8],[45,17],
+    [18,9],[6,7],[6,16],[9,16],[10,12,17,12,17,16],[16,29],[10,29],
+    [9,24],[4,24],[3,33],[20,44],[20,49],[2,44],[0,50]),
+  // The Falcon's centre engine sits between the two rear nacelles.
+  // Unlike the airliner trijet there are no underwing pods.
+  falconTrijet:outline(-50,[5,-48,6,-35],[6,-15],[46,7],[49,5],[49,14],[6,3],
+    [6,13],[10,13],[10,8,18,8,18,13],[17,25],[11,25],[10,21],[6,21],
+    [5,31],[21,41],[21,46],[4,42],[4,49],[0,49]),
+  // Overwing nacelles, then a short V-tail jet and a conventional single.
+  hondaJet:outline(-44,[6,-44,8,-30],[8,-6],[17,-4],[17,-10],[18,-14,25,-14,26,-10],
+    [26,-3],[47,1],[50,-2],[50,8],[25,7],[24,14],[19,14],[18,7],[7,6],
+    [3,30],[18,37],[18,43],[3,40],[0,46]),
+  visionJet:outline(-33,[7,-33,10,-22,10,-9],[47,-4],[50,-6],[50,2],[9,4],
+    [6,15],[19,28],[19,35],[3,24],[0,25]),
+  singleJet:outline(-41,[6,-40,8,-27],[8,-6],[49,0],[50,7],[8,6],
+    [6,19],[3,27],[18,33],[18,39],[3,36],[0,43]),
+  // JetStar: paired rear nacelles and long external wing tanks.
+  jetStar:outline(-50,[6,-47,7,-33],[7,-15],[23,-7],[24,-15,27,-15,28,-5],
+    [46,5],[46,12],[28,8],[26,18,24,17,23,7],[7,4],[6,14],[10,14],[10,10],
+    [21,10],[20,25],[11,25],[9,21],[5,21],[3,32],[19,42],[19,47],[2,43],[0,50]),
   rearJet:outline(-50,[4,-49,5,-39],[5,-6],[37,10],[38,9],[38,16],[5,9],
     [5,17],[9,17],[10,14,15,14,15,17],[14,28],[10,28],[8,24],[4,24],
     [3,34],[15,42],[15,47],[2,44],[0,50]),
@@ -177,7 +201,12 @@ const details={
   prop:'M-5 -26H5V-21H-5Z',twinProp:'M-5 -22L0 -25L5 -22V-18H-5Z',
   singleTurbine:'M-5 -20L0 -23L5 -20V-16H-5Z',turboprop:cockpit,transport:cockpit,
   jet:cockpit+intakes(18.5,-15),winglet:cockpit+intakes(17.5,-14),stretch:cockpit,regional:cockpit,
-  business:cockpit,rearJet:cockpit,widebody:cockpit+intakes(19,-18),
+  smallBusiness:cockpit, business:cockpit, largeBusiness:cockpit+intakes(13,15),
+  falconTrijet:cockpit+intakes(14,12)+'M-4 18Q0 14 4 18L3 23H-3Z',
+  hondaJet:cockpit+intakes(21.5,-10),jetStar:cockpit+intakes(13,11)+intakes(19,11),
+  visionJet:'M-6 -22Q0 -28 6 -22V-19Q0 -23 -6 -19Z M-4 1H4V6H-4Z',
+  singleJet:'M-5 -29Q0 -34 5 -29V-26H-5Z',
+  rearJet:cockpit,widebody:cockpit+intakes(19,-18),
   raked:cockpit+intakes(19,-18),quad:cockpit+intakes(15.5,-15)+intakes(30.5,-6),
   trijet:cockpit+'M-3 27H3V31H-3Z',jumbo:cockpit+intakes(17,-18)+intakes(32,-7),
   super:cockpit+intakes(18.5,-21)+intakes(35.5,-9),
@@ -247,7 +276,7 @@ export function drawSymbol(ctx,profile,size,fill,heading){
   ctx.lineWidth=(size>=26?2.4:2)/scale;
   ctx.stroke(body);
   ctx.fill(body);
-  if(detail&&(size>=29||shape==='balloon'||profile.kind==='rotorcraft'||profile.shape==='vehicle')){
+  if(detail&&(size>=29||(shape==='falconTrijet'&&size>=22)||shape==='balloon'||profile.kind==='rotorcraft'||profile.shape==='vehicle')){
     ctx.fillStyle=ink;
     ctx.fill(detail);
   }

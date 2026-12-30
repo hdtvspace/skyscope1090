@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.12.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.12.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -566,6 +566,19 @@ The [local aircraft catalog](web/aircraft-types.json) supplements VRS and Mictro
 
 The catalog also recognizes selected decoder spellings such as `C130J`, `RQ4D` and `MQ9`. These aliases are for display. Type filters, CSV and exact-match Health rules use the received or locally resolved code.
 
+### Business jets
+
+The [local catalog](web/aircraft-types.json) covers 84 business jet type codes. Live traffic, the selection card and replay use the same profiles. A type code is enough to show a family name offline. For example, `C56X` covers the Citation Excel, XLS and Ascend. A specific decoder or matching aircraft record can refine the label.
+
+| Try in the offline demo | What to look for |
+| --- | --- |
+| `DEMO29` · `FA8X` | The live demo includes an explicit **Dassault Falcon 8X EASy III** description. In **History → Demo**, the same code alone gives **Dassault Falcon 8X**. |
+| `DEMO35` · `FA6X` | The Falcon 6X uses a twinjet symbol. The Falcon 50, 900, 7X and 8X have three rear engines. |
+| `DEMO30` · `HDJT`, `DEMO32` · `SF50` | The HondaJet has overwing engines and the Cirrus Vision Jet has a V-tail. |
+| `DEMO11` · `C56X`, `DEMO31` · `GA7C` | Compare the midsize Citation with the larger Gulfstream G700. |
+
+Use `GALX` for the Gulfstream G200 / IAI Galaxy. The designator `G200` belongs to the Akrotech / Giles G-200 light aircraft. Shared airliner codes such as `B738` keep their airliner symbols because the code alone cannot identify a VIP configuration. See [FAA aircraft type designators](https://www.faa.gov/documentLibrary/media/Order/FAA_Order_JO_7360.1K_Aircraft_Type_Designators.pdf) and Dassault's [8X flight deck update](https://www.dassaultfalcon.com/news/dassault-aviation-at-nbaa-bace-2023-convention/).
+
 ### Rescue helicopters
 
 The local catalog includes 54 helicopter entries covering 91 type codes and decoder aliases. Examples include Airbus EC135 / H135 (`EC35`), EC145 / H145 (`EC45`), Leonardo AW139 (`A139`), Robinson R44, Sikorsky S-92 and Boeing CH-47 Chinook (`H47`). With only category `A7` or a generic helicopter description such as `H2T` the card can identify the class while leaving the type code blank.
@@ -601,7 +614,8 @@ The silhouette represents an aircraft family. The type code in the aircraft list
 | E3CF, Q4, Q9, A225 | Radar disc, long-span uncrewed aircraft, pusher and six-engine transport |
 | C172, DA42, PC12, GLID | Single or twin propellers, single turboprop or glider wings |
 | AT75, AT76, A400 | Twin and four-engine turboprops |
-| C56X, CRJ7, E190, E295 | Business jet, rear-mounted or wing-mounted regional jet engines |
+| C510, C56X, GA7C, FA8X | Small, midsize and large business jets, plus the Falcon trijet |
+| CRJ7, E190, E295 | Rear-mounted or wing-mounted regional jet engines |
 | A320, A20N, B738, A21N | Shorter fuselage, upturned wing tips or stretched fuselage |
 | A333, B789, A346, MD11 | Large twin, raked wing, four-engine and trijet forms |
 | B748, A388 | Two different large four-engine silhouettes |
@@ -716,6 +730,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.12.1** · [Business jet names and silhouettes](#business-jets).
 - **Shipped in 0.12.0** · [Multi-Station Dashboard](#multi-station-dashboard).
 - **Shipped in 0.11.0** · [Flight ID guide](#flight-id-guide) and additional aircraft silhouettes.
 - **Shipped in 0.10.0** · [Receiver Health Center & Smart Alerts](#receiver-health-center--smart-alerts).

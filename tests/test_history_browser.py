@@ -15,9 +15,12 @@ CHECK = """<script type="module">
 const el=id=>document.getElementById(id);
 function check(ok,msg){if(!ok)throw Error(msg)}
 try{
-  check(el('rows').children.length===5,'demo logbook');
+  check(el('rows').children.length===6,'demo logbook');
   check(el('flightTitle').textContent==='DEMO01','initial track');
   check(el('replayBadge').textContent.includes('SYNTHETIC'),'demo state');
+  Array.from(el('rows').children).find(r=>r.textContent.includes('DEMO29')).click();
+  check(el('flightModel').textContent.includes('Dassault Falcon 8X'),'business jet family');
+  check(!el('flightModel').textContent.includes('EASy'),'no inferred avionics');
   const row=Array.from(el('rows').children).find(r=>r.textContent.includes('DEMO03'));
   row.click();
   check(el('flightTitle').textContent==='DEMO03','selection');

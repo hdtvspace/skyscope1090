@@ -67,6 +67,12 @@ try{
   check(el('selectedModel').textContent==='ATR 72-600','regional aircraft');
   select('DEMO17');
   check(el('selectedSpecs').textContent.includes('Military transport'),'transport');
+  select('DEMO29');
+  check(symbol.dataset.shape==='falconTrijet'&&symbol.firstElementChild.getTotalLength()>0,'trijet SVG');
+  check(el('selectedModel').textContent==='Dassault Falcon 8X EASy III','Falcon avionics');
+  check(el('selectedSpecs').textContent.includes('Business jet'),'business jet category');
+  select('DEMO35');
+  check(symbol.dataset.shape==='largeBusiness'&&el('selectedModel').textContent==='Dassault Falcon 6X','Falcon twin');
   select('DEMO03');
   check(symbol.dataset.shape==='stretch','airliner SVG');
   check(!el('routeSection').hidden,'restore route');

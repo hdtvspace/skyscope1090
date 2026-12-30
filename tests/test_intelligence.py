@@ -262,6 +262,18 @@ class StandingDataTests(unittest.TestCase):
                 self.assertFalse(data['registration'])
             self.assertNotIn('family',lookup(path,{'hex':'A00001','t':'SU54'}))
 
+    def test_business_jet_families_and_model_provenance(self):
+        for path in (None, self.db):
+            for typ, name in [('FA8X', 'Dassault Falcon 8X'), ('FA6X', 'Dassault Falcon 6X'),
+                              ('GA8C', 'Gulfstream G800'), ('HDJT', 'Honda HA-420 HondaJet')]:
+                row = lookup(path, dict(t=typ.lower()))
+                self.assertEqual((row['category'], row['family']), ('Business jet', name))
+            self.assertEqual(lookup(path, dict(t='G200'))['category'], 'General aviation')
+            self.assertEqual(lookup(path, dict(t='GALX'))['category'], 'Business jet')
+        self.assertNotIn('family', lookup(None, dict(flight='FA8X')))
+        self.assertTrue(lookup(self.db, dict(t='HELI'))['model_from_type'])
+        self.assertNotIn('model_from_type', lookup(self.db, dict(hex='ABCDEF')))
+
     def test_snapshot_enrichment_keeps_decoder_fields_and_falls_back(self):
         snapshot = {'now': 1234, 'aircraft': [
             {'hex': '394c6c', 'flight': 'FGTDM5', 't': 'ZZZZ', 'r': 'unknown', 'lat': 10, 'rssi': -15},

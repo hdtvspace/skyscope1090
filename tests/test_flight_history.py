@@ -68,6 +68,12 @@ class HistoryTests(unittest.TestCase):
         self.h.collect(snapshot(self.now,aircraft()),None,self.now+400)
         self.assertEqual(self.list(400)['points'],3)
 
+    def test_business_jet_model_survives_generic_decoder_description(self):
+        model = 'Dassault Falcon 8X EASy III'
+        self.collect(0, aircraft(t='FA8X', desc='L3J', model=model))
+        row = self.list()['sessions'][0]
+        self.assertEqual((row['type'], row['description']), ('FA8X', model))
+
     def test_sessions_restart_callsign_and_gap(self):
         self.collect(0,aircraft(flight='', r='', t=''))
         self.collect(15,aircraft())

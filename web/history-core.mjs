@@ -66,7 +66,8 @@ export function demoHistory(now=Math.floor(Date.now()/1000)){
     ['DEMO02','AT76','X-TEST','ATR 72-600',1,150,2],
     ['DEMO03','P68','X-TWIN','Partenavia P.68',2,96,3],
     ['DEMO04','E295','X-JET','Embraer E195-E2',3,170,7],
-    ['DEMO05','C206','X-PROP','Cessna 206',1,50,12]
+    ['DEMO05','C206','X-PROP','Cessna 206',1,50,12],
+    ['DEMO29','FA8X','X-FAL','',1,160,14]
   ];
   return specs.map(([flight,type,reg,description,mask,count,hours],i)=>{
     const start=now-hours*3600,items=[];

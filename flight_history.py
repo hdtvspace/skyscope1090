@@ -97,6 +97,9 @@ def observations(snapshot, station, now, interval):
         if reg in ('UNKNOWN','UNKN','N/A','-','?'):
             reg = ''
         desc = text_field(a.get('desc'), 100)
+        # A decoder may supply a generic description and a separate model.
+        if not desc or desc.upper() == typ or re.fullmatch(r'[LHA][1-8][JPT]', desc, re.I):
+            desc = text_field(a.get('model'), 100) or desc
         ground = int(a.get('alt_baro') == 'ground')
         alt = None if ground else bounded(first_number(a.get('alt_baro'),a.get('alt_geom')), -2000, 100000)
         distance = round(distance_bearing(*station,lat,lon)[0],2) if station else None

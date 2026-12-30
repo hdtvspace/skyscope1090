@@ -10,6 +10,12 @@ export function demo(now=Date.now()/1000){const station={lat:53.82,lon:9.55,vers
   // A7 only vs an independently supplied BK117 D-3 model. No real tracks.
   Object.assign(aircraft[26],{flight:'CHX42',t:'',category:'A7',alt_baro:1100,gs:124,baro_rate:0});
   Object.assign(aircraft[27],{flight:'CHXE5',t:'EC45',desc:'MBB-BK117 D-3',category:'A7',alt_baro:1500,gs:117,baro_rate:0});
+  // Only the first sample supplies avionics. The others exercise code-only labels.
+  Object.assign(aircraft[28],{t:'FA8X',desc:'Dassault Falcon 8X EASy III',category:'A3',alt_baro:41000,gs:460});
+  Object.assign(aircraft[29],{t:'HDJT',category:'A2',alt_baro:28000,gs:365});
+  Object.assign(aircraft[30],{t:'GA7C',category:'A3',alt_baro:43000,gs:492});
+  Object.assign(aircraft[31],{t:'SF50',category:'A1',alt_baro:16000,gs:258});
+  Object.assign(aircraft[34],{t:'FA6X',category:'A3',alt_baro:39000,gs:450});
   const period=(seconds)=>({start:now-seconds,end:now,messages:Math.round(687*seconds),local:{accepted:[Math.round(640*seconds),Math.round(18*seconds)],strong_signals:Math.round(12.4*seconds),signal:-17.8,peak_signal:-1.6,noise:-34.2,gain_db:38.6}});return {receiver:station,aircraft:{now,messages:Math.floor(now*687),aircraft},stats:{gain_db:38.6,latest:period(15),last1min:period(60),last5min:period(300),last15min:period(900),total:period(3600)}}}
 
 // Synthetic routes only. Airport codes and rounded coordinates are public data.

@@ -55,7 +55,8 @@ test('synthetic history can be searched and filtered without receiver data',()=>
   const now=1000000,tracks=demoHistory(now);
   assert.ok(tracks.every(validTrack));
   const all=demoListing(tracks,'24h','','all',1,now);
-  assert.equal(all.total,5);
+  assert.equal(all.total,6);
+  assert.equal(demoListing(tracks,'24h','FA8X','all',1,now).sessions[0].flight,'DEMO29');
   assert.equal(demoListing(tracks,'24h','p68','all',1,now).total,1);
   assert.equal(demoListing(tracks,'24h','','mlat',1,now).total,2);
   assert.equal(demoListing(tracks,'1h','','all',1,now).total,1);

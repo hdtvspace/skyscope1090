@@ -89,6 +89,10 @@ const modelFamilies=new Map(Object.entries({
 function specificModel(type,labels){
   for(const label of labels){
     const value=String(label||'').trim();
+    if(type==='FA8X'){
+      const avionics=/\b(?:Falcon\s*8X|FA8X|8X)\s+EASy\s+(III|IV)\b/i.exec(value);
+      if(avionics)return 'Dassault Falcon 8X EASy '+avionics[1].toUpperCase();
+    }
     if(type==='U2'){
       if(value.toUpperCase()==='U2')continue;
       if(/\bER[- ]?2\b/i.test(value))return 'Lockheed ER-2';
@@ -133,7 +137,9 @@ export function aircraftName(a,data={}){
   if((data.identity_warning||a.disputed_label)&&(!type||['ZZZZ','UNKN'].includes(type)))return 'Unverified aircraft identity';
   const variant=h145Variant(type,[a.desc,a.model,data.model]);
   if(variant)return 'Airbus H145 ('+variant+')';
-  const specific=specificModel(type,[a.desc,a.model,data.model]);
+  const business=catalog?.role==='Business jet';
+  const modelHint=business&&data.model_from_type?'':data.model;
+  const specific=specificModel(type,[a.desc,a.model,modelHint]);
   if(specific)return specific;
   // A20N also includes other engine variants. Require a specific airframe record.
   if(type==='A20N'){
@@ -145,12 +151,13 @@ export function aircraftName(a,data={}){
   if(['AT75','AT76','E295'].includes(type))return modelFamilies.get(type);
   if(type==='A400'||type==='A400M')return catalog.name;
   const usable=v=>typeof v==='string'&&v.trim()&&v.trim().toUpperCase()!==type&&
+    !(business&&/^(?:business jet|bizjet|jet|\d+)$/i.test(v.trim()))&&
     !/^(?:(?:aircraft type )?unknown|unkn|n\/a|zzzz|[-?]|[LHA][1-8][JPT])$/i.test(v.trim());
   if(catalog?.role==='Helicopter'&&![a.desc,a.model,data.model].some(text=>usable(text)&&!/^helicopter$/i.test(text.trim())))return catalog.name;
   if(!data.reference){
     for(const text of [a.desc,a.model])if(usable(text))return text.trim();
   }
-  if(catalog&&(!usable(data.model)||/^(P-?2006T|DA-?62|P-?8 Poseidon|Rafale|Typhoon|Tornado|MiG-?31|FA-?18 Hornet)$/i.test(data.model)))return catalog.name;
+  if(catalog&&(!usable(modelHint)||/^(P-?2006T|DA-?62|P-?8 Poseidon|Rafale|Typhoon|Tornado|MiG-?31|FA-?18 Hornet)$/i.test(modelHint)))return catalog.name;
   const maker=data.maker||'';
   const model=maker==='Airbus'?data.model?.replace(/^A-(\d)/,'A$1'):data.model;
   if(!type&&!usable(model)){

@@ -33,7 +33,12 @@ const markerProfiles = Object.freeze(Object.fromEntries([
   // Profile, nominal extent, vector shape, optional broader class
   ['light',18,'prop'], ['lightTwin',21,'twinProp','light'],
   ['singleTurbine',21,'singleTurbine','light'], ['small',21,'generic'],
-  ['business',22,'business'], ['smallTurbo',22,'turboprop','turboprop'],
+  ['smallBusiness',20,'smallBusiness','business'], ['business',22,'business'],
+  ['largeBusiness',25,'largeBusiness','business'],
+  ['falcon50',22,'falconTrijet','business'], ['falconTrijet',25,'falconTrijet','business'],
+  ['hondaJet',20,'hondaJet','business'], ['visionJet',20,'visionJet','business'],
+  ['singleJet',20,'singleJet','business'], ['jetStar',22,'jetStar','business'],
+  ['smallTurbo',22,'turboprop','turboprop'],
   ['turboprop',25,'turboprop'], ['transport',32,'transport'],
   ['regional',24,'regional'], ['rearJet',24,'rearJet','regional'],
   ['rearAirliner',27,'rearJet','narrowbody'], ['narrowbody',27,'jet'],
@@ -61,7 +66,9 @@ const typeGroups = {
   lightTwin:'BE55 BE58 C310 C340 C402 C404 C414 C421 DA42 P68 PA30 PA34 PA44 PA31',
   singleTurbine:'C208 PC12 PC6T P46T TBM7 TBM8 TBM9',
   smallTurbo:'BE9L BE9T BE10 BE20 BE30 B350 B190 C425 C441 P180',
-  business:'C25A C25B C25C C510 C525 C550 C551 C560 C56X C650 C680 C68A C700 C750 CL30 CL35 CL60 LJ31 LJ35 LJ40 LJ45 LJ55 LJ60 E50P E55P E545 E550 G150 G200 G280 GLEX GL5T GL7T G450 G500 G550 G600 G650 GLF4 GLF5 GLF6 GLF7 GA5C GA6C F2TH F900 FA7X FA8X PC24',
+  // Keep legacy decoder labels as marker hints only. Standard codes live in
+  // aircraft-types.json (including GALX for the G200 business jet).
+  largeBusiness:'G450 G500 G550 G600 G650 GLF7',
   turboprop:'AT43 AT45 AT46 AT72 AT75 AT76 DH8A DH8B DH8C DH8D SF34 SB20 F27 F50 JS31 JS32 JS41 DHC6 D328 C295 CN35',
   transport:'L382 P3',
   regional:'E170 E175 E190 E195 E290 E295 E75L E75S',

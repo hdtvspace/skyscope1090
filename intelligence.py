@@ -271,6 +271,9 @@ def lookup(path, plane, *, secondary_path=None):
         # A type designator can cover multiple variants. Never pick an arbitrary one.
         maker = aircraft.get('maker') or consensus(models, 'maker')
         model = aircraft.get('model') or consensus(models, 'model')
+        # A type-table label like "31" is not an individual airframe record.
+        if model and not aircraft.get('model'):
+            data['model_from_type'] = True
         year = aircraft.get('year')
         if not year or not year.isdigit() or len(year) != 4 or not 1900 <= int(year) <= datetime.now(timezone.utc).year:
             year = None

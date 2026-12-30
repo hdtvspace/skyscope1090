@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.1 — Business jets
+
+- Expand the local business jet catalog from one to 84 type codes. Display family names offline, preserve specific aircraft details and distinguish the Gulfstream G200 (`GALX`) from the Giles G-200 (`G200`).
+- Use three relative symbol sizes and distinct silhouettes for Falcon trijets, HondaJet, Vision Jet, Stratos and JetStar. The selection badge shares the live and replay artwork.
+- Compare the explicit EASy III label on the synthetic `DEMO29` Falcon 8X with a code-only record in the replay demo. Include decoder model text in the live search and retain it in new history samples when the description is missing or generic.
+
 ## 0.12.0 — Multi-Station Dashboard
 
 - Add Stations navigation, live readings for up to eight receivers, a two-station demo and snapshot CSV export.

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {markerProfile,iconScale} from '../web/core.mjs';
+import {aircraftFamily,markerProfile,iconScale} from '../web/core.mjs';
 import {drawSymbol,symbolOutline,updateSymbolBadge} from '../web/aircraft.mjs';
 import {demo} from '../web/demo.mjs';
 
@@ -102,6 +102,41 @@ test('general aviation uses small single and twin piston silhouettes',()=>{
   assert.ok(markerProfile({t:'P68'}).size<markerProfile({t:'A320'}).size);
 });
 
+test('audited business jet codes share the catalog with live traffic and replay',()=>{
+  const jets=[
+    'FA10 FA20 FA50 F900 F2TH FA6X FA7X FA8X',
+    'C500 C501 C510 C525 C25A C25B C25C C25M C550 C551 C55B C560 C56X C650 C680 C68A C700 C750',
+    'CL30 CL35 CL60 GL5T GLEX GL7T LJ23 LJ24 LJ25 LJ28 LJ31 LJ35 LJ40 LJ45 LJ55 LJ60 LJ70 LJ75',
+    'E35L E50P E55P E545 E550 ASTR G150 GALX G280 GLF2 GLF3 GLF4 GLF5 GLF6 GA4C GA5C GA6C GA7C GA8C',
+    'H25A H25B H25C HA4T BE40 BE4W PRM1 HDJT SF50 PC24 EA50 MU30 SJ30 WW24 SBR1 SBR2 JCOM L29B MS76 GSPN S716',
+  ].join(' ').split(' ');
+  assert.equal(new Set(jets).size,84);
+  for(const t of jets){
+    const family=aircraftFamily(t);
+    assert.equal(family?.role,'Business jet',t);
+    assert.equal(markerProfile({t:t.toLowerCase(),type:'mlat',category:'A7'}).kind,'business',t);
+  }
+  assert.equal(markerProfile({t:'G200'}).shape,'prop');
+  assert.equal(markerProfile({t:'GALX'}).kind,'business');
+  assert.equal(markerProfile({flight:'FA8X',type:'mlat'}).kind,'unknown');
+  for(const t of ['B738','CRJ2','E190'])assert.notEqual(markerProfile({t}).kind,'business');
+});
+
+test('business jet sizes, engines and Falcon trijet planforms stay distinct',()=>{
+  const profile=t=>markerProfile({t});
+  assert.ok(profile('C510').size<profile('C56X').size);
+  assert.ok(profile('C56X').size<profile('GA7C').size);
+  assert.ok(profile('GA7C').size<profile('A320').size);
+  for(const t of ['FA50','F900','FA7X','FA8X']){
+    assert.equal(profile(t).shape,'falconTrijet');
+    assert.equal(record(profile(t),90).paths.length,2);
+  }
+  for(const t of ['FA10','FA20','FA6X','F2TH','MD11'])assert.notEqual(profile(t).shape,'falconTrijet');
+  const samples=['C510','C56X','GA7C','FA8X','HDJT','SF50','L29B','S716'];
+  assert.equal(new Set(samples.map(t=>record(profile(t),90).paths[0].d)).size,samples.length);
+  assert.equal(record(profile('FA8X'),null).arcs.length,1);
+});
+
 test('catalog designators are unique and resolve to drawable vector profiles',async()=>{
   const {readFileSync}=await import('node:fs');
   const catalog=JSON.parse(readFileSync(new URL('../web/aircraft-types.json',import.meta.url)));
@@ -160,6 +195,7 @@ test('selection SVG shares the map paths and replaces details on every shape cha
   const svg={children:[{},{}].map(()=>({setAttribute(key,v){this[key]=v}})),style:{},dataset:{}};
   const [body,detail]=svg.children;
   for(const [plane,heading,rotation] of [
+    [{t:'FA8X'},135,135],[{t:'FA6X'},235,235],[{t:'SF50'},null,0],[{t:'HDJT'},90,90],
     [{t:'EC45',desc:'MBB-BK117 D-3'},235,235],[{t:'EC35'},null,0],[{t:'B738'},125,125],
     [{t:'H47'},350,350],[{t:'BALL'},220,0],[{flight:'7777XCAN'},32,0],[{t:'R44'},70,70]]){
     const profile=markerProfile(plane);

@@ -10,6 +10,20 @@ const route={status:'probable',stops:[from,to]};
 const plane={hex:'AAAAAA',flight:'XYZ101',position:true,lat:49.9,lon:7,track:180,seen_pos:1,gs:200};
 const now=Date.UTC(2026,1,1,23,55);
 
+test('business jet names work offline and avionics require explicit model data',()=>{
+  assert.equal(aircraftName({t:'fa8x',flight:'EASYIII',desc:'L3J'}),'Dassault Falcon 8X');
+  assert.equal(aircraftName({t:'ZZZZ'},{type:'FA8X'}),'Dassault Falcon 8X');
+  assert.equal(aircraftName({t:'FA8X',desc:'(FA8X) Dassault Falcon 8X EASy III'}),'Dassault Falcon 8X EASy III');
+  assert.equal(aircraftName({t:'FA8X',desc:'Dassault Falcon 8X'},{model:'Falcon 8X EASy IV'}),'Dassault Falcon 8X EASy IV');
+  assert.equal(aircraftName({t:'FA8X'},{model:'Falcon 8X EASy III',model_from_type:true}),'Dassault Falcon 8X');
+  assert.equal(aircraftName({t:'LJ31'},{model:'31',model_from_type:true}),'Learjet 31');
+  assert.equal(aircraftName({t:'GA7C',desc:'Business jet'}),'Gulfstream G700');
+  assert.equal(aircraftName({t:'C56X',desc:'L2J',model:'Cessna Citation XLS+'}),'Cessna Citation XLS+');
+  assert.equal(aircraftName({t:'CL35'},{maker:'Bombardier',model:'Challenger 3500'}),'Bombardier Challenger 3500');
+  assert.match(aircraftName({t:'GALX'}),/Gulfstream G200/);
+  assert.match(aircraftName({t:'G200'}),/Giles/);
+});
+
 test('great circle to the destination and rough UTC estimate use knots',()=>{
   const leg=estimateLeg(plane,{route},true,0,now);
   assert.ok(Math.abs(leg.km-100.075)<.01);
