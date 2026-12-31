@@ -10,8 +10,9 @@ retain their source terms. Keep their credits when sharing screenshots.
 
 ## Optional aircraft photos
 
-After an explicit click, the browser requests a thumbnail from the
-[Planespotters.net](https://www.planespotters.net/) public photo service.
+After an explicit click, the receiver requests metadata from the
+[Planespotters.net photo API](https://www.planespotters.net/photo/api).
+The browser loads the provider's original thumbnail URL directly.
 Copyright stays with each named photographer. The thumbnail links to its
 source page. Images are neither distributed with SkyScope nor stored on
 the receiver. See the [provider terms](https://www.planespotters.net/legal/termsofuse).
@@ -194,7 +195,7 @@ Use this information for receiver monitoring only.
 
 - [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) v5.24.2,
   copyright (c) 2023, MapLibre contributors, BSD-3-Clause. The optional installer
-  verifies the npm archive and installs the complete upstream
+  verifies the npm archive and installs its JavaScript, source map, CSS and complete upstream
   [LICENSE.txt](https://github.com/maplibre/maplibre-gl-js/blob/v5.24.2/LICENSE.txt) as
   web/vendor/maplibre-LICENSE.txt. It includes notices for earlier Mapbox GL JS
   code, Evan Wallace and Mike Bostock. The installed server exposes the file

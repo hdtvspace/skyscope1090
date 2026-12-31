@@ -14,6 +14,7 @@ import gain_analyzer
 import health
 import stations
 from flight_history import FlightHistory, PERIODS as HISTORY_PERIODS, SOURCES as HISTORY_SOURCES
+import photos
 import aerodromes
 from intelligence import lookup, enrich_snapshot
 from standing_data import start_updates
@@ -28,7 +29,7 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 DECODERS = (Path('/run/readsb'), Path('/run/dump1090-fa'))
 JSON_NAMES = frozenset(('aircraft.json', 'stats.json', 'receiver.json'))
-ASSETS = frozenset(('stations.html','stations.css','stations.mjs','stations-core.mjs','health.html','health.css','health.mjs','gain.html','gain.css','gain.mjs','gain-core.mjs','index.html','style.css','app.mjs','core.mjs','aircraft-types.json','flight-ids.json','flight-ids.mjs','map.mjs','navigation.mjs','spotting.mjs','airspace.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','history.html','history.css','history.mjs','history-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
+ASSETS = frozenset(('stations.html','stations.css','stations.mjs','stations-core.mjs','health.html','health.css','health.mjs','gain.html','gain.css','gain.mjs','gain-core.mjs','index.html','style.css','app.mjs','core.mjs','aircraft-types.json','flight-ids.json','flight-ids.mjs','map.mjs','navigation.mjs','spotting.mjs','airspace.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','history.html','history.css','history.mjs','history-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.js.map','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
 MAX_BYTES = 32 * 1024 * 1024
 DEFAULT_PORT = 8089
 mimetypes.add_type('text/javascript', '.mjs')
@@ -68,7 +69,7 @@ def read_snapshots(explicit, database=None):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.17.0'
+    server_version = 'SkyScope1090/0.17.1'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -161,7 +162,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.error_json(413, 'Decoder JSON exceeds 32 MiB')
             except (OSError, ValueError, UnicodeError, TypeError, RecursionError):
                 return self.error_json(503, 'Aircraft data currently unavailable')
-        if path == '/api/intelligence':
+        if path in ('/api/intelligence', '/api/photo'):
+            photo = path == '/api/photo'
+            if photo and (self.command != 'GET' or not self.headers.get('X-SkyScope-Photo')):
+                return self.error_json(400, 'Explicit photo request required')
             if len(url.query) > 40:
                 return self.error_json(400, 'Invalid aircraft selection')
             query = parse_qs(url.query, keep_blank_values=True)
@@ -173,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
             ready = database and database.is_file()
             status = 'pending' if getattr(self.server, 'updates', False) else 'disabled'
             try:
-                # Read only a currently received target. The request never triggers a download.
+                # Both views must still refer to the current decoder target.
                 snapshot = decoder_json(find_data_dir(self.server.data_dir), 'aircraft.json')[1]
                 target = keys[0].upper()
                 planes = snapshot.get('aircraft')
@@ -182,7 +186,7 @@ class Handler(BaseHTTPRequestHandler):
                 aircraft = next((p for p in planes if isinstance(p, dict) and
                                  str(p.get('hex')).upper() == target), None)
                 if not aircraft:
-                    return self.error_json(404, 'Aircraft no longer present')
+                    return self.error_json(404, 'changed' if photo else 'Aircraft no longer present')
                 try:
                     payload = lookup(database, aircraft)
                 except (OSError, sqlite3.Error):
@@ -191,6 +195,12 @@ class Handler(BaseHTTPRequestHandler):
                                                        'identity_warning', 'flight_id', 'callsign_hint')):
                         raise
                     payload['status'] = 'unavailable'
+                if photo:
+                    reg = self.headers['X-SkyScope-Photo']
+                    if not photos.matches(reg,aircraft,payload,snapshot.get('now'),time.time()):
+                        return self.error_json(409, 'changed')
+                    status_code, result = self.server.photo_lookup.get(reg,self.server_version)
+                    return self.respond(status_code,json.dumps(result).encode())
                 if not ready:
                     payload['status'] = status
                 return self.respond(200, json.dumps(payload, allow_nan=False).encode())
@@ -286,11 +296,17 @@ class Handler(BaseHTTPRequestHandler):
             payload = (WEB / name).read_bytes()
         except OSError:
             return self.error_json(404, 'Asset not found')
+        if name == 'vendor/maplibre-gl.js.map':
+            return self.respond(200, payload, 'application/json; charset=utf-8', 'no-cache')
+        # An offline upgrade may still have the original three-file bundle.
+        # Avoid advertising a missing source map to the browser's inspector.
+        if name == 'vendor/maplibre-gl.js' and not (WEB / (name+'.map')).is_file():
+            payload = payload.removesuffix(b'//# sourceMappingURL=maplibre-gl.js.map\n')
         mime = mimetypes.guess_type(name)[0] or 'application/octet-stream'
         self.respond(200, payload, mime + '; charset=utf-8', 'no-cache')
     def log_message(self, fmt, *args):
         # Polling every second per browser should not fill the journal.
-        if self.server.verbose and not self.path.startswith('/api/intelligence'):
+        if self.server.verbose and not self.path.startswith(('/api/intelligence','/api/photo')):
             super().log_message(fmt, *args)
 
 def analytics_db_path(configured=None):
@@ -363,6 +379,7 @@ def main():
     server.network = stations.Dashboard(args.stations_file, traffic_snapshots, station)
     server.verbose = args.verbose
     server.intelligence_db = args.intelligence_db
+    server.photo_lookup = photos.PhotoLookup()
     server.updates = args.update_intelligence
     if server.updates:
         if not server.intelligence_db:

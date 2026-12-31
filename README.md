@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.17.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.17.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -463,7 +463,9 @@ Open **History → Rare Aircraft & First Sightings**. Choose first sightings in 
 
 First seen means the earliest observation session for a type **still in the local log**. An expired record or a replacement history database can make a type appear new again. Rarity means at most two recorded sessions for a type, after the log has accumulated records on at least three UTC dates. Multiple flights by one aircraft can count separately. This describes local reception, without inferring global rarity. Only typed sessions with recorded positions contribute. The read-only `/api/history/types` summary covers up to 4,096 recently seen types and is cached in RAM for one minute. Recorder batching can delay new entries. With Flight History disabled, no sightings are inferred.
 
-**Optional photo.** On the live aircraft card choose **Load photo** to request a thumbnail by registration directly from Planespotters.net. This discloses the registration, browser IP and possibly the dashboard origin to the provider. No request is made automatically or in demo mode. The photographer is credited under the linked thumbnail. A photo can be missing or show a previous holder of the registration. SkyScope does not archive images.
+**Optional photo.** Click **Load photo** on a live aircraft card. SkyScope checks that the current decoder target still matches the selected registration. Only then does the receiver request metadata from the Planespotters.net public API over HTTPS. This sends the registration and receiver's public IP to the provider. The browser loads the linked thumbnail directly from the provider, exposing its public IP to the image host. A photo may show a previous holder of the registration.
+
+No photo request runs automatically, in demo mode or for a disputed identity. Up to 128 successful metadata responses stay in RAM for ten minutes. SkyScope does not archive photos, send browser cookies to the API or relay image files. If loading fails, use the direct link to open the provider in a new tab. Complete any verification there. A browser check does not authenticate the receiver. The card distinguishes missing photos, denied requests, rate limits and thumbnail errors. Use **Retry photo** for a fresh attempt.
 
 ## Flight History & Replay
 
@@ -749,6 +751,8 @@ New browser profiles start with OpenFreeMap; existing saved basemap choices are 
 
 To use your own OpenMapTiles-compatible tile server, enter its complete MapLibre style JSON URL in Setup (e.g. `https://your-map-server/styles/basic/style.json`), its attribution, and optionally a night style URL. Then select **OpenMapTiles · Custom** in Airspace. A raw XYZ tile URL or a TileJSON URL is not sufficient. Styles, sources, glyphs and sprites need to be accessible to your browser, including appropriate CORS for cross-origin assets and HTTPS when serving the dashboard over HTTPS. This feature is a client integration, not a local tile-generation server. No private server credentials should be entered.
 
+**Safari Web Inspector** · The optional MapLibre installation includes `vendor/maplibre-gl.js.map` from the same verified package as the JavaScript. An upgrade fetches the package if the map is missing. On an offline upgrade, SkyScope omits the unavailable source map reference from the served script. The source map is for inspecting code and is independent of geographic map tiles.
+
 The vector layer requires browser WebGL; the decoder and Raspberry Pi do not render it. Aircraft, rings, labels and tracks remain on the existing local Canvas in a north-up, flat Mercator projection. The vector service receives map requests, not the aircraft feed. If the library or vector style cannot load, SkyScope automatically uses the configured OSM raster provider (or the geographic grid if raster tiles are also unavailable). The map status and attribution show the active provider; Retry vector map attempts the requested source again.
 
 Provider documentation:
@@ -802,6 +806,7 @@ web/airspace.mjs  browser-only trails, bookmark validation and label placement
 web/aircraft.mjs  original vector silhouettes, Canvas map and SVG selection badge
 web/aircraft-types.json  offline aircraft families, categories and map profiles
 web/intelligence.mjs  selection, local itinerary and direct-distance estimates
+photos.py      click-only photo metadata lookup and temporary in-memory cache
 aerodromes.py  local airport and runway index, weekly updates and offline import
 standing_data.py  public bulk file import and daily cache replacement
 intelligence.py   local aircraft, airline and callsign matching
@@ -832,6 +837,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.17.1** · Aircraft photo loading and MapLibre source maps.
 - **Shipped in 0.17.0** · [Airports, runways and measurements](#airports-runways-and-measurements).
 - **Shipped in 0.16.0** · [Rare aircraft, first sightings and optional photos](#rare-aircraft-and-first-sightings).
 - **Shipped in 0.15.0** · [Directional reception and range warnings](#directional-reception).

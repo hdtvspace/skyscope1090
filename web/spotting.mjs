@@ -5,56 +5,95 @@ export function photoRegistration(a,data,demo){
   return /^(?=.*[A-Z])[A-Z0-9]{1,5}-?[A-Z0-9]{2,6}$/.test(reg)&&
     !/^(?:UNKN|UNKNOWN|NONE|BLOCKED|NIL|TEST|PRIVATE|N\/A)$/.test(reg)?reg:'';
 }
-export function aircraftPhoto(response){
-  const photo=response?.photos?.[0],src=photo?.thumbnail_large?.src||photo?.thumbnail?.src;
-  if(typeof photo?.photographer!=='string'||!photo.photographer.trim())return null;
+function approvedPhotoURL(raw,thumbnail){
+  if(typeof raw!=='string')return false;
   try{
-    for(const url of [src,photo.link]){
-      const u=new URL(url);
-      if(u.protocol!=='https:'||u.port||u.username||u.password||
-        !/^(?:[a-z0-9-]+\.)*planespotters\.net$/.test(u.hostname))return null;
-    }
-  }catch{return null}
-  return {src,link:photo.link,credit:photo.photographer.trim()};
+    const u=new URL(raw);
+    if(u.protocol!=='https:'||u.port||u.username||u.password)return false;
+    // Planespotters returns a separate image CDN. It is not a photo page.
+    return thumbnail?['t.plnspttrs.net','cdn.planespotters.net','www.planespotters.net'].includes(u.hostname):
+      ['www.planespotters.net','planespotters.net'].includes(u.hostname);
+  }catch{return false}
 }
+export function aircraftPhoto(response){
+  const p=response?.photos?.[0];
+  if(typeof p?.photographer!=='string'||!p.photographer.trim()||!approvedPhotoURL(p.link,false))return null;
+  const src=[p.thumbnail_large?.src,p.thumbnail?.src].find(url=>approvedPhotoURL(url,true));
+  return src?{src,link:p.link,credit:p.photographer.trim()}:null;
+}
+
+const photoErrors={
+  missing:'No photo found for this registration.',
+  changed:'Aircraft no longer current or registration unconfirmed. Select a current aircraft.',
+  denied:'Planespotters declined the request (403). You can open its site separately.',
+  limited:'Request limit reached. Try again later.',
+  busy:'Another photo lookup is in progress. Try again shortly.',
+  timeout:'Photo lookup timed out.',
+  image:'The browser could not load the thumbnail.',
+  unexpected:'No usable photo link or credit was returned.',
+  network:'The receiver could not reach Planespotters.',
+  provider:'The photo service is unavailable.',
+  local:'Could not contact the receiver.'
+};
 
 export function setupSpotting(get,read){
   const photo=get('photoBox'),button=get('photoLoad'),result=get('photoResult'),badge=get('spotBadge');
-  let current='',request=null,until=0,types=null,loading=false;
+  let current='',hex='',request=null,until=0,types=null,loading=false;
   function reset(){
     request?.abort();request=null;
     photo.hidden=true;result.replaceChildren();
-    button.disabled=false;current='';
+    button.disabled=false;current='';hex='';
   }
   button.onclick=async()=>{
     if(!current||request)return;
     const reg=current,controller=new AbortController();
     request=controller;button.disabled=true;
-    const timer=setTimeout(()=>controller.abort(),8000);
     result.textContent='Looking up '+reg+'…';
-    const failure=()=>{
+    let timer,img;
+    function cleanup(){
+      clearTimeout(timer);
+      if(img)img.onload=img.onerror=null;
+    }
+    function failure(kind,info){
       if(controller!==request)return;
-      result.textContent='Photo unavailable. ';
-      const lookup=document.createElement('a');
-      lookup.href='https://www.planespotters.net/photos/reg/'+encodeURIComponent(reg);
-      lookup.target='_blank';lookup.rel='noopener noreferrer';
-      lookup.textContent='Check '+reg+' on Planespotters.net';
-      result.append(lookup);button.disabled=false;request=null;
-    };
+      cleanup();request=null;
+      result.textContent=(Object.hasOwn(photoErrors,kind)?photoErrors[kind]:photoErrors.provider)+' ';
+      if(kind!=='changed'){
+        const lookup=document.createElement('a');
+        lookup.href=info?.link||'https://www.planespotters.net/photos/reg/'+encodeURIComponent(reg);
+        lookup.target='_blank';lookup.rel='noopener noreferrer';
+        lookup.textContent='Open '+reg+' on Planespotters.net ↗';
+        result.append(lookup);
+      }
+      button.disabled=false;button.textContent='Retry photo · '+reg;
+    }
+    controller.signal.addEventListener('abort',cleanup,{once:true});
+    timer=setTimeout(()=>{failure('timeout');controller.abort()},10000);
     try{
-      const response=await fetch('https://api.planespotters.net/pub/photos/reg/'+encodeURIComponent(reg),
-        {credentials:'omit',cache:'no-store',signal:controller.signal,referrerPolicy:'strict-origin'});
-      if(!response.ok)throw Error();
-      const p=aircraftPhoto(await response.json());
+      const response=await fetch('api/photo?hex='+encodeURIComponent(hex),{
+        headers:{'X-SkyScope-Photo':reg},mode:'same-origin',cache:'no-store',signal:controller.signal});
+      const data=await response.json();
       if(request!==controller)return;
-      if(!p)throw Error();
-      const link=document.createElement('a'),img=document.createElement('img'),credit=document.createElement('small');
+      if(!response.ok){failure(data?.error);return}
+      const p=aircraftPhoto(data);
+      if(!p){failure('unexpected');return}
+      clearTimeout(timer);
+      const link=document.createElement('a'),credit=document.createElement('small');
+      img=document.createElement('img');
       link.href=p.link;link.target='_blank';link.rel='noopener noreferrer';
       img.alt=reg+' · Planespotters.net';img.referrerPolicy='no-referrer';
-      img.onerror=failure;img.src=p.src;
       credit.textContent='© '+p.credit+' · Planespotters.net';
-      link.append(img,credit);result.replaceChildren(link);
-    }catch{failure()}finally{clearTimeout(timer)}
+      img.onerror=()=>failure('image',p);
+      img.onload=()=>{
+        if(request!==controller)return;
+        cleanup();
+        button.textContent='Photo · '+reg;
+        link.append(img,credit);result.replaceChildren(link);
+      };
+      result.textContent='Loading thumbnail…';
+      timer=setTimeout(()=>failure('image',p),15000);
+      img.src=p.src;
+    }catch{failure('local')}
   };
   let shown='';
   function renderBadge(){
@@ -72,7 +111,7 @@ export function setupSpotting(get,read){
     if(key!==photo.dataset.selection){
       reset();photo.dataset.selection=key;
       if(reg){
-        current=reg;photo.hidden=false;
+        current=reg;hex=a.hex;photo.hidden=false;
         button.textContent='Load photo · '+reg;
       }
     }

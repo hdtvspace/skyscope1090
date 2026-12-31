@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.1 — Aircraft photos and MapLibre source maps
+
+- Request photo metadata from the official Planespotters API through the receiver after a click. Accept the provider's separate thumbnail host, show specific failure messages and retain a manual photo link.
+- Match the selected registration to the current decoder snapshot. Keep successful metadata in RAM for ten minutes. The browser still loads the credited thumbnail directly.
+- Install and serve the pinned MapLibre JavaScript source map. Offline upgrades with the older bundle omit its missing map reference from the response.
+
 ## 0.17.0 — Airports, runways and distance measurement
 
 - Display local airport labels, runway ends and optional extended centerlines on the Airspace map. Select an airport code to zoom in.

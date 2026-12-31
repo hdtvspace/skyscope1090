@@ -28,7 +28,13 @@ test('a late photo cannot appear on the next aircraft and selections never auto-
   const el=Object.fromEntries(['photoBox','photoLoad','photoResult','spotBadge'].map(id=>[id,{dataset:{},replaceChildren(){this.textContent=''}}]));
   let calls=0,send;
   const previous=globalThis.fetch;
-  globalThis.fetch=url=>{calls++;assert.ok(url.endsWith('/reg/D-TEST'));return new Promise(resolve=>send=resolve)};
+  globalThis.fetch=(url,options)=>{
+    calls++;
+    assert.equal(url,'api/photo?hex=AAAAAA');
+    assert.equal(options.headers['X-SkyScope-Photo'],'D-TEST');
+    assert.equal(options.mode,'same-origin');
+    return new Promise(resolve=>send=resolve);
+  };
   try{
     const show=setupSpotting(id=>el[id],async()=>({types:[]}));
     show({hex:'AAAAAA',r:'D-TEST'},{},'FA8X',false);
@@ -48,4 +54,46 @@ test('linked type filters match only exact codes in demo replay',()=>{
   const now=150000,rows=demoHistory(now);
   assert.equal(demoListing(rows,'30d','type:FA8X','all',1,now).sessions[0].flight,'DEMO29');
   assert.equal(demoListing(rows,'30d','type:FA8','all',1,now).total,0);
+});
+
+test('official thumbnail CDN is accepted only for image URLs',()=>{
+  const src='https://t.plnspttrs.net/12345_abcd.jpg?key=1';
+  const sample=overrides=>aircraftPhoto({photos:[{...valid,thumbnail_large:{src},...overrides}]});
+  assert.equal(sample({}).src,src);
+  assert.equal(sample({link:src}),null);
+  for(const candidate of ['https://t.plnspttrs.net.invalid/x','https://plnspttrs.net/x',
+    'https://other.plnspttrs.net/x','https://a@t.plnspttrs.net/x','http://t.plnspttrs.net/x']){
+    assert.equal(sample({thumbnail_large:{src:candidate},thumbnail:null}),null);
+  }
+  assert.equal(sample({thumbnail_large:{src:'invalid'}}).src,valid.thumbnail.src);
+});
+
+test('manual lookup shows a specific failure, supports retry and credits the loaded thumbnail',async()=>{
+  const node=()=>({dataset:{},children:[],append(...v){this.children.push(...v)},replaceChildren(...v){this.children=v}});
+  const el=Object.fromEntries(['photoBox','photoLoad','photoResult','spotBadge'].map(id=>[id,node()]));
+  const oldFetch=globalThis.fetch,doc=globalThis.document;
+  let img;
+  globalThis.document={createElement:tag=>tag==='img'?(img=node()):node()};
+  try{
+    const show=setupSpotting(id=>el[id],async()=>({types:[]}));
+    show({hex:'ABCDEF',r:'D-TEST'},{},'A388',false);
+    globalThis.fetch=async()=>({ok:false,json:async()=>({error:'denied'})});
+    await el.photoLoad.onclick();
+    assert.match(el.photoResult.textContent,/403/);
+    assert.equal(el.photoLoad.disabled,false);
+    assert.equal(el.photoResult.children[0].href,'https://www.planespotters.net/photos/reg/D-TEST');
+    globalThis.fetch=async()=>({ok:true,json:async()=>({photos:[valid]})});
+    await el.photoLoad.onclick();
+    img.onerror();
+    assert.match(el.photoResult.textContent,/thumbnail/);
+    assert.equal(el.photoResult.children.at(-1).href,valid.link);
+    await el.photoLoad.onclick();
+    img.onload();
+    const a=el.photoResult.children[0];
+    assert.equal(a.href,valid.link);
+    assert.equal(a.children[0].src,valid.thumbnail.src);
+    assert.match(a.children[1].textContent,/© Example/);
+    show(null,null,'',true);
+    assert.equal(el.photoResult.children.length,0);
+  }finally{globalThis.fetch=oldFetch;if(doc)globalThis.document=doc;else delete globalThis.document}
 });

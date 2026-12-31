@@ -31,6 +31,30 @@ class ServerTests(unittest.TestCase):
         for p in ['/server.py','/data/../server.py','/data/%2e%2e/server.py','/data/secret.json','/vendor/.maplibre-version','/vendor/../server.py']:
             with self.assertRaises(HTTPError) as ctx: urlopen(self.base+p)
             self.assertEqual(ctx.exception.code,404)
+    def test_only_verified_bundle_map_name_is_served(self):
+        vendor=self.path/'vendor'
+        vendor.mkdir()
+        source=b'var example=1;\n'
+        directive=b'//# sourceMappingURL=maplibre-gl.js.map\n'
+        js=vendor/'maplibre-gl.js'
+        js.write_bytes(source+directive)
+        (vendor/'private.js.map').write_text('private')
+        with patch('server.WEB',self.path):
+            url=self.base+'/vendor/maplibre-gl.js'
+            with urlopen(url) as r:
+                self.assertEqual(r.read(),source)
+            self.assertEqual(js.read_bytes(),source+directive)
+            doc={'version':3,'file':'maplibre-gl.js','sources':['a.js'],'mappings':''}
+            (vendor/'maplibre-gl.js.map').write_text(json.dumps(doc))
+            with urlopen(url) as r:
+                self.assertEqual(r.read(),source+directive)
+            with urlopen(url+'.map') as r:
+                self.assertEqual(r.headers.get_content_type(),'application/json')
+                self.assertEqual(json.load(r),doc)
+            with self.assertRaises(HTTPError) as err:
+                urlopen(self.base+'/vendor/private.js.map')
+            self.assertEqual(err.exception.code,404)
+
     def test_weather_disabled_and_credentials_private(self):
         from weather import Weather
         with urlopen(self.base+'/api/weather') as r:
