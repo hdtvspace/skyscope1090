@@ -58,7 +58,8 @@ test('metadata fallback uses emitter category, not source or speed',()=>{
   assert.equal(markerProfile({category:'A1'}).kind,'light');
   assert.equal(markerProfile({category:'B1'}).shape,'glider');
   assert.equal(markerProfile({category:'B2'}).shape,'dot');
-  assert.equal(markerProfile({category:'C2'}).shape,'vehicle');
+  assert.equal(markerProfile({category:'C2'}).shape,'service');
+  assert.equal(markerProfile({category:'C1'}).shape,'emergency');
   assert.equal(markerProfile({type:'A388',category:'A0',gs:500}).kind,'unknown');
   assert.equal(markerProfile({t:'constructor'}).kind,'unknown');
   assert.equal(markerProfile({}).kind,'unknown');

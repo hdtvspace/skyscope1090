@@ -8,6 +8,7 @@ import threading
 import time
 
 from analytics import number, coords, distance_bearing, source, first_number
+from targets import non_aircraft
 
 PERIODS = {'1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800, '30d': 2592000}
 SOURCES = {'adsb': 1, 'mlat': 2, 'other': 4}
@@ -79,8 +80,7 @@ def observations(snapshot, station, now, interval):
         if not re.fullmatch(r'~?[0-9A-F]{6}', ident) or ident in seen:
             continue
         flight, reg = (text_field(a.get(k), 16).upper() for k in ('flight','r'))
-        if ('7777XCAN' in (flight, reg) or
-                text_field(a.get('category'),2).upper() in ('C1','C2','C3','C4','C5')):
+        if non_aircraft(a):
             continue
         kind = source(a)
         if kind == 'mode_s' or kind not in SOURCES:

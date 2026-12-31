@@ -1,6 +1,6 @@
 import {setupFlightIDs,flightIDEntry} from './flight-ids.mjs';
 import {WeatherCenter} from './weather.mjs';
-import {AIRCRAFT_DATA_CREDITS,aircraftFamily,isGroundStation,finite,coord,normalize,stats,units,converted,sortAircraft,clamp,ADSB_COLORS,automaticAdsbColor,resolveAdsbColor,MLAT_COLORS,automaticMlatColor,resolveMlatColor,ALTITUDE_BANDS,markerProfile,markerColors,markerFill,markerHeading,displayType,iconScale,trafficMatches} from './core.mjs';
+import {AIRCRAFT_DATA_CREDITS,aircraftFamily,isGroundStation,groundVehicle,isAircraft,matchesTargetFilter,finite,coord,normalize,stats,units,converted,sortAircraft,clamp,ADSB_COLORS,automaticAdsbColor,resolveAdsbColor,MLAT_COLORS,automaticMlatColor,resolveMlatColor,ALTITUDE_BANDS,markerProfile,markerColors,markerFill,markerHeading,displayType,iconScale,trafficMatches} from './core.mjs';
 import {vectorBase,vectorStyle,safeStyleURL,OFM_STYLES} from './vector.mjs';
 import {drawSymbol,updateSymbolBadge} from './aircraft.mjs';
 import {RadarMap} from './map.mjs';
@@ -126,7 +126,7 @@ function select(id,focus){
     row?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
 }
-function renderTable(){const q=$('search').value.toLowerCase().trim(),f=$('filter').value,only=$('positionOnly').checked;filtered=sortAircraft(planes.filter(a=>(!q||[a.flight,a.hex,a.t,a.r,a.squawk,a.disputed_label,a.desc,a.model,aircraftFamily(a.t)?.name].some(x=>String(x||'').toLowerCase().includes(q)))&&(f==='all'||(f==='other'?!['ADS-B','MLAT','Mode-S'].includes(a.source):a.source===f))&&(!only||a.position)&&trafficMatches(a,advanced)),sort.key,sort.dir);filteredCount=filtered.length;txt('rowCount',filtered.length);txt('tableSubtitle',`${filtered.length} of ${planes.length} recent targets`);const tbody=$('rows'),scroll=tbody.closest('.table-scroll');const top=scroll.scrollTop,left=scroll.scrollLeft;const focused=document.activeElement?.dataset?.hex;const frag=document.createDocumentFragment();for(const a of filtered){const tr=document.createElement('tr');tr.dataset.hex=a.hex;tr.tabIndex=0;tr.setAttribute('aria-selected',String(a.hex===selection));if(a.hex===selection)tr.className='selected';tr.addEventListener('click',()=>select(a.hex,true));tr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(a.hex,true)}});for(const [key] of columns){const td=document.createElement('td');if(key==='flight'){td.className='flight';if(a.disputed_label){td.append('⚠ ');td.title='Unverified transponder identity · '+a.disputed_label}td.append(a.flight||a.hex);const sub=document.createElement('small');sub.textContent=a.hex+(isGroundStation(a)?' · Ground station':a.t?' · '+a.t:'');td.append(sub)}else if(key==='source'){const pill=document.createElement('span');pill.className='source-pill';pill.style.color=color(a);pill.append(document.createElement('i'),a.source);td.append(pill)}else{td.textContent=cell(a,key);if(td.textContent==='—')td.className='muted'}tr.append(td)}frag.append(tr)}tbody.replaceChildren(frag);scroll.scrollTop=top;scroll.scrollLeft=left;if(focused&&document.hasFocus()) [...tbody.children].find(r=>r.dataset.hex===focused)?.focus({preventScroll:true});$('empty').hidden=!!filtered.length;txt('empty',raw?'No aircraft match your filters.':'No receiver data. Check the decoder or switch to Demo.');map.setData(filtered,station,selection,trails.get(selection))}
+function renderTable(){const q=$('search').value.toLowerCase().trim(),f=$('filter').value,only=$('positionOnly').checked;filtered=sortAircraft(planes.filter(a=>(!q||[a.flight,a.hex,a.t,a.r,a.squawk,a.disputed_label,a.desc,a.model,groundVehicle(a)?.name,aircraftFamily(a.t)?.name].some(x=>String(x||'').toLowerCase().includes(q)))&&matchesTargetFilter(a,f)&&(!only||a.position)&&trafficMatches(a,advanced)),sort.key,sort.dir);filteredCount=filtered.length;txt('rowCount',filtered.length);txt('tableSubtitle',`${filtered.length} of ${planes.length} recent targets`);const tbody=$('rows'),scroll=tbody.closest('.table-scroll');const top=scroll.scrollTop,left=scroll.scrollLeft;const focused=document.activeElement?.dataset?.hex;const frag=document.createDocumentFragment();for(const a of filtered){const tr=document.createElement('tr');tr.dataset.hex=a.hex;tr.tabIndex=0;tr.setAttribute('aria-selected',String(a.hex===selection));if(a.hex===selection)tr.className='selected';tr.addEventListener('click',()=>select(a.hex,true));tr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(a.hex,true)}});for(const [key] of columns){const td=document.createElement('td');if(key==='flight'){td.className='flight';if(a.disputed_label){td.append('⚠ ');td.title='Unverified transponder identity · '+a.disputed_label}td.append(a.flight||a.hex);const sub=document.createElement('small');const label=isGroundStation(a)?'Ground station':groundVehicle(a)?.name||a.t;sub.textContent=a.hex+(label?' · '+label:'');td.append(sub)}else if(key==='source'){const pill=document.createElement('span');pill.className='source-pill';pill.style.color=color(a);pill.append(document.createElement('i'),a.source);td.append(pill)}else{td.textContent=cell(a,key);if(td.textContent==='—')td.className='muted'}tr.append(td)}frag.append(tr)}tbody.replaceChildren(frag);scroll.scrollTop=top;scroll.scrollLeft=left;if(focused&&document.hasFocus()) [...tbody.children].find(r=>r.dataset.hex===focused)?.focus({preventScroll:true});$('empty').hidden=!!filtered.length;txt('empty',raw?'No targets match your filters.':'No receiver data. Check the decoder or switch to Demo.');map.setData(filtered,station,selection,trails.get(selection))}
 function readings(id,fields){
   const list=$(id);
   if(list.childElementCount!==fields.length){
@@ -162,26 +162,29 @@ function renderDetail(){
   }
   const ground=isGroundStation(a);
   const data=ground?(displayedInfo||{status:'station'}):isDemo?(displayedInfo||demoDetails(a)):lookupSelection.read(a);
-  const route=data.route;
+  const vehicle=groundVehicle(a,data);
+  const surface=ground||!!vehicle;
+  const route=surface?null:data.route;
   if(displayedInfo!==data){
     displayedInfo=data;
-    const title=ground?'Ground station':'Aircraft Intelligence';
+    const title=ground?'Ground station':vehicle?'Ground vehicle':'Aircraft Intelligence';
     txt('selectionTitle',title);
     el.setAttribute('aria-label',title);
-    txt('detailLabel',ground?'Receiver details':'Receiver & flight details');
-    $('routeSection').hidden=ground;
-    if(ground){lookupSelection.reset();$('itinerary').replaceChildren()}
+    txt('detailLabel',ground?'Receiver details':vehicle?'Vehicle details':'Receiver & flight details');
+    $('routeSection').hidden=surface;
+    if(ground)lookupSelection.reset();
+    if(surface)$('itinerary').replaceChildren();
     else drawItinerary($('itinerary'),data);
     txt('selectedFlight',a.flight||a.hex);
-    const type=ground?'GROUND':displayType(a,data);
+    const type=ground?'GROUND':displayType(a,data)||(vehicle?a.category:'');
     txt('selectedType',type);$('selectedType').hidden=!type;
-    txt('selectedAirline',ground?'Gran Canaria':data.club||route?.airline||data.operator||'');
-    showFlightID(data.flight_id,!type&&!a.model&&!data.model);
+    txt('selectedAirline',ground?'Gran Canaria':vehicle?'':data.club||route?.airline||data.operator||'');
+    showFlightID(surface?null:data.flight_id,!type&&!a.model&&!data.model);
     const warning=data.identity_warning||(!data.flight_id&&data.callsign_hint)||(data.conflict?'Conflicting aircraft record · using decoder identity':'');
     txt('selectionConflict',warning);
     $('selectionConflict').hidden=!warning;
     $('aircraftCredit').hidden=standalone||ground;
-    $('historyAircraft').hidden=standalone||ground||isDemo;
+    $('historyAircraft').hidden=standalone||surface||isDemo;
     $('historyAircraft').href='history.html?hex='+encodeURIComponent(a.hex);
     const source=data.updated?'VRS · CC0'+(data.extra?' + OurAirports':'')+' · imported '+new Date(data.updated*1000).toISOString().slice(0,10):'Decoder';
     const credits=[data.reference||data.identity_warning||data.flight_id||data.callsign_hint?'Local reference supplement':'',data.mictronics?'Mictronics · ODC-By 1.0 · imported '+new Date(data.mictronics_updated*1000).toISOString().slice(0,10):'',data.updated?source:''].filter(Boolean);
@@ -200,9 +203,16 @@ function renderDetail(){
   const modelName=aircraftName(a,data);
   txt('selectedModel',modelName);
   const engine=[data.engines==='C'?'Combined':data.engines,data.engine].filter(Boolean).join(' × ');
-  const role=modelName==='Airbus A330 MRTT'?'Tanker / transport':aircraftFamily(target.t)?.role;
-  txt('selectedSpecs',ground?'Fixed transmitter':[a.r||data.registration,a.year||data.year,data.category||role,engine].filter(Boolean).join(' · '));
-  const leg=estimateLeg(a,data,fresh,staleAge);
+  const family=aircraftFamily(target.t);
+  const role=modelName==='Airbus A330 MRTT'?'Tanker / transport':
+    modelName.startsWith('Boeing C-32')?'Military transport':data.category||family?.role;
+  // Retain a precise label like BD-500-1A10 and show its familiar family as well.
+  const familyHint=family&&['Regional jet','Regional turboprop','General aviation','Airliner'].includes(role)
+    &&!modelName.toLowerCase().includes(family.name.split(' (')[0].toLowerCase())?family.name:'';
+  const specs=vehicle?[a.r||data.registration,a.category&&'Category '+a.category]:
+    [a.r||data.registration,a.year||data.year,familyHint,role,engine];
+  txt('selectedSpecs',ground?'Fixed transmitter':specs.filter(Boolean).join(' · '));
+  const leg=surface?{}:estimateLeg(a,data,fresh,staleAge);
   $('fitLeg').hidden=!leg.points||!cfg.routeLine;
   map.setLeg(leg.points?leg:null);
   $('legMetrics').hidden=!finite(leg.km);
@@ -238,9 +248,12 @@ function renderDetail(){
     ['Selected altitude',val(a.nav_altitude_mcp??a.nav_altitude_fms,'alt',true)],
     ['NIC / NACp',`${a.nic??'—'} / ${a.nac_p??'—'}`],
     ['Emergency',a.emergency??'—']];
-  if(ground){
-    readings('flightLive',fields.filter(([k])=>['Receiver range','RSSI','Messages','Last message'].includes(k)));
-    readings('flightData',fields.filter(([k])=>['ICAO','Data source','Lat / Lon','Position age'].includes(k)));
+  if(surface){
+    const primary=vehicle?['Ground speed','Track','Receiver range','RSSI']:['Receiver range','RSSI','Messages','Last message'];
+    const details=['ICAO','Data source','Lat / Lon','Position age','Type / registration source'];
+    if(vehicle)details.push('Messages','Last message');
+    readings('flightLive',fields.filter(([k])=>primary.includes(k)));
+    readings('flightData',fields.filter(([k])=>details.includes(k)));
     return;
   }
   const primary=new Set(['Altitude','Ground speed','Vertical rate','Receiver range']);
@@ -259,8 +272,8 @@ $('collapseCard').onclick=()=>expandCard($('flightBody').hidden);
 function clearSelection(){selection=null;renderTable();renderDetail()}
 function update(){const now=Date.now()/1000;station=getStation();terrain.sync(cfg,station);const stamp=finite(raw?.now)?raw.now:null;staleAge=stamp===null?null:now-stamp;fresh=!!raw&&finite(staleAge)&&staleAge>=-10&&staleAge<Math.max(15,cfg.poll*3)&&!lastError;const dataLabel=isDemo?'DEMO · synthetic traffic':fresh?'LIVE · receiver connected':raw?'STALE · retained data':'OFFLINE · no receiver data';txt('connection',dataLabel);$('dot').className='status-dot '+(fresh?'live':raw?'':'offline');txt('stationName',isDemo?'Demo receiver':cfg.name||'Local receiver');txt('mapStatus',isDemo?'DEMO · NOT LIVE':fresh?'Live traffic':raw?'Stale aircraft data':'No live data');txt('demoButton',standalone?'Offline preview':isDemo?'Go live':'Demo');$('analyticsLink').hidden=standalone;$('analyticsLink').href='analytics.html'+(isDemo?'?demo=1'+(cfg.base==='grid'?'&grid=1':''):'');$('historyLink').hidden=standalone;$('historyLink').href='history.html'+(isDemo?'?demo=1'+(cfg.base==='grid'?'&grid=1':''):'');$('gainLink').hidden=standalone;$('gainLink').href='gain.html'+(isDemo?'?demo=1'+(cfg.base==='grid'?'&grid=1':''):'');$('healthLink').hidden=standalone;$('healthLink').href='health.html'+(isDemo?'?demo=1'+(cfg.base==='grid'?'&grid=1':''):'');$('stationsLink').hidden=standalone;$('stationsLink').href='stations.html'+(isDemo?'?demo=1&grid=1':'');txt('mapSubtitle',station?`${station.lat.toFixed(3)}°, ${station.lon.toFixed(3)}° · receiver location`: 'Receiver coordinates not available');txt('rxVersion',receiver.version||'Receiver unknown');
   planes=(Array.isArray(raw?.aircraft)?raw.aircraft:[]).filter(a=>a&&typeof a.hex==='string'&&(!finite(a.seen)||a.seen<=60)).map(a=>normalize(a,station));if(!initialView&&(station||planes.some(p=>p.position))){if(station)map.setView(station.lat,station.lon,7);else{map.setData(planes,station,selection,[]);map.fit()}initialView=true}
-  if(fresh){for(const a of planes){if(isGroundStation(a)||!a.position||!finite(a.seen_pos)||a.seen_pos>20)continue;const time=stamp-a.seen_pos;let arr=trails.get(a.hex)||[], prev=arr.at(-1);if(!prev||time>prev.time&&Math.hypot(prev.lat-a.lat,prev.lon-a.lon)>.00004){arr.push({lat:a.lat,lon:a.lon,time});if(arr.length>350)arr.shift();trails.set(a.hex,arr)}}for(const [hex,arr] of trails){if(now-arr.at(-1).time>1800)trails.delete(hex)}}
-  const flyingTargets=planes.filter(a=>!isGroundStation(a));
+  if(fresh){for(const a of planes){if(!isAircraft(a)||!a.position||!finite(a.seen_pos)||a.seen_pos>20)continue;const time=stamp-a.seen_pos;let arr=trails.get(a.hex)||[], prev=arr.at(-1);if(!prev||time>prev.time&&Math.hypot(prev.lat-a.lat,prev.lon-a.lon)>.00004){arr.push({lat:a.lat,lon:a.lon,time});if(arr.length>350)arr.shift();trails.set(a.hex,arr)}}for(const [hex,arr] of trails){if(now-arr.at(-1).time>1800)trails.delete(hex)}}
+  const flyingTargets=planes.filter(isAircraft);
   txt('total',raw?number(flyingTargets.length):'—');txt('positionCount',raw?`${flyingTargets.filter(a=>a.position).length} with position`:'— with position');for(const [id,s] of [['adsbCount','ADS-B'],['mlatCount','MLAT'],['modeCount','Mode-S']])txt(id,raw?number(flyingTargets.filter(a=>a.source===s).length):'—');
   let s=stats(rawStats,cfg.period);const statsFresh=finite(rawStats?.latest?.end??s.end)&&now-(rawStats.latest?.end??s.end)<180&&now-(rawStats.latest?.end??s.end)>=-10;const periodLabel={last1min:'last 1 min',last5min:'last 5 min',last15min:'last 15 min',total:'since start'}[cfg.period];metric('gain',number(s.gain,1),'dB');txt('gainSubtitle',!rawStats?'stats.json unavailable':!statsFresh?'Stats stale':s.gain===null?'Not reported by decoder':'Current / latest reported');metric('rate',number(s.rate));txt('rateSubtitle',`All sources · ${periodLabel}${rawStats&&!statsFresh?' · stale':''}`);metric('strongPercent',number(s.percent,2),'%');txt('strongDetails',finite(s.strong)?`${number(s.strong)} msgs${finite(s.strongRate)?' · '+number(s.strongRate,1)+'/s':''} · ${periodLabel}${!statsFresh?' · stale':''}`:`Local SDR · ${periodLabel}`);
   for(const [id,v] of [['signal',s.signal],['noise',s.noise],['peak',s.peak]])txt(id,finite(v)?number(v,1)+' dBFS':'—');txt('localRate',number(s.localRate,1));txt('foot',isDemo?'Synthetic demo only':stamp?`Decoder ${new Date(stamp*1000).toLocaleTimeString()}${fresh?'':' · STALE'}`:'No aircraft.json received');renderTable();renderDetail();}

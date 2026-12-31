@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.12.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.12.2.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -542,6 +542,20 @@ The local display includes AT75 (ATR 72-500), AT76 (ATR 72-600), E295 (Embraer E
 
 The exact identifier `7777XCAN` (callsign or registration, ignoring case and surrounding whitespace) identifies a fixed ADS-B transmitter on Gran Canaria. It has an upright radio mast, receiver details and no flight route. It remains selectable in the target list and on the map when a position is available. New aircraft totals, trails and coverage samples exclude this station. Existing aggregate history is preserved.
 
+### Airport vehicles
+
+In **Airspace → Targets**, select **Ground Vehicles** to see airport vehicles on the map and in the table. Select **Aircraft only** to keep parked and taxiing aircraft visible, or **All targets** to restore the full list.
+
+| Demo callsign | Identification | Symbol |
+| --- | --- | --- |
+| `FIRE01` | Category `C1` or type `EMER` | Emergency truck |
+| `OPS02` | Category `C2` or type `SERV` | Service vehicle |
+| `RAMP03` | Type `GND` without a more specific category | Generic vehicle |
+
+A vehicle category takes precedence over a generic type. Emergency vehicles can include airport fire crews. The category alone cannot identify the responding service. A ground altitude alone never marks an aircraft as a vehicle. Try the parked A220 `DEMO04` in the same demo.
+
+Identified vehicles, fixed transmitters and obstacles (`C3`–`C5`) are excluded from aircraft totals, trails, new range and coverage samples, aircraft watch alerts and new flight history. The raw decoder feed, receiver message counts and previously saved records stay unchanged. Upgrade each station so its own statistics use these rules.
+
 ### Aircraft families and variants
 
 The [local aircraft catalog](web/aircraft-types.json) supplements VRS and Mictronics with shared labels, categories and map profiles for live traffic and replay. It works before the first database download and survives daily cache rebuilds. Search the aircraft list by family name or code. A family entry helps display a known type. It cannot identify an unknown ICAO24 address by itself.
@@ -565,6 +579,16 @@ The [local aircraft catalog](web/aircraft-types.json) supplements VRS and Mictro
 | `BALL` | The balloon icon stays upright, even when track is missing. Emitter category B2 alone is too broad to select this icon. |
 
 The catalog also recognizes selected decoder spellings such as `C130J`, `RQ4D` and `MQ9`. These aliases are for display. Type filters, CSV and exact-match Health rules use the received or locally resolved code.
+
+| Type codes | Offline names and model details |
+| --- | --- |
+| `P28R`, `P28S`, `P28T`, `P28U` | Piper Arrow, Turbo Arrow III, Arrow IV and Turbo Arrow IV |
+| `AC50`, `DA40` | Aero Commander 500 / North American Rockwell Shrike Commander and Diamond DA40 |
+| `E170`, `E75L`, `E75S` | Embraer E170 and E175 (ERJ-170-200). The E175 has long- and short-wing entries. The decoder label `E175` also works. |
+| `BCS1`, `BCS3`, `A318`, `A319`, `A19N` | Airbus A220-100, A220-300, A318, A319 and A319neo |
+| `B752`, `B753` | Boeing 757-200 and 757-300. Specific C-32A or C-32B model data can refine `B752`. |
+| `K35E`, `K35R` | KC-135E and the KC-135 family. Identifying the R or T variant requires an explicit model. |
+| `DH8A`, `DH8B`, `DH8C`, `DH8D` | Dash 8 series 100, 200, 300 and 400 (Q400) |
 
 ### Business jets
 
@@ -614,6 +638,8 @@ The silhouette represents an aircraft family. The type code in the aircraft list
 | E3CF, Q4, Q9, A225 | Radar disc, long-span uncrewed aircraft, pusher and six-engine transport |
 | C172, DA42, PC12, GLID | Single or twin propellers, single turboprop or glider wings |
 | AT75, AT76, A400 | Twin and four-engine turboprops |
+| AC50, BCS1, BCS3, B752, B753 | Commander twin, A220 and short or stretched 757 |
+| DH8A, DH8D, K35R | High-wing Dash 8 variants and a four-engine tanker with a refuelling boom |
 | C510, C56X, GA7C, FA8X | Small, midsize and large business jets, plus the Falcon trijet |
 | CRJ7, E190, E295 | Rear-mounted or wing-mounted regional jet engines |
 | A320, A20N, B738, A21N | Shorter fuselage, upturned wing tips or stretched fuselage |
@@ -706,6 +732,7 @@ web/aircraft-types.json  offline aircraft families, categories and map profiles
 web/intelligence.mjs  selection, local itinerary and direct-distance estimates
 standing_data.py  public bulk file import and daily cache replacement
 intelligence.py   local aircraft, airline and callsign matching
+targets.py        airport vehicles, fixed stations and obstacles
 mictronics_data.py  optional aircraft identity cache importer
 server.py      read-only decoder HTTP server (stdlib)
 weather.py     regional selection, background cache and on-demand radar
@@ -730,6 +757,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.12.2** · [Airport vehicles](#airport-vehicles) and [aircraft profiles](#aircraft-families-and-variants).
 - **Shipped in 0.12.1** · [Business jet names and silhouettes](#business-jets).
 - **Shipped in 0.12.0** · [Multi-Station Dashboard](#multi-station-dashboard).
 - **Shipped in 0.11.0** · [Flight ID guide](#flight-id-guide) and additional aircraft silhouettes.

@@ -11,7 +11,10 @@ with sync_playwright() as p:
     page.wait_for_function("document.querySelector('#total').textContent === '42'")
     assert page.locator('#gain').inner_text().startswith('38.6')
     assert page.locator('#strongPercent').inner_text().startswith('1.88')
-    assert page.locator('#rows tr').count() == 42
+    assert page.locator('#rows tr').count() == 45
+    page.locator('#filter').select_option('vehicles')
+    assert page.locator('#rows tr').count() == 3
+    assert page.locator('#total').inner_text() == '42'
     page.locator('#filter').select_option('MLAT')
     assert page.locator('#rows tr').count() == 6
     page.locator('#rows tr').first.click()

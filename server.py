@@ -48,7 +48,7 @@ def decoder_json(data_dir, name):
         raise ValueError('Not a JSON object')
     return payload, decoded
 
-def read_snapshots(explicit):
+def read_snapshots(explicit, database=None):
     directory = find_data_dir(explicit)
     result = []
     for name in ('stats.json','aircraft.json','receiver.json'):
@@ -56,10 +56,16 @@ def read_snapshots(explicit):
             result.append(decoder_json(directory,name)[1])
         except (OSError,ValueError,UnicodeError,OverflowError,RecursionError):
             result.append(None)
+    # Vehicle codes can come from an ICAO24 match even when readsb omits t.
+    if database and result[1] is not None:
+        try:
+            result[1] = enrich_snapshot(database, result[1])
+        except (OSError, ValueError, TypeError, sqlite3.Error):
+            pass  # Keep the original receiver sample if a cache is unavailable.
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.12.1'
+    server_version = 'SkyScope1090/0.12.2'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -319,7 +325,9 @@ def main():
         p.exit(1, f'SkyScope could not listen on {args.host}:{args.port}: {exc}. Choose a free port with --port.\n')
     server.data_dir = args.data_dir
     server.terrain_file = args.terrain_file
-    server.network = stations.Dashboard(args.stations_file, lambda: read_snapshots(args.data_dir), station)
+    def traffic_snapshots():
+        return read_snapshots(args.data_dir, args.intelligence_db)
+    server.network = stations.Dashboard(args.stations_file, traffic_snapshots, station)
     server.verbose = args.verbose
     server.intelligence_db = args.intelligence_db
     server.updates = args.update_intelligence
@@ -333,7 +341,7 @@ def main():
     if not args.no_analytics:
         try:
             analytics = Analytics(analytics_db_path(args.analytics_db),args.analytics_days,args.coverage_days,station)
-            analytics.start(lambda: read_snapshots(args.data_dir))
+            analytics.start(traffic_snapshots)
             server.analytics = analytics
         except Exception as exc:
             print(f'SkyScope: analytics unavailable ({type(exc).__name__}); live dashboard remains available.',flush=True)

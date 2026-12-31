@@ -7,6 +7,7 @@ import re
 import sqlite3
 from standing_data import connect_readonly
 from mictronics_data import cache_path, optional_cache, metadata
+from targets import vehicle_name
 
 
 def code(value):
@@ -267,6 +268,11 @@ def lookup(path, plane, *, secondary_path=None):
                 data['category'] = family['role']
         if aircraft.get('mictronics'):
             data.update(mictronics=True, mictronics_updated=metadata(secondary))
+        vehicle = vehicle_name(plane, typ)
+        if vehicle:
+            data.update(type=typ, registration=reg, family=vehicle, category='Ground vehicle',
+                        model=vehicle, route={'status': 'ground'})
+            return data
         models = db.execute('SELECT * FROM models WHERE type=?', (typ,)).fetchall() if db and typ else []
         # A type designator can cover multiple variants. Never pick an arbitrary one.
         maker = aircraft.get('maker') or consensus(models, 'maker')

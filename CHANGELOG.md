@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.2 — Airport vehicles and aircraft profiles
+
+- Add the **Ground Vehicles** and **Aircraft only** filters to Airspace. Distinguish airport emergency, service and generic vehicles with separate symbols and detail cards.
+- Exclude identified surface vehicles, fixed transmitters and obstacles from new aircraft counts, range and coverage samples, aircraft alerts and flight history. Parked and taxiing aircraft still count. Existing records stay intact.
+- Expand offline labels for the Arrow, DA40, Commander 500, E170/E175, A220, A318/A319, 757 and Dash 8. Add map silhouettes for the Commander, A220, 757, Dash 8 and KC-135. Show C-32A/B and KC-135R/T variants only with unambiguous model details.
+
 ## 0.12.1 — Business jets
 
 - Expand the local business jet catalog from one to 84 type codes. Display family names offline, preserve specific aircraft details and distinguish the Gulfstream G200 (`GALX`) from the Giles G-200 (`G200`).

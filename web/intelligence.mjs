@@ -1,6 +1,6 @@
 // Local aircraft selection, conservative route estimates and presentation (MIT).
 import {flightIDEntry} from './flight-ids.mjs';
-import {aircraftFamily,isGroundStation,displayType,markerProfile,h145Variant,coord,finite,haversine,rad,longitude,destination,clamp} from './core.mjs';
+import {aircraftFamily,isGroundStation,groundVehicle,displayType,markerProfile,h145Variant,coord,finite,haversine,rad,longitude,destination,clamp} from './core.mjs';
 
 export class SelectionLookup {
   constructor(fetchJSON, changed) {
@@ -75,8 +75,8 @@ export function estimateLeg(a,data,fresh,age=0,now=Date.now()){
 const modelFamilies=new Map(Object.entries({
   C206:'Cessna 206 Stationair',P208:'Tecnam P2008',P68:'Partenavia P.68',PIVI:'Pipistrel Virus family',
   AT75:'ATR 72-500',AT76:'ATR 72-600',E295:'Embraer E195-E2',
-  A19N:'Airbus A319neo',A20N:'Airbus A320neo',A21N:'Airbus A321neo',
-  A318:'Airbus A318',A319:'Airbus A319',A320:'Airbus A320',A321:'Airbus A321',
+  A20N:'Airbus A320neo',A21N:'Airbus A321neo',
+  A320:'Airbus A320',A321:'Airbus A321',
   A333:'Airbus A330-300',A339:'Airbus A330-900',
   A359:'Airbus A350-900',A35K:'Airbus A350-1000',A388:'Airbus A380-800',
   B38M:'Boeing 737 MAX 8 family',B39M:'Boeing 737 MAX 9',
@@ -87,6 +87,21 @@ const modelFamilies=new Map(Object.entries({
 // Only refine a shared designator from explicit, compatible model evidence.
 // Do not use the callsign for variants, labels, silhouettes or type alerts.
 function specificModel(type,labels){
+  if(type==='B752'||type==='K35R'){
+    const tanker=type==='K35R';
+    const pattern=tanker?/\bKC[- ]?135[- ]?([RT])\b(?:\s*\/\s*([RT])\b)?/gi:
+      /\bC[- ]?32[- ]?([AB])\b(?:\s*\/\s*([AB])\b)?/gi;
+    const variants=new Set();
+    for(const [,first,second] of labels.join('\n').matchAll(pattern)){
+      variants.add(first.toUpperCase());
+      if(second)variants.add(second.toUpperCase());
+    }
+    if(variants.size>1)return aircraftFamily(type).name;
+    if(variants.size===1){
+      const [suffix]=variants;
+      return tanker?'Boeing KC-135'+suffix+' Stratotanker':'Boeing C-32'+suffix+' (757-200)';
+    }
+  }
   for(const label of labels){
     const value=String(label||'').trim();
     if(type==='FA8X'){
@@ -132,13 +147,16 @@ function specificModel(type,labels){
 
 export function aircraftName(a,data={}){
   if(isGroundStation(a))return 'ADS-B ground station';
+  const vehicle=groundVehicle(a,data);
+  if(vehicle)return vehicle.name;
   const type=displayType(a,data);
   const catalog=aircraftFamily(type);
   if((data.identity_warning||a.disputed_label)&&(!type||['ZZZZ','UNKN'].includes(type)))return 'Unverified aircraft identity';
   const variant=h145Variant(type,[a.desc,a.model,data.model]);
   if(variant)return 'Airbus H145 ('+variant+')';
   const business=catalog?.role==='Business jet';
-  const modelHint=business&&data.model_from_type?'':data.model;
+  // Only an individual record can distinguish a military variant of a shared type.
+  const modelHint=catalog&&data.model_from_type?'':data.model;
   const specific=specificModel(type,[a.desc,a.model,modelHint]);
   if(specific)return specific;
   // A20N also includes other engine variants. Require a specific airframe record.

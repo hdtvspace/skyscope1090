@@ -3,6 +3,7 @@ export function demo(now=Date.now()/1000){const station={lat:53.82,lon:9.55,vers
   // A deterministic southbound sample near the departure airport.
   const part=(now%360)/360;
   Object.assign(aircraft[2],{lat:53.58-part*.30,lon:9.93-part*.46,track:222,gs:268,alt_baro:9200,baro_rate:900});
+  Object.assign(aircraft[3],{t:'BCS1',desc:'BD-500-1A10',category:'A3',lat:53.632,lon:9.993,track:145,gs:0,baro_rate:0});
   // The examples demonstrate a prefix, a shared drone callsign and a balloon type.
   Object.assign(aircraft[23],{flight:'RCH042',t:'C17',category:'A5'});
   Object.assign(aircraft[24],{flight:'FORTE42',t:'Q4',category:'B6'});
@@ -16,6 +17,16 @@ export function demo(now=Date.now()/1000){const station={lat:53.82,lon:9.55,vers
   Object.assign(aircraft[30],{t:'GA7C',category:'A3',alt_baro:43000,gs:492});
   Object.assign(aircraft[31],{t:'SF50',category:'A1',alt_baro:16000,gs:258});
   Object.assign(aircraft[34],{t:'FA6X',category:'A3',alt_baro:39000,gs:450});
+  // Keep the 42 aircraft and add three synthetic airport targets. The
+  // service vehicle is identified by category, the generic one by type.
+  for(const [hex,flight,t,category,lat,lon,track] of [
+    ['~d10001','FIRE01','EMER','C1',53.629,9.990,45],
+    ['~d10002','OPS02','','C2',53.635,9.978,150],
+    ['~d10003','RAMP03','GND','',53.631,9.996,null],
+  ]){
+    aircraft.push({hex,flight,t,category,lat,lon,track,type:'adsb_icao',alt_baro:'ground',
+      gs:0,seen:0,seen_pos:0,rssi:-18,messages:60});
+  }
   const period=(seconds)=>({start:now-seconds,end:now,messages:Math.round(687*seconds),local:{accepted:[Math.round(640*seconds),Math.round(18*seconds)],strong_signals:Math.round(12.4*seconds),signal:-17.8,peak_signal:-1.6,noise:-34.2,gain_db:38.6}});return {receiver:station,aircraft:{now,messages:Math.floor(now*687),aircraft},stats:{gain_db:38.6,latest:period(15),last1min:period(60),last5min:period(300),last15min:period(900),total:period(3600)}}}
 
 // Synthetic routes only. Airport codes and rounded coordinates are public data.

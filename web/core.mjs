@@ -32,6 +32,7 @@ export function resolveMlatColor(theme, configured, automatic=true){
 const markerProfiles = Object.freeze(Object.fromEntries([
   // Profile, nominal extent, vector shape, optional broader class
   ['light',18,'prop'], ['lightTwin',21,'twinProp','light'],
+  ['commander',21,'commander','light'],
   ['singleTurbine',21,'singleTurbine','light'], ['small',21,'generic'],
   ['smallBusiness',20,'smallBusiness','business'], ['business',22,'business'],
   ['largeBusiness',25,'largeBusiness','business'],
@@ -40,8 +41,13 @@ const markerProfiles = Object.freeze(Object.fromEntries([
   ['singleJet',20,'singleJet','business'], ['jetStar',22,'jetStar','business'],
   ['smallTurbo',22,'turboprop','turboprop'],
   ['turboprop',25,'turboprop'], ['transport',32,'transport'],
+  ['dash8short',23,'dash8','turboprop'], ['dash8',25,'dash8','turboprop'],
+  ['dash8long',27,'dash8long','turboprop'],
   ['regional',24,'regional'], ['rearJet',24,'rearJet','regional'],
   ['rearAirliner',27,'rearJet','narrowbody'], ['narrowbody',27,'jet'],
+  ['a220short',25,'a220','narrowbody'], ['a220',27,'a220','narrowbody'],
+  ['b757',29,'b757','narrowbody'], ['b757long',31,'b757long','narrowbody'],
+  ['kc135',32,'kc135','heavy'],
   ['winglet',27,'winglet','narrowbody'], ['stretch',29,'stretch','narrowbody'],
   ['widebody',32,'widebody'], ['raked',33,'raked','widebody'],
   ['quad',35,'quad','widebody'], ['trijet',33,'trijet','widebody'],
@@ -60,23 +66,24 @@ const markerProfiles = Object.freeze(Object.fromEntries([
   ['lightRotor',23,'lightRotor','rotorcraft'], ['heavyRotor',30,'heavyRotor','rotorcraft'],
   ['rescueFive',27,'rescueFive','rotorcraft'], ['fiveRotor',30,'fiveRotor','rotorcraft'], ['tandem',32,'tandem','rotorcraft'], ['glider',23,'glider'],
   ['station',29,'mast'], ['vehicle',16,'vehicle'], ['other',14,'dot'], ['unknown',23,'generic'],
+  ['service',18,'service','vehicle'], ['emergency',20,'emergency','vehicle'],
 ].map(([key,size,shape,kind=key])=>[key,Object.freeze({kind,size,shape})])));
 const typeGroups = {
-  light:'C150 C152 C162 C170 C175 C177 C180 C182 C185 C206 C210 C82S PA18 PA24 PA28 PA32 PA38 P28B P28R P28T P32R SR20 SR22 DA20 DA40 DR40 TB10 TB20 RV7 RV8 RV9 BE33 BE35 BE36 M20P M20T P208 PIVI C82R',
+  light:'C150 C152 C162 C170 C175 C177 C180 C182 C185 C206 C210 C82S PA18 PA24 PA28 PA32 PA38 P28B P32R SR20 SR22 DA20 DR40 TB10 TB20 RV7 RV8 RV9 BE33 BE35 BE36 M20P M20T P208 PIVI C82R',
   lightTwin:'BE55 BE58 C310 C340 C402 C404 C414 C421 DA42 P68 PA30 PA34 PA44 PA31',
   singleTurbine:'C208 PC12 PC6T P46T TBM7 TBM8 TBM9',
   smallTurbo:'BE9L BE9T BE10 BE20 BE30 B350 B190 C425 C441 P180',
   // Keep legacy decoder labels as marker hints only. Standard codes live in
   // aircraft-types.json (including GALX for the G200 business jet).
   largeBusiness:'G450 G500 G550 G600 G650 GLF7',
-  turboprop:'AT43 AT45 AT46 AT72 AT75 AT76 DH8A DH8B DH8C DH8D SF34 SB20 F27 F50 JS31 JS32 JS41 DHC6 D328 C295 CN35',
+  turboprop:'AT43 AT45 AT46 AT72 AT75 AT76 SF34 SB20 F27 F50 JS31 JS32 JS41 DHC6 D328 C295 CN35',
   transport:'L382 P3',
-  regional:'E170 E175 E190 E195 E290 E295 E75L E75S',
+  regional:'E190 E195 E290 E295',
   rearJet:'CRJ1 CRJ2 CRJ7 CRJ9 CRJX E135 E140 E145 J328',
   rearAirliner:'B712 MD81 MD82 MD83 MD87 MD88 MD90 F70 F100 DC91 DC92 DC93 DC94 DC95',
-  narrowbody:'A318 A319 A320 A19N A20N BCS1 BCS3 B731 B732 B733 B734 B735 B736',
+  narrowbody:'A320 A20N B731 B732 B733 B734 B735 B736',
   winglet:'B737 B738 B739 B37M B38M B39M B3XM',
-  stretch:'A321 A21N B752 B753',
+  stretch:'A321 A21N',
   widebody:'A30B A306 A310 A333 A338 A339 B762 B763 B764 B772 B773 B77L B77W B778 B779',
   raked:'A359 A35K B788 B789 B78X',
   quad:'A342 A343 A345 A346 IL86 IL96',
@@ -101,12 +108,33 @@ export function aircraftFamily(type){
 const categoryKinds = new Map(Object.entries({
   A1:'light', A2:'small', A3:'large', A4:'highVortex', A5:'heavy',
   A6:'highPerformance', A7:'rotorcraft', B1:'glider', B2:'other',
-  B3:'other', B4:'light', B6:'other', C1:'vehicle', C2:'vehicle',
+  B3:'other', B4:'light', B6:'other',
   C3:'other', C4:'other', C5:'other',
 }));
 // Identification is deliberately exact. A parked aircraft is still an aircraft.
 export function isGroundStation(a={}){
   return [a.flight,a.r].some(id=>typeof id==='string'&&id.trim().toUpperCase()==='7777XCAN');
+}
+// Keep category codes separate from type designators. Never classify by altitude.
+const serviceVehicle={name:'Airport service vehicle',profile:markerProfiles.service};
+const emergencyVehicle={name:'Airport emergency vehicle',profile:markerProfiles.emergency};
+const vehicles=new Map([['GND',{name:'Ground vehicle',profile:markerProfiles.vehicle}],
+  ['SERV',serviceVehicle],['EMER',emergencyVehicle]]);
+export function groundVehicle(a={},data={}){
+  if(isGroundStation(a))return;
+  const category=String(a.category??'').trim().toUpperCase();
+  if(category==='C1')return emergencyVehicle;
+  if(category==='C2')return serviceVehicle;
+  if(!/^C[345]$/.test(category))return vehicles.get(displayType(a,data));
+}
+export function isAircraft(a){
+  return !isGroundStation(a)&&!groundVehicle(a)&&!/^C[345]$/i.test(String(a.category??'').trim());
+}
+export function matchesTargetFilter(a,filter){
+  if(filter==='vehicles')return !!groundVehicle(a);
+  if(filter==='aircraft')return isAircraft(a);
+  if(filter==='other')return !['ADS-B','MLAT','Mode-S'].includes(a.source);
+  return filter==='all'||a.source===filter;
 }
 // Placeholders carry no model evidence. Keep the original decoder fields intact.
 export function displayType(a,data={}){
@@ -123,6 +151,8 @@ export function h145Variant(type,labels){
 }
 export function markerProfile(a={}){
   if(isGroundStation(a))return markerProfiles.station;
+  const vehicle=groundVehicle(a);
+  if(vehicle)return vehicle.profile;
   const type=displayType(a);
   const category=String(a.category??'').trim().toUpperCase();
   if(!type||typeMarkers.get(type)?.kind==='rotorcraft'){

@@ -124,7 +124,8 @@ class HealthTests(unittest.TestCase):
             tick(m, t, planes)
         self.assertEqual([e['kind'] for e in m.events], ['type','favorite','favorite','favorite'])
         self.assertEqual(len(tick(m, 3615, planes)['events']), 8)
-        with patch('health.enrich_snapshot', return_value=dict(aircraft=[dict(hex='a00007', t='A400', seen=2)])):
+        with patch('health.enrich_snapshot', side_effect=lambda db, snap: dict(
+                snap, aircraft=[dict(snap['aircraft'][0], t='A400')])):
             self.assertIn('A400', tick(m, 3630, [dict(hex='a00007', seen=2)])['events'][0]['detail'])
 
     def test_record_source_cooldown_and_site(self):
@@ -132,7 +133,8 @@ class HealthTests(unittest.TestCase):
         def position(lat, **kwargs):
             return dict(dict(hex='aaaaaa', seen=1, type='adsb_icao', seen_pos=1, lat=lat, lon=10), **kwargs)
         for bad in (position(14, type='mlat'), position(14, seen_pos=30),
-                    position(14, flight='7777XCAN'), position(21)):
+                    position(14, flight='7777XCAN'), position(14, t='SERV'),
+                    position(14, category='C1'), position(21)):
             self.assertIsNone(tick(m, 0, [bad])['record_km'])
         self.assertFalse(tick(m, 15, [position(10.5)])['events'])
         tick(m, 30, [position(11)])

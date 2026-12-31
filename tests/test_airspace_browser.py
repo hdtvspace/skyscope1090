@@ -31,6 +31,27 @@ try{
   check(el('flightIDs').scrollWidth<=el('flightIDs').clientWidth+1,'guide width');
   el('closeIDs').click();
   const symbol=el('selectedSymbol');
+  const filter=value=>{
+    el('filter').value=value;
+    el('filter').dispatchEvent(new Event('change'));
+  };
+  // The test fixture replaces one of the 42 aircraft with a fixed mast.
+  check(el('total').textContent==='41','aircraft counter');
+  filter('vehicles');
+  check(el('rows').children.length===3,'airport vehicle filter');
+  select('FIRE01');
+  check(symbol.dataset.shape==='emergency'&&el('selectedModel').textContent==='Airport emergency vehicle','emergency');
+  check(el('routeSection').hidden&&el('historyAircraft').hidden,'no aircraft features for vehicles');
+  select('OPS02');
+  check(symbol.dataset.shape==='service'&&el('selectedModel').textContent==='Airport service vehicle','category C2');
+  select('RAMP03');
+  check(symbol.dataset.shape==='vehicle'&&el('selectedModel').textContent==='Ground vehicle','database type');
+  filter('aircraft');
+  check(el('rows').children.length===41&&el('rows').textContent.includes('DEMO04'),'keep parked aircraft');
+  select('DEMO04');
+  check(symbol.dataset.shape==='a220'&&el('selectedModel').textContent==='BD-500-1A10','parked A220');
+  check(el('selectedSpecs').textContent.includes('Airbus A220-100'),'recognizable family');
+  filter('all');
   select('CHX42');
   check(symbol.dataset.shape==='helicopter'&&symbol.clientWidth>=24,'rescue SVG');
   check(symbol.firstElementChild.getTotalLength()>0&&symbol.style.transform,'visible outline');

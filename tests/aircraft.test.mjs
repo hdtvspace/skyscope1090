@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {aircraftFamily,markerProfile,iconScale} from '../web/core.mjs';
+import {aircraftFamily,markerProfile,iconScale,isAircraft,groundVehicle,matchesTargetFilter} from '../web/core.mjs';
 import {drawSymbol,symbolOutline,updateSymbolBadge} from '../web/aircraft.mjs';
 import {demo} from '../web/demo.mjs';
 
@@ -71,7 +71,8 @@ test('marker borders contrast with source colors and user overrides',()=>{
 });
 test('synthetic traffic includes both rotorcraft and fixed-wing MLAT examples',()=>{
   const records=demo(1000).aircraft.aircraft;
-  assert.equal(records.length,42);
+  assert.equal(records.filter(isAircraft).length,42);
+  assert.equal(records.filter(a=>matchesTargetFilter(a,'vehicles')).length,3);
   const mlat=records.filter(a=>a.type==='mlat');
   assert.ok(mlat.some(a=>markerProfile(a).kind==='rotorcraft'));
   assert.ok(mlat.some(a=>markerProfile(a).kind==='jumbo'));
@@ -91,6 +92,34 @@ test('7777XCAN is a fixed mast, even with no track or a misleading aircraft type
   for(const flight of ['7777XCA','777XCAN','7777XCANX','XCAN','']){
     assert.equal(markerProfile({flight,t:'AT76',alt_baro:'ground'}).shape,'turboprop');
   }
+});
+
+test('vehicles are identified independently of altitude, callsign and source',()=>{
+  const vehicles=[{category:'C1'},{category:'c2 '},{t:'GND'},{t:'serv'},{t:'EMER'}];
+  for(const a of vehicles){
+    assert.equal(isAircraft(a),false);
+    assert.equal(matchesTargetFilter(a,'vehicles'),true);
+    assert.equal(matchesTargetFilter(a,'aircraft'),false);
+    assert.equal(markerProfile(a).kind,'vehicle');
+    assert.equal(record(markerProfile(a),null).paths.length,2);
+  }
+  assert.equal(groundVehicle({t:'GND',category:'C1'}),groundVehicle({t:'EMER'}));
+  assert.equal(groundVehicle({t:'GND',category:'C2'}),groundVehicle({t:'SERV'}));
+  assert.equal(groundVehicle({flight:'7777XCAN',category:'C1'}),undefined);
+  assert.equal(matchesTargetFilter({category:'C3'},'vehicles'),false);
+  for(const a of [{t:'A319',alt_baro:'ground',gs:0},{t:'C1'},{flight:'SERV',alt_baro:'ground'}]){
+    assert.equal(matchesTargetFilter(a,'aircraft'),true);
+    assert.equal(matchesTargetFilter(a,'vehicles'),false);
+  }
+});
+
+test('Commander, A220, 757, Dash 8, tanker and airport vehicles have distinct paths',()=>{
+  const types=['AC50','DA42','BCS3','A319','B752','B753','A321','DH8A','DH8D','AT76','K35R','A346','SERV','EMER','GND'];
+  assert.equal(new Set(types.map(t=>record(markerProfile({t}),45).paths[0].d)).size,types.length);
+  for(const [small,large] of [['BCS1','BCS3'],['B752','B753'],['DH8A','DH8C'],['DH8C','DH8D']]){
+    assert.ok(markerProfile({t:small}).size<markerProfile({t:large}).size);
+  }
+  assert.equal(markerProfile({t:'K35E'}),markerProfile({t:'K35R'}));
 });
 
 test('general aviation uses small single and twin piston silhouettes',()=>{
@@ -195,6 +224,7 @@ test('selection SVG shares the map paths and replaces details on every shape cha
   const svg={children:[{},{}].map(()=>({setAttribute(key,v){this[key]=v}})),style:{},dataset:{}};
   const [body,detail]=svg.children;
   for(const [plane,heading,rotation] of [
+    [{category:'C1'},30,30],[{t:'SERV'},null,0],[{t:'DH8D'},45,45],[{t:'K35R'},180,180],
     [{t:'FA8X'},135,135],[{t:'FA6X'},235,235],[{t:'SF50'},null,0],[{t:'HDJT'},90,90],
     [{t:'EC45',desc:'MBB-BK117 D-3'},235,235],[{t:'EC35'},null,0],[{t:'B738'},125,125],
     [{t:'H47'},350,350],[{t:'BALL'},220,0],[{flight:'7777XCAN'},32,0],[{t:'R44'},70,70]]){

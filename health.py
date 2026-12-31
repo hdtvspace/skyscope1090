@@ -11,6 +11,7 @@ import time
 from analytics import coords, nonnegative, number, obj, parse_aircraft, parse_stats
 from health_probes import Probes
 from intelligence import enrich_snapshot
+from targets import non_aircraft
 from notifications import Notifications
 
 INTERVAL = 15
@@ -181,15 +182,11 @@ class Monitor:
         types, favorites = self.rules['types'], self.rules['favorites']
         if not types and not favorites:
             return
-        try:
-            aircraft = enrich_snapshot(self.database, aircraft)
-        except (OSError, ValueError, TypeError, sqlite3.Error):
-            pass
         for a in aircraft.get('aircraft', []):
             if not isinstance(a, dict) or nonnegative(a.get('seen')) is None or a['seen'] > 30:
                 continue
             ident, reg, flight, typ = (code(a.get(k)) for k in ('hex','r','flight','t'))
-            if not re.fullmatch('[A-F0-9]{6}', ident) or '7777XCAN' in (reg, flight):
+            if not re.fullmatch('[A-F0-9]{6}', ident) or non_aircraft(a):
                 continue
             favorite = any(x in favorites for x in (ident, reg, flight))
             if not favorite and typ not in types:
@@ -229,6 +226,12 @@ class Monitor:
         rx = obj(receiver)
         station = self.station or (rx.get('lat'), rx.get('lon'))
         station = station if coords(*station) else None
+        # Use the same resolved types for range records and watch rules.
+        if isinstance(aircraft, dict) and (self.database or self.rules['types'] or self.rules['favorites']):
+            try:
+                aircraft = enrich_snapshot(self.database, aircraft)
+            except (OSError, ValueError, TypeError, sqlite3.Error):
+                pass
         data = receiver_data(stats, aircraft, station, now)
         r = self.rules
         self.check('aircraft', not data['aircraft_ok'], 'Decoder feed unavailable',

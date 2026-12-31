@@ -6,6 +6,7 @@ import sqlite3
 import threading
 import time
 import sys
+from targets import non_aircraft
 
 PERIODS = {'1h': (3600, 60), '6h': (21600, 60), '24h': (86400, 60),
            '7d': (604800, 300), '30d': (2592000, 1800)}
@@ -92,8 +93,8 @@ def parse_aircraft(raw, station, now):
     for a in raw['aircraft']:
         if not isinstance(a, dict) or not isinstance(a.get('hex'), str) or not a['hex']:
             continue
-        if any(str(a.get(key, '')).strip().upper() == '7777XCAN' for key in ('flight','r')):
-            continue  # Fixed ground transmitter, excluded from aircraft counts and range.
+        if non_aircraft(a):
+            continue
         seen = number(a.get('seen'))
         if seen is not None and not 0 <= seen <= 60:
             continue

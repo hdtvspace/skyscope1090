@@ -24,6 +24,39 @@ test('business jet names work offline and avionics require explicit model data',
   assert.match(aircraftName({t:'G200'}),/Giles/);
 });
 
+test('GA, regional, airliner and military types have labels with only a type code',()=>{
+  const labels={P28R:'Arrow',P28S:'Turbo Arrow III',P28T:'Arrow IV',P28U:'Turbo Arrow IV',
+    AC50:'Commander 500',DA40:'Diamond DA40',E170:'ERJ-170-100',E175:'ERJ-170-200',
+    E75L:'long wing',E75S:'short wing',B52:'Stratofortress',K35R:'KC-135',K35E:'KC-135E',
+    B752:'757-200',B753:'757-300',BCS1:'A220-100',BCS3:'A220-300',A318:'Airbus A318',
+    A319:'Airbus A319',A19N:'Airbus A319neo',DH8A:'Dash 8-100',DH8B:'Dash 8-200',
+    DH8C:'Dash 8-300',DH8D:'Q400'};
+  for(const [t,label] of Object.entries(labels)){
+    assert.ok(aircraftName({t:t.toLowerCase()}).includes(label),t);
+    assert.ok(aircraftName({desc:'Unknown'},{type:t}).includes(label),t);
+  }
+  assert.equal(aircraftName({category:'C1'}),'Airport emergency vehicle');
+  assert.equal(aircraftName({category:'C2'}),'Airport service vehicle');
+  assert.equal(aircraftName({},{type:'GND'}),'Ground vehicle');
+  assert.equal(aircraftName({flight:'7777XCAN',category:'C2'}),'ADS-B ground station');
+});
+
+test('C-32 and KC-135 variants require explicit evidence beyond the shared code',()=>{
+  for(const [t,desc,name] of [
+    ['B752','Boeing C-32A','Boeing C-32A (757-200)'],['B752','C32B','Boeing C-32B (757-200)'],
+    ['K35R','Boeing KC-135R','Boeing KC-135R Stratotanker'],['K35R','KC135T','Boeing KC-135T Stratotanker']]){
+    assert.equal(aircraftName({t,desc}),name);
+    assert.equal(aircraftName({t},{model:desc}),name);
+    assert.notEqual(aircraftName({t,flight:desc}),name);
+    assert.notEqual(aircraftName({t},{model:desc,model_from_type:true}),name);
+  }
+  assert.equal(aircraftName({t:'B752',flight:'SAM123'}),'Boeing 757-200');
+  assert.equal(aircraftName({t:'K35R',flight:'RCH42'}),'Boeing KC-135 Stratotanker family');
+  assert.equal(aircraftName({t:'B752',desc:'C-32A/B'}),'Boeing 757-200');
+  assert.equal(aircraftName({t:'K35R',desc:'KC-135R/T'}),'Boeing KC-135 Stratotanker family');
+  assert.equal(aircraftName({t:'K35R',desc:'KC-135R'},{model:'KC-135T'}),'Boeing KC-135 Stratotanker family');
+});
+
 test('great circle to the destination and rough UTC estimate use knots',()=>{
   const leg=estimateLeg(plane,{route},true,0,now);
   assert.ok(Math.abs(leg.km-100.075)<.01);

@@ -36,6 +36,18 @@ const heavyCabin=outline(-40,[10,-40,13,-32,13,-20],
     [13,-5],[17,-2],[17,6],[11,6],[5,14],[3,31],[17,34],[17,39],
     [3,38],[4,47],[0,50]);
 
+// Vary span relative to the fuselage for the stretched aircraft. Dash 8
+// nacelles run well aft of the high wing. The 757 has a long, raked nose.
+function dash8(span){
+  return outline(-49,[6,-47,7,-39],[7,-14],[16,-13],[17,-26],[19,-29,22,-29,24,-26],
+    [25,-12],[span,-9],[span,-2],[25,0],[24,12],[21,16],[18,12],[16,1],
+    [7,2],[6,22],[3,33],[19,39],[19,45],[3,43],[0,50]);
+}
+function boeing757(span){
+  return outline(-50,[3,-49,5,-42,5,-34],[5,-12],[14,-7],[14,-15],[15,-18,22,-18,23,-15],
+    [23,-2],[span,10],[span,16],[23,9],[11,8],[5,6],[5,26],[3,33],
+    [16,42],[16,47],[2,43],[0,50]);
+}
 const silhouettes=Object.freeze({
   // Straight wing, tapered aft fuselage and rounded stabilizer.
   prop:outline(-43,[6,-42,7,-39],[8,-18],[34,-18],[48,-17,50,-14],[50,-5],
@@ -43,6 +55,10 @@ const silhouettes=Object.freeze({
   twinProp:outline(-45,[6,-44,7,-31],[7,-13],[15,-12],[16,-26],[17,-30,23,-30,24,-26],
     [25,-10],[47,-6],[50,-5,50,5],[25,7],[23,14],[17,14],[15,7],[7,7],
     [3.7,30],[20,36],[20,43],[3,42],[0,47]),
+  commander:outline(-34,[5,-34,8,-27,8,-21],[8,-11],[13,-11],[14,-24],
+    [17,-28,22,-28,23,-24],[24,-10],[49,-9],[50,-2],[24,1],[22,9],[16,9],
+    [13,2],[7,2],[3,25],[20,30],[19,36],[3,34],[0,39]),
+  dash8:dash8(50),dash8long:dash8(41),
   singleTurbine:outline(-50,[4,-48,5,-42],[8,-24],[8,-10],[47,-6],[50,-5,50,4],
     [8,9],[4,31],[20,39],[20,45],[3,44],[0,50]),
   glider:outline(-27,[3,-26,4,-18],[4,-8],[47,-5],[50,-9],[50,-1],[41,0],
@@ -123,6 +139,14 @@ const silhouettes=Object.freeze({
     [3,34],[15,42],[15,47],[2,44],[0,50]),
   regional:outline(-50,[5,-49,5.5,-38],[5.5,-10],[13,-7],[13,-13],[14,-15,21,-15,21,-13],
     [21,-3],[38,5],[41,2],[41,11],[19,8],[6,8],[5,25],[3,32],[16,41],[16,46],[2,43],[0,50]),
+  a220:outline(-50,[6,-47,6,-36],[6,-12],[15,-8],[15,-15],[17,-19,25,-19,26,-15],
+    [26,-3],[42,5],[47,2],[46,12],[25,7],[6,6],[5,26],[3,33],
+    [17,40],[17,46],[2,43],[0,50]),
+  b757:boeing757(43),b757long:boeing757(37),
+  // Four pods and a narrow, stowed refuelling boom.
+  kc135:outline(-49,[6,-46,6,-37],[6,-15],[13,-11],[13,-19],[21,-19],[21,-6],
+    [28,-2],[28,-10],[35,-10],[35,2],[47,10],[47,16],[18,6],[6,4],[5,18],
+    [3,25],[18,34],[18,39],[2,34],[2,43],[7,46],[7,49],[2,47],[1,50],[0,50]),
   jet:outline(-50,[4,-49,6,-43,6,-36],[6,-12],[14,-8],[14,-15],[14,-18,23,-18,23,-15],
     [23,-3],[45,9],[47,7],[47,15],[23,9],[16,9],[6,7],[5.5,26],[3,34],
     [18,42],[18,47],[2,44],[0,50]),
@@ -185,6 +209,9 @@ const silhouettes=Object.freeze({
     +'M-21 -35Q-38 -15 -21 5L-15 -1Q-27 -15 -15 -29Z M21 -35Q38 -15 21 5L15 -1Q27 -15 15 -29Z'
     +'M-34 -46Q-60 -15 -34 16L-28 10Q-49 -15 -28 -40Z M34 -46Q60 -15 34 16L28 10Q49 -15 28 -40Z',
   vehicle:outline(-39,[22,-39],[26,-34],[26,33],[21,39],[0,39]),
+  service:outline(-40,[20,-40],[25,-34],[25,-24],[31,-24],[31,-16],[25,-16],
+    [25,-5],[19,-5],[19,1],[28,1],[28,39],[0,39]),
+  emergency:outline(-48,[6,-48],[6,-39],[25,-39],[30,-33],[30,35],[25,41],[0,41]),
 });
 
 // Tiny cockpit windows, intakes and rotor hubs. Keep details off the
@@ -192,6 +219,7 @@ const silhouettes=Object.freeze({
 const cockpit='M-4 -38L-2 -40H2L4 -38V-35L1 -37H-1L-4 -35Z';
 const intakes=(x,y)=>'M'+(x-3)+' '+y+'h6v2h-6Z M'+(-x-3)+' '+y+'h6v2h-6Z';
 const cabin='M-9 -22Q-6 -30 0 -30T9 -22L8 -19L0 -22L-8 -19Z';
+const dash8Details=cockpit+'M-31 -26H-10V-22H-31Z M10 -26H31V-22H10Z';
 const hub=y=>'M-5 '+y+'a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z';
 const details={
   balloon:'M-5 -43Q-28 -18 -6 22L-11 20Q-37 -16 -12 -42Z M5 -43Q28 -18 6 22L11 20Q37 -16 12 -42Z',
@@ -199,6 +227,9 @@ const details={
   awacs:cockpit+'M-14 14A14 14 0 1 1 14 14A14 14 0 1 1 -14 14Z',
   sixJet:cockpit+intakes(17,-22)+intakes(28,-18)+intakes(39,-14),
   prop:'M-5 -26H5V-21H-5Z',twinProp:'M-5 -22L0 -25L5 -22V-18H-5Z',
+  commander:'M-6 -22Q0 -27 6 -22V-19H-6Z',dash8:dash8Details,dash8long:dash8Details,
+  a220:cockpit+intakes(20.5,-15),b757:cockpit+intakes(18.5,-15),b757long:cockpit+intakes(18.5,-15),
+  kc135:cockpit+intakes(17,-19)+intakes(31.5,-10),
   singleTurbine:'M-5 -20L0 -23L5 -20V-16H-5Z',turboprop:cockpit,transport:cockpit,
   jet:cockpit+intakes(18.5,-15),winglet:cockpit+intakes(17.5,-14),stretch:cockpit,regional:cockpit,
   smallBusiness:cockpit, business:cockpit, largeBusiness:cockpit+intakes(13,15),
@@ -212,6 +243,8 @@ const details={
   super:cockpit+intakes(18.5,-21)+intakes(35.5,-9),
   lightRotor:cabin+hub(-9),helicopter:cabin+hub(-9),rescueFive:cabin+hub(-9),heavyRotor:cabin+hub(-8),fiveRotor:cabin+hub(-7),
   tandem:hub(-19)+hub(19),rotor:hub(0),vehicle:'M-19 -22H19L16 -9H-16Z',
+  service:'M-20 -30H20L16 -16H-16Z M-18 9H18V29H-18Z',
+  emergency:'M-23 -29H23V-17H-23Z M-7 -10H7V2H20V16H7V29H-7V16H-20V2H-7Z',
 };
 const pathCache=new Map();
 function pathsFor(shape){
@@ -254,7 +287,7 @@ export function updateSymbolBadge(svg,profile,fill,heading){
 export function drawSymbol(ctx,profile,size,fill,heading){
   const direction=Number.isFinite(heading);
   const upright=profile.shape==='mast'||profile.shape==='balloon';
-  const shape=direction||profile.shape==='vehicle'||upright?profile.shape:
+  const shape=direction||profile.kind==='vehicle'||upright?profile.shape:
     profile.kind==='rotorcraft'?'rotor':'dot';
   const ink=symbolOutline(fill);
   ctx.strokeStyle=ink;
@@ -276,7 +309,7 @@ export function drawSymbol(ctx,profile,size,fill,heading){
   ctx.lineWidth=(size>=26?2.4:2)/scale;
   ctx.stroke(body);
   ctx.fill(body);
-  if(detail&&(size>=29||(shape==='falconTrijet'&&size>=22)||shape==='balloon'||profile.kind==='rotorcraft'||profile.shape==='vehicle')){
+  if(detail&&(size>=29||(shape==='falconTrijet'&&size>=22)||shape==='balloon'||profile.kind==='rotorcraft'||profile.kind==='vehicle')){
     ctx.fillStyle=ink;
     ctx.fill(detail);
   }
