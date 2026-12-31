@@ -44,7 +44,7 @@ function updateAttribution(){
   else a.append('Offline geographic grid');
 }
 function configureMap(){
-  map.configure({base:coverageBase,theme:cfg.theme,ofmStyle:'auto',osmUrl:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',metric:cfg.metric,rings:true,labels:false,trail:false});
+  map.configure({wheelSpeed:cfg.wheelSpeed,base:coverageBase,theme:cfg.theme,ofmStyle:'auto',osmUrl:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',metric:cfg.metric,rings:true,labels:false,trail:false});
   updateAttribution();
 }
 function fitCoverage(){

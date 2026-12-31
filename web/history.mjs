@@ -51,7 +51,7 @@ function theme(){
   if(/^#[a-f0-9]{6}$/i.test(cfg.other||''))root.style.setProperty('--other',cfg.other);
   txt('theme',cfg.theme==='light'?'☾':'☀');txt('units',cfg.metric?'Metric · km / m':'Aviation · NM / ft');
   txt('altHeader','Max alt ('+units(cfg.metric).alt+')');txt('rangeHeader','Range ('+units(cfg.metric).dist+')');
-  map.configure({base,theme:cfg.theme,ofmStyle:cfg.ofmStyle||'auto',osmUrl:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  map.configure({wheelSpeed:cfg.wheelSpeed,base,theme:cfg.theme,ofmStyle:cfg.ofmStyle||'auto',osmUrl:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     metric:cfg.metric,rings:false,trail:true,labels:true,iconSize:cfg.iconSize,colorMode:'source'});
   mapAttribution();renderRows();renderPlayback();
 }

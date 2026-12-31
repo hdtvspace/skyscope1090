@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.3 — Wheel and trackpad zoom
+
+- Zoom proportionally around the pointer in Airspace, Analytics and Replay. Normalize pixel, line and page input, limit bursts and ignore horizontal motion.
+- Adjust sensitivity in Setup → Appearance (25–200%). Keep the keyboard, buttons and double click at one level per step. Ctrl/Command wheel events remain available to the browser.
+
 ## 0.12.2 — Airport vehicles and aircraft profiles
 
 - Add the **Ground Vehicles** and **Aircraft only** filters to Airspace. Distinguish airport emergency, service and generic vehicles with separate symbols and detail cards.

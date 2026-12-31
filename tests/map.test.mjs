@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {RadarMap} from '../web/map.mjs';
+import {RadarMap,wheelStepper,wheelSpeed} from '../web/map.mjs';
 
 test('map draws class-specific sizes, source colors and orientation; no fabricated track',()=>{
   const paths=[], rotations=[], scales=[], labels=[], arcs=[], origins=[];
@@ -70,4 +70,57 @@ test('map draws class-specific sizes, source colors and orientation; no fabricat
       if(desc)Object.defineProperty(globalThis,k,desc);else delete globalThis[k];
     }
   }
+});
+
+import {project,unproject} from '../web/core.mjs';
+
+test('wheel units, sensitivity and bounded momentum are independent of event rate',()=>{
+  const delta=(deltaY,deltaMode=0,deltaX=0)=>({deltaY,deltaMode,deltaX});
+  assert.equal(wheelSpeed(null),100);
+  assert.equal(wheelSpeed(-5),25);
+  assert.equal(wheelSpeed(400),200);
+  const step=wheelStepper();
+  assert.equal(step(delta(0,0,20),100,0),0);
+  assert.equal(step(delta(3,0,8),100,0),0);
+  assert.equal(step(delta(-1),100,0),.0025);
+  assert.equal(step(delta(-100),50,250),.125);
+  assert.equal(step(delta(3,1),100,500),-.24);
+  assert.equal(step(delta(-1,2),100,750),.3);
+  assert.equal(step(delta(-800),200,1000),.5);
+  assert.ok(Math.abs(step(delta(-800),200,1010)-.025)<1e-10);
+  assert.equal(step(delta(800),200,1011),-.5);
+  for(const ms of [5,10,20]){
+    const scroll=wheelStepper();
+    let z=0;
+    for(let t=0;t<=1000;t+=ms)z+=scroll(delta(-500),100,t);
+    assert.ok(Math.abs(z-3)<1e-9);
+  }
+});
+
+test('fractional wheel zoom keeps cursor position and respects browser shortcuts and limits',()=>{
+  const handlers={};
+  const map=Object.assign(Object.create(RadarMap.prototype),{
+    root:{clientWidth:800,clientHeight:400,addEventListener(){}},
+    canvas:{addEventListener(name,fn){handlers[name]=fn},getBoundingClientRect(){return {left:15,top:25}}},
+    request(){},w:800,h:400,zoom:8,center:[53,179.9],opts:{wheelSpeed:100}
+  });
+  map.bind();
+  const [x,y]=project(...map.center,map.zoom);
+  const anchor=unproject(x+160,y-80,map.zoom);
+  let prevented=0;
+  const e={clientX:575,clientY:145,deltaMode:0,deltaX:0,deltaY:-100,preventDefault(){prevented++}};
+  handlers.wheel({...e,ctrlKey:true});
+  handlers.wheel({...e,metaKey:true});
+  assert.equal(prevented,0);
+  handlers.wheel(e);
+  assert.equal(prevented,1);
+  assert.equal(map.zoom,8.25);
+  const [u,v]=map.screen(...anchor);
+  assert.ok(Math.abs(u-560)<1e-7&&Math.abs(v-120)<1e-7);
+  map.focus({position:true,lat:53,lon:9});
+  assert.equal(map.zoom,8.25);
+  handlers.dblclick(e);
+  assert.equal(map.zoom,9.25);
+  map.zoomAt(-40);assert.equal(map.zoom,2);
+  map.zoomAt(40);assert.equal(map.zoom,17);
 });

@@ -23,6 +23,13 @@ try{
     check(row,'missing '+name);
     row.click();
   };
+  el('setup').click();
+  check(el('wheelSpeed').value==='100','default zoom speed');
+  el('wheelSpeed').value='50';
+  el('wheelSpeed').dispatchEvent(new Event('input'));
+  check(el('wheelLabel').textContent==='50%','zoom label');
+  el('save').click();
+  check(JSON.parse(localStorage.getItem('skyscope1090.settings.v1')).wheelSpeed===50,'saved zoom speed');
   el('openIDs').click();
   check(el('flightIDs').open&&el('idResults').childElementCount>=46,'flight ID directory');
   el('idGroup').value='Balloons'; el('idGroup').dispatchEvent(new Event('change'));

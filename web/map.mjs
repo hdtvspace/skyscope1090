@@ -19,6 +19,31 @@ function drawReceiver(ctx,x,y,accent){
   drawSymbol(ctx,{shape:'mast'},20,accent,null);
   ctx.restore();
 }
+// Normalize the unit before reading the deltas. One 100 px wheel movement
+// gives a quarter level at 100%. Limit accelerated bursts by elapsed time,
+// independently of input frequency, with no delayed zoom after scrolling.
+export function wheelSpeed(value){
+  return Number.isFinite(value) ? clamp(value,25,200) : 100;
+}
+
+export function wheelStepper(){
+  let last=-Infinity, budget=.5, direction=0;
+  return (event,speed,now)=>{
+    const mode=event.deltaMode, dy=event.deltaY;
+    if(!Number.isFinite(dy)||dy===0||Math.abs(event.deltaX)>=Math.abs(dy))return 0;
+    const pixels=dy*(mode===1?32:mode===2?120:1);
+    const sign=Math.sign(dy),dt=Math.max(0,now-last);
+    // A direction change is immediately responsive, even during momentum.
+    if(sign!==direction||dt>=220)budget=.5;
+    else budget=Math.min(.5,budget+dt*.0025);
+    last=now;
+    direction=sign;
+    const amount=Math.min(budget,Math.abs(pixels)*wheelSpeed(speed)/40000);
+    budget-=amount;
+    return -sign*amount;
+  };
+}
+
 export class RadarMap {
   constructor(root,canvas,select,onVectorStatus=()=>{}){this.root=root;this.canvas=canvas;this.ctx=canvas.getContext('2d');this.select=select;this.center=[25,0];this.zoom=3;this.cache=new Map();this.targets=[];this.frame=0;this.planes=[];this.colors={};this.opts={base:'grid'};this.lastError=0;this.vector=new VectorBasemap(root.querySelector('#vectorMap'),state=>{this.request();onVectorStatus(state)});this.resize=new ResizeObserver(()=>this.request());this.resize.observe(root);this.bind();}
   configure(opts){this.opts=opts;this.vector.configure(opts,this.center,this.zoom);this.request()}
@@ -117,7 +142,7 @@ export class RadarMap {
     ctx.restore();
   }
   setData(planes,station,selected,trail){this.planes=planes;this.station=station;this.selected=selected;this.trail=trail;this.request()}
-  setView(lat,lon,z=this.zoom){this.center=[clamp(lat,-85.05,85.05),wrap(lon+180,360)-180];this.zoom=clamp(Math.round(z),2,17);this.request()}
+  setView(lat,lon,z=this.zoom){this.center=[clamp(lat,-85.05,85.05),wrap(lon+180,360)-180];this.zoom=clamp(z,2,17);this.request()}
   shift(dx,dy){const [x,y]=project(...this.center,this.zoom);this.center=unproject(x+dx,y+dy,this.zoom);this.request()}
   zoomAt(d,x=this.root.clientWidth/2,y=this.root.clientHeight/2){const z=clamp(this.zoom+d,2,17);if(z===this.zoom)return;const [cx,cy]=project(...this.center,this.zoom);let f=2**(z-this.zoom),dx=x-this.root.clientWidth/2,dy=y-this.root.clientHeight/2;this.center=unproject((cx+dx)*f-dx,(cy+dy)*f-dy,z);this.zoom=z;this.request()}
   home(){if(this.station)this.setView(this.station.lat,this.station.lon,7);else this.fit()}
@@ -132,7 +157,15 @@ export class RadarMap {
         if(airport)this.onAirport?.(airport.id);
       }}drag=null});c.addEventListener('pointercancel',()=>drag=null);
     c.addEventListener('dblclick',e=>{let r=c.getBoundingClientRect();this.zoomAt(1,e.clientX-r.left,e.clientY-r.top)});
-    let lastWheel=0;c.addEventListener('wheel',e=>{e.preventDefault();if(performance.now()-lastWheel<120)return;lastWheel=performance.now();let r=c.getBoundingClientRect();this.zoomAt(e.deltaY<0?1:-1,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+    const scroll=wheelStepper();
+    c.addEventListener('wheel',e=>{
+      if(e.ctrlKey||e.metaKey)return; // keep browser zoom and pinch gestures
+      e.preventDefault();
+      const delta=scroll(e,this.opts.wheelSpeed,performance.now());
+      if(!delta)return;
+      const r=c.getBoundingClientRect();
+      this.zoomAt(delta,e.clientX-r.left,e.clientY-r.top);
+    },{passive:false});
     this.root.addEventListener('keydown',e=>{if(e.target!==this.root)return;let handled=true;switch(e.key){case '+':case '=':this.zoomAt(1);break;case '-':this.zoomAt(-1);break;case 'ArrowLeft':this.shift(-75,0);break;case 'ArrowRight':this.shift(75,0);break;case 'ArrowUp':this.shift(0,-75);break;case 'ArrowDown':this.shift(0,75);break;default:handled=false}if(handled)e.preventDefault()});}
   request(){if(!this.frame)this.frame=requestAnimationFrame(()=>{this.frame=0;this.draw()})}
   image(url){let item=this.cache.get(url);if(item){item.used=performance.now();return item}let img=new Image();item={img,state:'loading',used:performance.now()};this.cache.set(url,item);img.onload=()=>{item.state='ready';this.request()};img.onerror=()=>{item.state='error';this.request()};img.referrerPolicy='strict-origin-when-cross-origin';img.src=url;

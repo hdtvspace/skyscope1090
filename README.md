@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.12.2.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.12.3.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -115,6 +115,7 @@ Open the new port in your browser. The previous installation can be updated even
 - **Gain Analyzer and Hardware A/B** compare stable SDR gain levels, local message rates, strong signals, signal and noise, and observed range by bearing. Save hardware profiles in the browser and export results to CSV.
 - Flight History & Replay: a local observation logbook, search by aircraft identity, source filters, time slider, replay speeds, altitude profile and track CSV. Independent, bounded SQLite storage.
 - Toggle aviation units (NM, ft, knots, ft/min) versus metric (km, m, km/h, m/s). Configurable font, theme, source/accent colors, labels, rings, station location/name, and polling interval. Automatic colors are bright turquoise (ADS-B) and amber (MLAT) in dark mode, and deep teal and burnt orange respectively in light mode. Choosing a custom source color in Setup disables automatic contrast for that source; re-enable its checkbox to restore it. Existing non-default color choices are preserved. The browser stores your preferences, not the server. CSV export uses clearly labeled native decoder units and km distance, with snapshot time and live/demo/stale flag.
+- **Setup → Appearance → Wheel & trackpad zoom** sets sensitivity from 25% to 200% (default 100%) for Airspace, Analytics and Replay. Scroll for small changes anchored at the pointer. Predominantly horizontal motion is ignored. The +/− controls and keyboard still move by a full level. Save the setting in this browser and reload other open tabs.
 - Interactive vector or raster map with zoom, pan, fit, home, and readable attribution. A geographic grid is available offline; unavailable tiles do not block access to receiver data. Live status reports missing/stale aircraft and labels stale statistics. Map view uses a simplified Mercator projection, not a navigation product.
 
 ### Airspace in dark mode
@@ -757,6 +758,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.12.3** · Adjustable wheel and trackpad zoom.
 - **Shipped in 0.12.2** · [Airport vehicles](#airport-vehicles) and [aircraft profiles](#aircraft-families-and-variants).
 - **Shipped in 0.12.1** · [Business jet names and silhouettes](#business-jets).
 - **Shipped in 0.12.0** · [Multi-Station Dashboard](#multi-station-dashboard).
