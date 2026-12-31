@@ -186,6 +186,62 @@ function timeline(){
   events('timeline',items,'No events for this selection.');
   txt('logTitle','Event log · '+items.length+' · UTC');
 }
+function reception(){
+  const s=data.reception||{},limit=data.rules.range_drop_pct;
+  const valid=s.status==='ready';
+  $('rangeBody').hidden=!valid;
+  txt('rangeWindow',valid?time(s.hour,true)+' UTC · '+s.minutes+' recorded minutes':'');
+  if(!valid){
+    txt('rangeSummary',({site:'Set receiver coordinates on the server to compare directions.',
+      stale:'Waiting for fresh receiver data.',disabled:'Enable Analytics to compare past observations.'})[s.status]||
+      'Comparison unavailable. Check the Analytics database.');
+    return;
+  }
+  const rows=s.sectors,losses=rows.filter(r=>r.status==='drop');
+  const comparable=rows.filter(r=>r.change!==null);
+  const worst=[...comparable].sort((a,b)=>a.change-b.change)[0];
+  const angle=r=>r.start+'–'+(r.start+10)+'°';
+  const note={quiet:'Light traffic',learning:'Needs 3 days',short:'Needs 40 min'};
+  txt('rangeSummary',comparable.length+' of 36 sectors comparable · '+
+    (!limit?'Alerts off':!comparable.length?'Waiting for enough traffic and history':
+    !losses.length?'No drops beyond '+limit+'%':losses.length+' below threshold · largest drop '+
+    angle(worst)+' ('+worst.change+'%)'));
+  const root=$('rangePlot'),table=$('rangeRows');
+  root.replaceChildren();table.replaceChildren();
+  const peak=Math.max(1,...rows.flatMap(r=>[r.current||0,r.reference||0]));
+  const svg=(tag,attrs,text)=>{
+    const n=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);
+    if(text)n.textContent=text;
+    root.append(n);return n;
+  };
+  for(const size of [25,50,75,100])svg('circle',{r:size,fill:'none',stroke:'var(--border)'});
+  for(const [x,y,t] of [[0,-108,'N'],[112,4,'E'],[0,117,'S'],[-112,4,'W']])
+    svg('text',{x,y,fill:'var(--muted)','text-anchor':'middle','font-size':12},t);
+  const lossColor=settings.theme==='light'?'#ab4000':'#ffb05a';
+  for(const r of rows){
+    const desc=note[r.status]||(r.change>0?'+':'')+r.change+'%';
+    const color=r.status==='drop'?lossColor:r.status==='ok'?'var(--adsb)':'var(--muted)';
+    const wedge=(km,fill,opacity)=>{
+      const h=100*km/peak,w=h*.08;
+      const shape=svg('path',{d:'M0 0 L'+(-w)+' '+(-h)+' H'+w+' Z',fill,opacity,
+        transform:'rotate('+(r.start+5)+')'});
+      const title=document.createElementNS(root.namespaceURI,'title');
+      title.textContent=angle(r)+' · '+range(r.current)+' / '+range(r.reference)+' · '+desc;
+      shape.append(title);
+    };
+    if(r.reference)wedge(r.reference,'var(--muted)',.32);
+    if(r.current)wedge(r.current,color,r.change===null?.35:.95);
+    const tr=make('tr');
+    for(const value of [angle(r),range(r.current),range(r.reference),r.days,r.hits,desc])tr.append(make('td',value));
+    tr.lastChild.style.color=color;
+    table.append(tr);
+  }
+  txt('rangeScale','Outer ring · '+range(peak));
+  txt('rangeFocus',worst&&worst.change<0?angle(worst)+' · '+range(worst.current)+' vs '+range(worst.reference):
+    'Each wedge spans 10° from true north.');
+}
+
 function render(){
   const {active,pending,receiver:x,rules:r}=data;
   const partial=!x.aircraft_ok||!x.stats_ok||data.clock.synced===null||!data.services.length||
@@ -207,18 +263,19 @@ function render(){
   events('faults',active,'');
   const notes=[];
   if(pending.length){
-    const labels={writes_mib:'SkyScope writes',history:'flight history',aircraft:'decoder feed',analytics:'analytics',stats:'decoder statistics',temp_c:'CPU temperature',
+    const labels={range_loss:'directional range',writes_mib:'SkyScope writes',history:'flight history',aircraft:'decoder feed',analytics:'analytics',stats:'decoder statistics',temp_c:'CPU temperature',
       ram_pct:'RAM',disk_pct:'storage',clock:'clock',strong_pct:'strong signals',min_rate:'local rate',dropped:'dropped blocks'};
     notes.push('Awaiting a second reading · '+pending.map(k=>labels[k]||k.replace(':',' ')).join(', ')+'.');
   }
   if(partial)notes.push('Some checks are unavailable. A dash means no reading.');
   if(!attention)notes.push('No confirmed faults in the latest checks.');
   txt('pending',notes.join(' '));
-  resources();renderStorage();receiver();
+  resources();renderStorage();receiver();reception();
   txt('retention',demo?'Synthetic history':data.persistent?'Up to 200 events · 30 days':'Current session only');
   const watch=$('watch');watch.replaceChildren();
   row(watch,'Aircraft types',r.types.join(', ')||'No type filters',r.types.length+' selected');
   row(watch,'Favorites',r.favorites.join(', ')||'No aircraft filters',r.favorites.length+' selected');
+  row(watch,'Directional range',r.range_drop_pct?'Drop of at least '+r.range_drop_pct+'%':'Comparison only',r.range_drop_pct?'Enabled':'Off');
   row(watch,'Range records',r.record_km?'From '+range(r.record_km)+' · first observation sets the baseline':'Recording only',r.record_km?'Enabled':'Off');
   const channels=Object.entries(data.channels);
   txt('channels',channels.length?'External delivery · '+channels.map(([k,v])=>k+' — '+v).join(' · '):
@@ -254,6 +311,7 @@ const fields=[
   ['writes_mib','SkyScope writes (MiB per hour)',0,1048576],
   ['disk_pct','Storage used (%)',50,100],['clock_ms','Clock error (ms)',1,60000],
   ['strong_pct','Strong signals (%)',0,100],['min_rate','Minimum local msg/s',0,10000],
+  ['range_drop_pct','Sector range drop (%)',0,100],
   ['record_km','Range record minimum (km)',0,1000]
 ];
 for(const [id,title,min,max] of fields){

@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.14.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.15.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -327,6 +327,14 @@ Open **Health** on the live dashboard. Its badge counts active faults. **Try dem
 
 The server samples the host and decoder about every 15 seconds and probes services and Chrony about every minute. A fault or recovery requires two readings. Re-reading one completed SDR interval, clock probe or MLAT report cannot confirm an alert. Unknown measurements cannot confirm a recovery. Check the event log for the UTC time and reason. A stopped SkyScope process, power failure or complete loss of connectivity requires a separate external monitor.
 
+### Directional reception
+
+Open **Health → Directional reception** for 36 ten-degree sectors. The chart compares the furthest observed ADS-B position in each direction with the median of the previous seven daily maxima at the same UTC hour. It uses existing Analytics coverage at the same site, excludes ground reports and MLAT, and adds no sampling or database writes. The table shows observed distances, comparable days and the number of position samples. Network feeds, traffic patterns and weather can all affect range.
+
+After a three-minute allowance for buffered writes, the current hour is used from minute 45 onward. Until then the panel shows the previous hour. Each comparison needs 40 recorded minutes, at least three historical days with 20 or more fixes per sector, and at least 20 current fixes and 40% of the usual sector traffic. Sparse data and missing positions never count as zero range. Short retention may prevent comparisons.
+
+The default alert requires a 30% drop in the same sector on two distinct readings. The monitor checks every five minutes. A fresh comparison is required to clear an alert. Set **Sector range drop** to zero in **Alert rules** to keep the comparison without alerts. Check the time and directions before investigating a hardware issue.
+
 ### Configure local rules
 
 Choose **Health → Alert rules**, adjust the thresholds and lists, then download `health.env`. Copy the file to the receiver and review it. From that directory run
@@ -347,6 +355,7 @@ SKYSCOPE_HEALTH_CLOCK_MS=100
 SKYSCOPE_HEALTH_STRONG_PCT=10
 SKYSCOPE_HEALTH_MIN_RATE=0
 SKYSCOPE_HEALTH_RECORD_KM=100
+SKYSCOPE_HEALTH_RANGE_DROP_PCT=30
 SKYSCOPE_HEALTH_TYPES=AT76,E295,A400
 SKYSCOPE_HEALTH_FAVORITES=DEMO42,000042
 ```
@@ -797,6 +806,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.15.0** · [Directional reception and range warnings](#directional-reception).
 - **Shipped in 0.14.0** · [Smart labels, aircraft follow, live trails and map bookmarks](#airspace-map-controls).
 - **Shipped in 0.13.0** · [Storage profiles and write monitoring](#storage-profiles).
 - **Shipped in 0.12.3** · Adjustable wheel and trackpad zoom.

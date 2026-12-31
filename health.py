@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 
+import reception
 from analytics import coords, nonnegative, number, obj, parse_aircraft, parse_stats
 from health_probes import Probes
 from intelligence import enrich_snapshot
@@ -20,7 +21,7 @@ RETENTION = 30 * 86400
 # Default, minimum and maximum. Zero disables optional traffic thresholds.
 LIMITS = {'temp_c': (80, 40, 110), 'ram_pct': (95, 50, 100), 'disk_pct': (90, 50, 100),
           'writes_mib': (512, 0, 1048576), 'clock_ms': (100, 1, 60000), 'strong_pct': (10, 0, 100),
-          'min_rate': (0, 0, 10000), 'record_km': (100, 0, 1000)}
+          'min_rate': (0, 0, 10000), 'range_drop_pct': (30, 0, 100), 'record_km': (100, 0, 1000)}
 TERMS = re.compile(r'[A-Z0-9-]{1,12}')
 
 
@@ -86,6 +87,9 @@ class Monitor:
         self.station = station
         self.database = database
         self.storage = None
+        self.analytics = None
+        self.range_cache = None
+        self.range_candidates = set()
         self.history_unavailable = False
         self.path = Path(path) if path else None
         self.probes = Probes(self.path.parent if self.path else '/')
@@ -207,6 +211,10 @@ class Monitor:
         # The site is held only in the private state file. Never include it in alerts.
         site = [round(v, 3) for v in station]
         if site != self.site:
+            self.active.pop('range_loss', None)
+            self.pending.pop('range_loss', None)
+            self.range_candidates.clear()
+            self.range_cache = None
             self.site, self.record, self.last_record, self.last_notified_km = site, None, 0, 0
             self.dirty = True
         if km is None or (self.record is not None and km <= self.record):
@@ -222,6 +230,54 @@ class Monitor:
             self.event(now, 'range', 'New ADS-B range record',
                        f'{km:.1f} km · observed positions, possibly including network feeds.')
             self.last_record, self.last_notified_km = now, km
+
+    def reception_check(self, station, live, now):
+        """One cached comparison per five minutes. Confirm overlapping sectors only."""
+        key = 'range_loss'
+        limit = self.rules['range_drop_pct']
+        if not limit:
+            if self.active.pop(key, None):
+                self.dirty = True
+            self.pending.pop(key, None)
+        if not self.analytics or not station or not live:
+            self.pending.pop(key, None)
+            self.range_cache = None
+            return dict(status='disabled' if not self.analytics else 'site' if not station else 'stale')
+        slot = (tuple(round(v, 3) for v in station), int((now-180)//300))
+        if self.range_cache and slot == self.range_cache[0]:
+            return self.range_cache[1]
+        try:
+            result = reception.compare(self.analytics, slot[0], now, limit)
+        except (sqlite3.Error, OSError, ValueError):
+            result = dict(status='unavailable')
+        self.range_cache = slot, result
+        if not limit:
+            return result
+        rows = result.get('sectors', [])
+        measured = {r['start'] for r in rows if r['change'] is not None}
+        drops = {r['start'] for r in rows if r['status'] == 'drop'}
+        affected = set(self.active.get(key, {}).get('directions', []))
+        if not measured:
+            self.pending.pop(key, None)
+            return result
+        if drops and key not in self.active:
+            common = drops & self.range_candidates
+            if not common:
+                self.pending.pop(key, None)
+            self.range_candidates = common or drops
+        loss = True if drops else False if affected <= measured else None
+        if loss:
+            confirmed = self.range_candidates & drops or drops
+            worst = min((r for r in rows if r['start'] in confirmed), key=lambda r: r['change'])
+            detail = (f"{worst['start']}–{worst['start']+10}° · {worst['current']} km vs "
+                      f"{worst['reference']} km ({worst['change']:+g}%) · {worst['days']} comparison days. "
+                      "Check traffic patterns and receiver conditions.")
+        else:
+            detail = ''
+        self.check(key, loss, 'Reduced ADS-B range', detail, now, result['latest'])
+        if key in self.active and drops and not affected:
+            self.active[key]['directions'] = sorted(self.range_candidates)
+        return result
 
     def update(self, snapshots, probe, now, collector_error=False):
         stats, aircraft, receiver = snapshots
@@ -298,6 +354,7 @@ class Monitor:
         if data['aircraft_ok']:
             self.watch(aircraft, now)
             self.range_check(data['range_km'], station, now)
+        comparison = self.reception_check(station, data['aircraft_ok'] and not collector_error, now)
         self.seen = dict(sorted(((k,v) for k,v in self.seen.items() if 0 <= now-v < 1800),
                                 key=lambda kv: kv[1])[-1000:])
         kept = [e for e in self.events if now-e['time'] <= RETENTION][:MAX_EVENTS]
@@ -305,12 +362,13 @@ class Monitor:
             self.events = kept
             self.dirty = True
         self.save(now)
-        self.snapshot = dict(demo=False, now=now, storage=storage, receiver=data, **probe, record_km=self.record if station else None,
+        self.snapshot = dict(demo=False, reception=comparison, now=now, storage=storage, receiver=data, **probe, record_km=self.record if station else None,
                              active=list(self.active.values()), events=list(self.events), rules=r,
                              pending=[k for k in self.pending if k not in self.active], invalid=self.invalid,
                              persistent=self.persistent, channels=self.notify.status.copy())
 
     def start(self, read, analytics, unavailable=False):
+        self.analytics = analytics
         def loop():
             while not self.stop_event.is_set():
                 try:
@@ -356,7 +414,7 @@ def demo_snapshot(now):
                    device_day=dict(seconds=86400, bytes=2130*mib), device_bytes=19710*mib,
                    device='Demo disk', growth=dict(seconds=3600, bytes=3*mib), free=17920*mib,
                    databases=dict(analytics=31*mib, history=44*mib, aircraft=95*mib, mictronics=39*mib))
-    return dict(demo=True, now=now, storage=storage, probe_time=now-12, record_km=412.8, services=services,
+    return dict(demo=True, reception=reception.example(now), now=now, storage=storage, probe_time=now-12, record_km=412.8, services=services,
                 host=dict(cpu_c=52.4, ram_pct=36.8, disk_pct=41, free_gib=17.5, uptime=1003500),
                 clock=dict(offset_ms=-0.42, synced=True), active=events[:1], events=events,
                 receiver=dict(aircraft_ok=True, stats_ok=True, age=0.8, stats_age=12, aircraft=64, mlat=5,

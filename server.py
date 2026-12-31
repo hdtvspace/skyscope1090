@@ -67,7 +67,7 @@ def read_snapshots(explicit, database=None):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.14.0'
+    server_version = 'SkyScope1090/0.15.0'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)

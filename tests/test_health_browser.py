@@ -33,11 +33,15 @@ try{
     check(!el('storagePanel').hidden&&el('profileName').textContent==='Balanced','active storage profile');
     check(el('writeMetrics').textContent.includes('52 MiB')&&el('writeMetrics').textContent.includes('Demo disk'),'write metrics');
     check(el('storageStreams').textContent.includes('save 60 s')&&el('dbSizes').textContent.includes('Mictronics'),'recorder details');
+    check(el('rangeRows').children.length===36&&el('rangePlot').querySelectorAll('path').length>=36,'directions');
+    check(el('rangeSummary').textContent.includes('210')&&el('rangeFocus').textContent.includes('NM'),'directional range');
+    el('rangeRows').closest('details').open=true;
     check(el('gainLink').href.includes('demo=1&grid=1'),'demo navigation');
     check(el('readings').textContent.includes('NM'),'aviation');
     check(fits(),'dashboard overflow');
     el('units').click();el('theme').click();
     check(el('readings').textContent.includes('412.8 km'),'metric');
+    check(el('rangeFocus').textContent.includes('km')&&fits(),'sector units');
     check(document.documentElement.dataset.theme==='light','theme');
     el('filter').value='type';el('filter').dispatchEvent(new Event('change'));
     check(el('timeline').children.length===1&&el('timeline').textContent.includes('A400'),'event filter');

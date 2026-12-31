@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.0 — Directional reception and range warnings
+
+- Compare 36 ADS-B sectors with the same UTC hour on up to seven previous days in Health.
+- Highlight observed losses and require traffic, history and confirmation before alerting. Tune the percentage in Alert rules.
+- Reuse the existing coverage database. Show all distances in aviation or metric units.
+
 ## 0.14.0 — Airspace map controls
 
 - Reduce overlapping callsigns with optional smart labels. Give the selected aircraft priority.

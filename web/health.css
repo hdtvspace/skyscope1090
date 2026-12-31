@@ -73,3 +73,15 @@
 #storagePanel .io-table :is(th,td){position:static;width:auto;white-space:normal;overflow-wrap:anywhere;padding:10px 4px;line-height:1.45;text-align:right;font-size:.95rem;background:none;cursor:default;border-bottom:1px solid var(--border)}
 #storagePanel .io-table th:first-child{text-align:left}
 #storagePanel .io-table small{display:block;color:var(--muted)}
+
+.reception-grid{display:grid;grid-template-columns:minmax(205px,25%) minmax(0,1fr);align-items:start;gap:20px;margin-top:12px}
+.reception-grid figure{margin:0;text-align:center;color:var(--muted)}
+#rangePlot{display:block;width:100%;max-width:245px;margin:auto}
+.reception-grid h3{margin:6px 0;font-size:1.04rem}
+.reception-grid p{margin:7px 0;max-width:80ch}
+.reception-grid summary{color:var(--accent);cursor:pointer;padding:7px 0}
+.range-scroll{overflow:auto;max-height:300px;overscroll-behavior:contain}
+.range-scroll table{min-width:520px;width:100%;font-variant-numeric:tabular-nums}
+.range-scroll :is(th,td){text-align:right;padding:8px 5px;width:auto;cursor:default}
+.range-scroll :is(th,td):first-child{text-align:left}
+@media(max-width:680px){.reception-grid{grid-template-columns:minmax(0,1fr);gap:8px}#reception .section-title{flex-wrap:wrap}}

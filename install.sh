@@ -66,7 +66,7 @@ if ! python3 "$BASE/portcheck.py" --host "$host" --port "$port" --service-pid "$
     exit 1
 fi
 install -d -m 0755 /opt/skyscope1090/web /etc/skyscope1090
-install -m 0644 "$BASE/server.py" "$BASE/storage.py" "$BASE/stations.py" "$BASE/flight_history.py" "$BASE/analytics.py" "$BASE/targets.py" "$BASE/gain_analyzer.py" "$BASE/health.py" "$BASE/health_probes.py" "$BASE/notifications.py" "$BASE/terrain.py" "$BASE/weather.py" "$BASE/weather_sources.py" "$BASE/standing_data.py" "$BASE/mictronics_data.py" "$BASE/intelligence.py" "$BASE/LICENSE" "$BASE/THIRD_PARTY_NOTICES.md" /opt/skyscope1090/
+install -m 0644 "$BASE/server.py" "$BASE/storage.py" "$BASE/stations.py" "$BASE/flight_history.py" "$BASE/analytics.py" "$BASE/reception.py" "$BASE/targets.py" "$BASE/gain_analyzer.py" "$BASE/health.py" "$BASE/health_probes.py" "$BASE/notifications.py" "$BASE/terrain.py" "$BASE/weather.py" "$BASE/weather_sources.py" "$BASE/standing_data.py" "$BASE/mictronics_data.py" "$BASE/intelligence.py" "$BASE/LICENSE" "$BASE/THIRD_PARTY_NOTICES.md" /opt/skyscope1090/
 install -m 0755 "$BASE/storage-profile.sh" /opt/skyscope1090/storage-profile.sh
 install -m 0755 "$BASE/weather-setup.sh" /opt/skyscope1090/weather-setup.sh
 install -m 0755 "$BASE/upintheair.sh" /opt/skyscope1090/upintheair.sh
