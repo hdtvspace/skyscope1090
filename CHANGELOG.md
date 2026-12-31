@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0 — Storage profiles and write monitoring
+
+- Keep sampling intervals unchanged and group Analytics, coverage and Flight History writes. Balanced is the new default, with a 60-second target. Performance saves every sample. SD Card Saver targets 120 seconds.
+- Drain batches on a normal stop or restart, roll back and retry failed transactions and report skipped observations when queues fill. Power loss may discard the current batch.
+- Check **Health → Storage & writes** for process and device activity, space, database growth, buffer status and an adjustable hourly alert. Short windows show measured totals.
+- Choose a profile in **Setup → Receiver storage** and apply the generated command on the receiver. Existing databases and custom retention settings are preserved.
+
 ## 0.12.3 — Wheel and trackpad zoom
 
 - Zoom proportionally around the pointer in Airspace, Analytics and Replay. Normalize pixel, line and page input, limit bursts and ignore horizontal motion.

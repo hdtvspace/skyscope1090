@@ -62,12 +62,14 @@ function updateSummary(){
   txt('retention',d?d.days+'d · '+d.interval+'s':'—');
   txt('pointLimit',d?(demo?'Synthetic demo positions':fmt(d.max_points)+' cap · '+fmt(d.bytes/1048576,1)+' MiB database'):'Local database');
   txt('oldest',d?.oldest?'Oldest: '+utc(d.oldest):'No recording yet');
-  const fresh=d&&!d.error&&finite(d.last_snapshot)&&d.now-d.last_snapshot>=-10&&d.now-d.last_snapshot<=Math.max(45,d.interval*3);
+  const observed=d?.last_observed??d?.last_snapshot;
+  const fresh=d&&!d.error&&finite(observed)&&d.now-observed>=-10&&d.now-observed<=Math.max(45,d.interval*3);
   $('statusDot').className='status-dot '+(fresh||demo?'live':'offline');
   txt('collectorStatus',demo?'DEMO · synthetic history':d?.error?'Collector warning':fresh?'Recording · local history':d?'Waiting for fresh decoder data':'History unavailable');
   if(demo)banner('Synthetic demonstration. No actual aircraft or local receiver history is shown.');
   else if(d?.error)banner('The collector reported an error. Previously recorded sessions remain available.');
   else if(d?.capacity_limited)banner('The position cap has been reached. Older complete sessions are removed to limit local storage.');
+  else if(fresh&&d.storage?.pending)banner('Recording · showing saved sessions. Samples are saved together every '+d.storage.commit_s+' s.');
   else if(d&&!d.points)banner('Recording begins after installation. No pre-existing flight history can be reconstructed.');
   else if(d&&!fresh)banner('The receiver has no fresh snapshot. Previously recorded sessions remain available.');
   else banner('');

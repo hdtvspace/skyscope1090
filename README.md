@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.12.3.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.13.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -74,6 +74,8 @@ From your Git clone, run the following on each receiver. The `--upgrade` option 
 git pull --ff-only
 sudo bash install.sh --upgrade
 ```
+
+**Storage in 0.13.0** · [Balanced storage](#storage-profiles) is the default. Check Health → Storage & writes after upgrading.
 
 **Stations in 0.12.0** · Upgrade each receiver. Then [connect the receivers](#multi-station-dashboard) on just the one you want to use as your dashboard.
 
@@ -214,6 +216,30 @@ The server refreshes products about every ten minutes in a background thread, ev
 
 In **Analytics → Weather & reception**, select one observation site at a time. Compare temperature or pressure with maximum ADS-B range, humidity with mean signal, precipitation with message rate, or temperature with estimated PPM. Observations are stored once per source timestamp using the receiver history retention period. Only overlapping receiver measurements within the selected period are paired. The first pairs may take an observation cycle to appear. Missing values and periods before installation stay empty.
 
+## Storage profiles
+
+Open **Airspace → Setup → Receiver storage** to check the active profile and choose a different one. The receiver continues to sample the decoder at the same rate. The profile controls when Receiver Analytics (including coverage) and Flight History commit each group of observations to their separate SQLite databases.
+
+| Profile | Value | Sampling by default | Save interval by default |
+| --- | --- | --- | --- |
+| Performance | `performance` | 15 s | 15 s |
+| **Balanced** (default) | `balanced` | 15 s | 60 s |
+| SD Card Saver | `saver` | 15 s | 120 s |
+
+**Upgrade.** Run the usual `sudo bash install.sh --upgrade`. An existing installation without a profile uses Balanced automatically. Your decoder, history interval, database files and retention limits stay in place. To change the profile, copy the command from Setup and run it on that receiver. For example, to select SD Card Saver run
+
+```sh
+sudo /opt/skyscope1090/storage-profile.sh saver
+```
+
+The helper changes only `SKYSCOPE_STORAGE_PROFILE` in `/etc/skyscope1090/server.env` and restarts SkyScope. Verify the active profile under **Health → Storage & writes**. Use `balanced` to return to the default or `performance` to save each sample. Browser users have read-only access. The display settings button only saves browser preferences. New installations and manual server runs also accept `--storage-profile` followed by a value from the table.
+
+**Durability and visibility.** The live map keeps updating between saves. Charts, exports and replay show committed data, which can lag by one batch. Custom history intervals use a whole number of samples per batch, rounded down to at least one sample. The interval shown in Health is the normal schedule. Dense traffic can trigger an earlier save at 16,000 buffered positions or coverage cells. Normal service stops, restarts and Ctrl-C drain pending batches. Sudden power loss or a forced stop can lose pending data, typically up to one minute with Balanced or two with Saver. A failed transaction is retried on the next poll. When a persistent error fills the queue (up to two batches or the row threshold), new observations can be skipped. Check Health and the service journal. Reference data imports, weather observations and alert state use their own schedules.
+
+**Read the counters.** Health displays the active profile, queue counts, save times, available space, individual database sizes including their WAL files and the change in combined size. A change in file size is different from the amount written. The process line uses Linux [write_bytes](https://man7.org/linux/man-pages/man5/proc_pid_io.5.html) since SkyScope started, including imports and writes that can later be cancelled. The device line uses [sectors written](https://docs.kernel.org/block/stat.html) by all applications since the device counter started. It selects the block device of the analytics directory, then history or reference data if earlier sources are disabled. For a partition it reports the parent disk. Other drives are excluded. Both counters are estimates of host activity and cannot measure physical flash wear.
+
+The 1 h and 24 h windows are kept in RAM. After a restart or counter reset they show only the elapsed window. Missing counters appear as a dash. The default alert requires two consecutive readings of at least 512 MiB of SkyScope writes over a full trailing hour. Adjust it under **Health → Alert rules** or set `SKYSCOPE_HEALTH_WRITES_MIB=0` in `health.env` to disable it. Choose the threshold for your station’s workload. Read-only `/api/storage` provides recorder status even when Health is off. `/api/health` includes the measured totals.
+
 ## Receiver Analytics
 
 Open **Analytics** in the top bar. The collector runs inside the local SkyScope service, independently of any open browser. Upgrade using the existing installation procedure; analytics is enabled by default. History starts with the first real observations **after installing**, not retroactively. The decoder and its gain settings are never modified.
@@ -316,6 +342,7 @@ Refresh **Health** to verify the settings. The dashboard has read-only access. Y
 SKYSCOPE_HEALTH_TEMP_C=80
 SKYSCOPE_HEALTH_RAM_PCT=95
 SKYSCOPE_HEALTH_DISK_PCT=90
+SKYSCOPE_HEALTH_WRITES_MIB=512
 SKYSCOPE_HEALTH_CLOCK_MS=100
 SKYSCOPE_HEALTH_STRONG_PCT=10
 SKYSCOPE_HEALTH_MIN_RATE=0
@@ -324,7 +351,7 @@ SKYSCOPE_HEALTH_TYPES=AT76,E295,A400
 SKYSCOPE_HEALTH_FAVORITES=DEMO42,000042
 ```
 
-- Set `STRONG_PCT`, `MIN_RATE` or `RECORD_KM` to zero to disable the corresponding alert. The minimum local rate is off by default to avoid warnings during quiet periods. Invalid settings are flagged and use their defaults.
+- Set `STRONG_PCT`, `MIN_RATE`, `WRITES_MIB` or `RECORD_KM` to zero to disable the corresponding alert. The minimum local rate is off by default to avoid warnings during quiet periods. Invalid settings are flagged and use their defaults.
 - Use up to 50 comma-separated entries per list. Types use exact ICAO type codes. Favorites match an exact six-digit hex address, registration or callsign. Local aircraft data can fill in missing types and registrations. A favorite takes precedence over a type match. SkyScope alerts once per address until the matching aircraft has been absent for 30 minutes. Very short visits between samples may be missed.
 - The first fresh ADS-B range sets a baseline for this site. A new maximum must reach the configured minimum and exceed the last notified distance by at least 1 km. Alerts are at least 15 minutes apart. Changing the server-side station coordinates (rounded to three decimals) resets the record. Observations may include network-fed aircraft. MLAT and positions older than 15 seconds are excluded.
 
@@ -736,6 +763,8 @@ intelligence.py   local aircraft, airline and callsign matching
 targets.py        airport vehicles, fixed stations and obstacles
 mictronics_data.py  optional aircraft identity cache importer
 server.py      read-only decoder HTTP server (stdlib)
+storage.py     recorder batching and Linux write counters
+storage-profile.sh  administrator helper for installed receivers
 weather.py     regional selection, background cache and on-demand radar
 weather_sources.py   DWD, AEMET, NOAA and RainViewer adapters
 weather-setup.sh     local profile and optional AEMET key
@@ -758,6 +787,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.13.0** · [Storage profiles and write monitoring](#storage-profiles).
 - **Shipped in 0.12.3** · Adjustable wheel and trackpad zoom.
 - **Shipped in 0.12.2** · [Airport vehicles](#airport-vehicles) and [aircraft profiles](#aircraft-families-and-variants).
 - **Shipped in 0.12.1** · [Business jet names and silhouettes](#business-jets).

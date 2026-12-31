@@ -7,6 +7,7 @@ import threading
 import time
 import sys
 from targets import non_aircraft
+from storage import WriteBuffer
 
 PERIODS = {'1h': (3600, 60), '6h': (21600, 60), '24h': (86400, 60),
            '7d': (604800, 300), '30d': (2592000, 1800)}
@@ -153,11 +154,13 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value REAL);
 """
 
 class Analytics:
-    def __init__(self, path, days=30, coverage_days=7, station=None):
+    def __init__(self, path, days=30, coverage_days=7, station=None, profile='performance'):
         self.path = Path(path)
         self.days = max(1,min(90,int(days)))
         self.coverage_days = max(1,min(30,int(coverage_days)))
         self.station_override = station
+        self.buffer = WriteBuffer(profile, SAMPLE_SECONDS, self._write_batch)
+        self.last_data = None
         self.last_poll = None
         self.error = False
         self.last_prune = 0
@@ -193,35 +196,48 @@ class Analytics:
         site = f'{station[0]:.3f},{station[1]:.3f}' if station else None
         st = parse_stats(stats, now)
         traffic = parse_aircraft(aircraft, station, now)
-        with self.connect() as conn:
-            if st:
-                conn.execute('INSERT OR IGNORE INTO receiver VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', st)
-            if traffic:
-                stamp, counts, cells = traffic
-                last = conn.execute("SELECT value FROM meta WHERE key='aircraft_stamp'").fetchone()
-                if not last or last[0] != stamp:
-                    conn.execute("INSERT INTO meta VALUES('aircraft_stamp',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(stamp,))
-                    minute = int(stamp//60)*60
-                    conn.execute("""INSERT INTO traffic VALUES(?,?,?,?,?,?,?,?,?,?)
-                        ON CONFLICT(ts) DO UPDATE SET samples=samples+1,total=total+excluded.total,
-                        positioned=positioned+excluded.positioned,adsb=adsb+excluded.adsb,
-                        mlat=mlat+excluded.mlat,mode_s=mode_s+excluded.mode_s,peak_total=max(peak_total,excluded.peak_total),
-                        max_adsb=CASE WHEN excluded.max_adsb IS NULL THEN max_adsb WHEN max_adsb IS NULL THEN excluded.max_adsb ELSE max(max_adsb,excluded.max_adsb) END,
-                        max_mlat=CASE WHEN excluded.max_mlat IS NULL THEN max_mlat WHEN max_mlat IS NULL THEN excluded.max_mlat ELSE max(max_mlat,excluded.max_mlat) END""",
-                        (minute,1,counts['total'],counts['positioned'],counts['adsb'],counts['mlat'],counts['mode_s'],counts['max_adsb'],counts['max_mlat'],counts['total']))
-                    if station:
-                        conn.execute('INSERT INTO sites VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET last_seen=excluded.last_seen',
-                                     (site,*station,stamp))
-                        hour = int(stamp//3600)*3600
-                        conn.executemany("""INSERT INTO coverage VALUES(?,?,?,?,?,?,?,?,?)
-                            ON CONFLICT(hour,site,source,band,sector,ilat,ilon) DO UPDATE SET
-                            hits=hits+excluded.hits,max_km=max(max_km,excluded.max_km)""",
-                            ((hour,site,*key,n,km) for key,(n,km) in cells.items()))
-            if now-self.last_prune >= 3600:
-                self.prune(conn, now)
-                self.last_prune = now
         self.last_poll = now
+        if st or traffic:
+            self.last_data = now
+        self.buffer.add((now, station, site, st, traffic), len(traffic[2]) if traffic else 0)
         self.error = False
+
+    def _write_batch(self, samples):
+        last_prune = self.last_prune
+        with self.connect() as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            for now, station, site, st, traffic in samples:
+                self._record(conn, station, site, st, traffic)
+                if now-last_prune >= 3600:
+                    self.prune(conn, now)
+                    last_prune = now
+        self.last_prune = last_prune
+
+    @staticmethod
+    def _record(conn, station, site, st, traffic):
+        if st:
+            conn.execute('INSERT OR IGNORE INTO receiver VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', st)
+        if traffic:
+            stamp, counts, cells = traffic
+            last = conn.execute("SELECT value FROM meta WHERE key='aircraft_stamp'").fetchone()
+            if not last or last[0] != stamp:
+                conn.execute("INSERT INTO meta VALUES('aircraft_stamp',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(stamp,))
+                minute = int(stamp//60)*60
+                conn.execute("""INSERT INTO traffic VALUES(?,?,?,?,?,?,?,?,?,?)
+                    ON CONFLICT(ts) DO UPDATE SET samples=samples+1,total=total+excluded.total,
+                    positioned=positioned+excluded.positioned,adsb=adsb+excluded.adsb,
+                    mlat=mlat+excluded.mlat,mode_s=mode_s+excluded.mode_s,peak_total=max(peak_total,excluded.peak_total),
+                    max_adsb=CASE WHEN excluded.max_adsb IS NULL THEN max_adsb WHEN max_adsb IS NULL THEN excluded.max_adsb ELSE max(max_adsb,excluded.max_adsb) END,
+                    max_mlat=CASE WHEN excluded.max_mlat IS NULL THEN max_mlat WHEN max_mlat IS NULL THEN excluded.max_mlat ELSE max(max_mlat,excluded.max_mlat) END""",
+                    (minute,1,counts['total'],counts['positioned'],counts['adsb'],counts['mlat'],counts['mode_s'],counts['max_adsb'],counts['max_mlat'],counts['total']))
+                if station:
+                    conn.execute('INSERT INTO sites VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET last_seen=excluded.last_seen',
+                                 (site,*station,stamp))
+                    hour = int(stamp//3600)*3600
+                    conn.executemany("""INSERT INTO coverage VALUES(?,?,?,?,?,?,?,?,?)
+                        ON CONFLICT(hour,site,source,band,sector,ilat,ilon) DO UPDATE SET
+                        hits=hits+excluded.hits,max_km=max(max_km,excluded.max_km)""",
+                        ((hour,site,*key,n,km) for key,(n,km) in cells.items()))
 
     def weather_observation(self, obs, now):
         # Deduplicate the source timestamp. Polls do not count as new measurements.
@@ -262,7 +278,9 @@ class Analytics:
     def stop(self):
         self.stop_event.set()
         if self.thread and self.thread.is_alive():
-            self.thread.join(timeout=6)
+            self.thread.join()
+        if not self.buffer.finish('analytics'):
+            self.error = True
 
     def query(self, period='24h', src='adsb', band='all', now=None):
         if period not in PERIODS or src not in SOURCES or band not in ('all',*BANDS):
@@ -328,7 +346,8 @@ class Analytics:
             last_traffic = conn.execute('SELECT max(ts) FROM traffic').fetchone()[0]
         return dict(enabled=True, now=now, since=since, bucket=bucket, period=period,
                     retention_days=self.days, coverage_days=self.coverage_days, last_poll=self.last_poll,
-                    collector_error=self.error, last_stats=last_stats,last_traffic=last_traffic,
+                    collector_error=self.error, storage=self.buffer.status(), last_data=self.last_data,
+                    last_stats=last_stats,last_traffic=last_traffic,
                     stats=[dict(r) for r in rows], traffic=[dict(r) for r in traffic],
                     weather=[dict(r) for r in weather],gain_changes=[dict(r) for r in changes],
                     station=dict(lat=site['lat'],lon=site['lon'],last_seen=site['last_seen']) if site else None,

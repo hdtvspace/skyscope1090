@@ -19,7 +19,7 @@ MAX_EVENTS = 200
 RETENTION = 30 * 86400
 # Default, minimum and maximum. Zero disables optional traffic thresholds.
 LIMITS = {'temp_c': (80, 40, 110), 'ram_pct': (95, 50, 100), 'disk_pct': (90, 50, 100),
-          'clock_ms': (100, 1, 60000), 'strong_pct': (10, 0, 100),
+          'writes_mib': (512, 0, 1048576), 'clock_ms': (100, 1, 60000), 'strong_pct': (10, 0, 100),
           'min_rate': (0, 0, 10000), 'record_km': (100, 0, 1000)}
 TERMS = re.compile(r'[A-Z0-9-]{1,12}')
 
@@ -85,6 +85,8 @@ class Monitor:
         self.notify = Notifications(env)
         self.station = station
         self.database = database
+        self.storage = None
+        self.history_unavailable = False
         self.path = Path(path) if path else None
         self.probes = Probes(self.path.parent if self.path else '/')
         self.persistent = self.path is not None
@@ -242,6 +244,18 @@ class Monitor:
                    'Statistics unavailable', 'Check stats.json and the last completed one-minute interval.', now)
         self.check('analytics', collector_error, 'Analytics collector error',
                    'Check local storage and the SkyScope service journal.', now)
+        storage = self.storage.read() if self.storage else None
+        if storage:
+            hour = storage['process_hour']
+            limit = r['writes_mib']
+            high = None
+            if hour and hour['seconds'] >= 3600:
+                high = hour['bytes'] >= limit * 2**20
+            self.check('writes_mib', high if limit else False, 'High SkyScope write volume',
+                       f'At least {limit:g} MiB in the last hour. Check imports and storage settings.', now)
+            history = storage['recorders'].get('history')
+            self.check('history', self.history_unavailable or bool(history and history['error']),
+                       'Flight history collector error', 'Check available space and the service journal.', now)
         for key, title, unit in [('temp_c', 'High CPU temperature', '°C'), ('ram_pct', 'High RAM use', '%'),
                                  ('disk_pct', 'Low storage space', '% used')]:
             v = probe['host'].get('cpu_c' if key == 'temp_c' else key)
@@ -291,7 +305,7 @@ class Monitor:
             self.events = kept
             self.dirty = True
         self.save(now)
-        self.snapshot = dict(demo=False, now=now, receiver=data, **probe, record_km=self.record if station else None,
+        self.snapshot = dict(demo=False, now=now, storage=storage, receiver=data, **probe, record_km=self.record if station else None,
                              active=list(self.active.values()), events=list(self.events), rules=r,
                              pending=[k for k in self.pending if k not in self.active], invalid=self.invalid,
                              persistent=self.persistent, channels=self.notify.status.copy())
@@ -332,7 +346,17 @@ def demo_snapshot(now):
     services = [dict(name=name, group=group, status='active', mlat=mlat if group == 'MLAT' else None)
                 for name, group in (('readsb', 'Decoder'), ('wingbits', 'Feeder'), ('piaware', 'Feeder'),
                                     ('adsbfi-mlat', 'MLAT'), ('chrony', 'Clock'))]
-    return dict(demo=True, now=now, probe_time=now-12, record_km=412.8, services=services,
+    mib = 2**20
+    stream = dict(profile='balanced', sample_s=15, commit_s=60, pending=2, skipped=0,
+                  last_commit=now-30, commits=2560, error=False)
+    storage = dict(profile='balanced', recorders={'analytics':stream, 'history':stream},
+                   process_hour=dict(seconds=3600, bytes=52*mib),
+                   process_day=dict(seconds=86400, bytes=1228*mib), process_bytes=2130*mib,
+                   device_hour=dict(seconds=3600, bytes=92*mib),
+                   device_day=dict(seconds=86400, bytes=2130*mib), device_bytes=19710*mib,
+                   device='Demo disk', growth=dict(seconds=3600, bytes=3*mib), free=17920*mib,
+                   databases=dict(analytics=31*mib, history=44*mib, aircraft=95*mib, mictronics=39*mib))
+    return dict(demo=True, now=now, storage=storage, probe_time=now-12, record_km=412.8, services=services,
                 host=dict(cpu_c=52.4, ram_pct=36.8, disk_pct=41, free_gib=17.5, uptime=1003500),
                 clock=dict(offset_ms=-0.42, synced=True), active=events[:1], events=events,
                 receiver=dict(aircraft_ok=True, stats_ok=True, age=0.8, stats_age=12, aircraft=64, mlat=5,

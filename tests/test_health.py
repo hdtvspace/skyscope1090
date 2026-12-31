@@ -37,6 +37,35 @@ def tick(m, seconds, planes=(), sample=None, host=None, stale=False, site=(10, 1
 
 
 class HealthTests(unittest.TestCase):
+    def test_storage_alert_requires_full_hour_and_confirmed_readings(self):
+        m = Monitor(env={'SKYSCOPE_HEALTH_WRITES_MIB':'10'})
+        with patch.object(m,'storage') as meter:
+            def reading(sec, mib):
+                meter.read.return_value = dict(process_hour=dict(seconds=sec, bytes=mib*2**20), recorders={})
+            reading(1800,20)
+            tick(m,0)
+            tick(m,15)
+            self.assertFalse(m.pending or m.active)
+            reading(3600,12)
+            tick(m,30)
+            self.assertIn('writes_mib',m.pending)
+            tick(m,45)
+            self.assertIn('writes_mib',m.active)
+            meter.read.return_value = dict(process_hour=None, recorders={})
+            tick(m,60)
+            tick(m,75)
+            self.assertIn('writes_mib',m.active)
+            reading(3600,5)
+            tick(m,90)
+            tick(m,105)
+            self.assertFalse(m.active)
+            self.assertEqual([e['kind'] for e in m.events],['recovery','fault'])
+            m.rules['writes_mib'] = 0
+            reading(3600,100)
+            tick(m,120)
+            tick(m,135)
+            self.assertFalse(m.active)
+
     def test_quiet_night_outage_and_recovery(self):
         m = Monitor(env={})
         for i in [0, 15, 30]:

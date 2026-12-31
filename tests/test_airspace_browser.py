@@ -25,6 +25,11 @@ try{
   };
   el('setup').click();
   check(el('wheelSpeed').value==='100','default zoom speed');
+  check(el('storageAction').hidden&&el('storageProfile').value==='balanced','storage preview');
+  el('storageProfile').value='saver';
+  el('storageProfile').dispatchEvent(new Event('change'));
+  check(el('storageHint').textContent.includes('120 s'),'saver profile preview');
+  check(el('settings').scrollWidth<=el('settings').clientWidth+1,'settings width');
   el('wheelSpeed').value='50';
   el('wheelSpeed').dispatchEvent(new Event('input'));
   check(el('wheelLabel').textContent==='50%','zoom label');

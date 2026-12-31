@@ -107,6 +107,17 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(home_calls, 1)
         self.assertIsNone(analytics)
 
+    def test_profile_precedence_and_invalid_settings(self):
+        with tempfile.TemporaryDirectory() as d:
+            env={'STATE_DIRECTORY':d,'SKYSCOPE_STORAGE_PROFILE':'saver'}
+            a,_ = self.run_without_home(env)
+            self.assertEqual(a.buffer.seconds,120)
+            a,_ = self.run_without_home(env,['--storage-profile','performance'])
+            self.assertEqual(a.buffer.seconds,15)
+            with patch('sys.stderr'), self.assertRaises(SystemExit) as exc:
+                self.run_without_home(dict(env,SKYSCOPE_STORAGE_PROFILE='invalid'))
+            self.assertEqual(exc.exception.code,2)
+
     def test_manual_default_path(self):
         with patch.dict(os.environ, {}, clear=True), patch('pathlib.Path.home', return_value=Path('/home/example')):
             self.assertEqual(analytics_db_path(), Path('/home/example/.local/state/skyscope1090/analytics.sqlite3'))

@@ -254,11 +254,12 @@ function report(){
   let text='Waiting for history',kind='offline';
   if(demo){text='DEMO · synthetic history';kind='live'}
   else if(d?.collector_error){text='Collector error · see journal';kind='offline'}
+  else if(d&&finite(d.last_data)&&now-d.last_data<90&&d.storage?.pending){text='Recording · save every '+d.storage.commit_s+' s';kind='live'}
   else if(d&&finite(d.last_poll)&&now-d.last_poll<90&&(finite(d.last_stats)&&now-d.last_stats<180||finite(d.last_traffic)&&now-d.last_traffic<120)){text='Recording · local history';kind='live'}
   else if(d&&finite(d.last_poll)&&now-d.last_poll<90)text='Collector running · awaiting decoder data';
   else if(d)text='Collector inactive or history stale';
   txt('collectorStatus',text);$('statusDot').className='status-dot '+kind;
-  const note=demo?'Synthetic demo only. No live aircraft data or real receiver history.':d?.collector_error?'The history collector reported an error. Existing recorded data is retained.':d&&!d.stats.length&&!d.traffic.length?'No history recorded for this time range yet. Collection runs in the background; measurements appear as they are received.':null;
+  const note=demo?'Synthetic demo only. No live aircraft data or real receiver history.':d?.collector_error?'The history collector reported an error. Existing recorded data is retained.':d&&!d.stats.length&&!d.traffic.length?'No history recorded for this time range yet. Measurements appear after the next database save.':null;
   $('banner').hidden=!note;txt('banner',note||'');
 }
 async function load(resetView=false){

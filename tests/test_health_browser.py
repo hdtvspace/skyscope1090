@@ -30,6 +30,9 @@ try{
     check(el('summary').textContent.includes('1 active alert'),'active alert');
     check(el('services').textContent.includes('52 peers'),'MLAT sample');
     check(el('resources').textContent.includes('52.4'),'temperature');
+    check(!el('storagePanel').hidden&&el('profileName').textContent==='Balanced','active storage profile');
+    check(el('writeMetrics').textContent.includes('52 MiB')&&el('writeMetrics').textContent.includes('Demo disk'),'write metrics');
+    check(el('storageStreams').textContent.includes('save 60 s')&&el('dbSizes').textContent.includes('Mictronics'),'recorder details');
     check(el('gainLink').href.includes('demo=1&grid=1'),'demo navigation');
     check(el('readings').textContent.includes('NM'),'aviation');
     check(fits(),'dashboard overflow');
@@ -50,7 +53,7 @@ try{
     el('download').click();
     check(file==='health.env','env filename');
     const config=await blob.text();
-    check(config.includes('SKYSCOPE_HEALTH_TYPES=AT76,E295')&&!config.includes('TOKEN'),'env rules');
+    check(config.includes('SKYSCOPE_HEALTH_WRITES_MIB=512')&&config.includes('SKYSCOPE_HEALTH_TYPES=AT76,E295')&&!config.includes('TOKEN'),'env rules');
     el('close').click();
     check(fits(),'metric overflow');
   }else if(location.search.includes('probe=')){

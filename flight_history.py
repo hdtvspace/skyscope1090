@@ -9,6 +9,7 @@ import time
 
 from analytics import number, coords, distance_bearing, source, first_number
 from targets import non_aircraft
+from storage import WriteBuffer
 
 PERIODS = {'1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800, '30d': 2592000}
 SOURCES = {'adsb': 1, 'mlat': 2, 'other': 4}
@@ -118,11 +119,14 @@ def peak(a, b):
 
 
 class FlightHistory:
-    def __init__(self, path, days=DEFAULT_DAYS, interval=DEFAULT_INTERVAL, max_points=DEFAULT_MAX_POINTS):
+    def __init__(self, path, days=DEFAULT_DAYS, interval=DEFAULT_INTERVAL, max_points=DEFAULT_MAX_POINTS,
+                 profile='performance'):
         if not 1 <= days <= 30 or not 5 <= interval <= 60 or not 1 <= max_points <= 2_000_000:
             raise ValueError('History limits out of range')
         self.path = Path(path)
         self.days, self.interval, self.max_points = days, interval, max_points
+        self.buffer = WriteBuffer(profile, interval, self._write_batch)
+        self.last_observed = None
         self.stop_event = threading.Event()
         self.thread = None
         self.error = False
@@ -196,46 +200,55 @@ class FlightHistory:
         now = time.time() if now is None else now
         station = station if station and len(station)==2 and coords(*station) else None
         parsed = observations(snapshot, station, now, self.interval)
-        # Prune stale history even if the decoder has stopped writing.
-        with self.connect(write=True) as db:
-            if parsed:
-                stamp, points = parsed
-                previous = db.execute('SELECT last_snapshot FROM history_meta WHERE id=1').fetchone()[0]
-                if (previous is None or previous>stamp+60 or
-                        int(stamp//self.interval)>int(previous//self.interval)):
-                    recent = {}
-                    for row in db.execute('SELECT * FROM sessions WHERE last>=? AND last<=? ORDER BY last,id',
-                                          (int(stamp)-SESSION_GAP-30,int(stamp))):
-                        recent[row['hex']] = row
-                    for p in points:
-                        row = recent.get(p['hex'])
-                        if row and p['t'] <= row['last']:
-                            continue
-                        # Never merge a new callsign or conflicting identity into
-                        # an older session; blank fields can be filled later.
-                        same = row and p['t']-row['last'] <= SESSION_GAP and p['t']-row['first'] < SESSION_LIMIT
-                        if same:
-                            same = all(not p[k] or not row[k] or p[k]==row[k] for k in ('flight','reg','type'))
-                        mask = SOURCES[p['source']]
-                        if same:
-                            ident = row['id']
-                            db.execute("""UPDATE sessions SET flight=?,reg=?,type=?,description=?,last=?,sources=?,
-                                samples=samples+1,max_alt_ft=?,max_range_km=? WHERE id=?""",
-                                (row['flight'] or p['flight'],row['reg'] or p['reg'],row['type'] or p['type'],
-                                 row['description'] or p['description'],p['t'],row['sources']|mask,
-                                 peak(row['max_alt_ft'],p['alt_ft']),peak(row['max_range_km'],p['range_km']),ident))
-                        else:
-                            ident = db.execute("""INSERT INTO sessions
-                                (hex,flight,reg,type,description,first,last,sources,samples,max_alt_ft,max_range_km)
-                                VALUES (?,?,?,?,?,?,?,?,1,?,?)""",
-                                (p['hex'],p['flight'],p['reg'],p['type'],p['description'],p['t'],p['t'],
-                                 mask,p['alt_ft'],p['range_km'])).lastrowid
-                        db.execute("""INSERT INTO positions VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
-                            (ident,p['t'],p['lat'],p['lon'],p['alt_ft'],p['ground'],p['gs_kt'],
-                             p['track'],p['vr_fpm'],p['rssi_dbfs'],p['range_km'],p['source']))
-                    db.execute('UPDATE history_meta SET last_snapshot=? WHERE id=1',(stamp,))
-            self.prune(db, now)
+        if parsed:
+            self.last_observed = parsed[0]
+        self.buffer.add((now, parsed), len(parsed[1]) if parsed else 0)
         return bool(parsed)
+
+    def _write_batch(self, samples):
+        with self.connect(write=True) as db:
+            for now, parsed in samples:
+                if parsed:
+                    self._record(db, parsed)
+                # Enforce retention per tick, including decoder outages.
+                self.prune(db, now)
+
+    def _record(self, db, parsed):
+        stamp, points = parsed
+        previous = db.execute('SELECT last_snapshot FROM history_meta WHERE id=1').fetchone()[0]
+        if (previous is None or previous>stamp+60 or
+                int(stamp//self.interval)>int(previous//self.interval)):
+            recent = {}
+            for row in db.execute('SELECT * FROM sessions WHERE last>=? AND last<=? ORDER BY last,id',
+                                  (int(stamp)-SESSION_GAP-30,int(stamp))):
+                recent[row['hex']] = row
+            for p in points:
+                row = recent.get(p['hex'])
+                if row and p['t'] <= row['last']:
+                    continue
+                # Never merge a new callsign or conflicting identity into
+                # an older session; blank fields can be filled later.
+                same = row and p['t']-row['last'] <= SESSION_GAP and p['t']-row['first'] < SESSION_LIMIT
+                if same:
+                    same = all(not p[k] or not row[k] or p[k]==row[k] for k in ('flight','reg','type'))
+                mask = SOURCES[p['source']]
+                if same:
+                    ident = row['id']
+                    db.execute("""UPDATE sessions SET flight=?,reg=?,type=?,description=?,last=?,sources=?,
+                        samples=samples+1,max_alt_ft=?,max_range_km=? WHERE id=?""",
+                        (row['flight'] or p['flight'],row['reg'] or p['reg'],row['type'] or p['type'],
+                         row['description'] or p['description'],p['t'],row['sources']|mask,
+                         peak(row['max_alt_ft'],p['alt_ft']),peak(row['max_range_km'],p['range_km']),ident))
+                else:
+                    ident = db.execute("""INSERT INTO sessions
+                        (hex,flight,reg,type,description,first,last,sources,samples,max_alt_ft,max_range_km)
+                        VALUES (?,?,?,?,?,?,?,?,1,?,?)""",
+                        (p['hex'],p['flight'],p['reg'],p['type'],p['description'],p['t'],p['t'],
+                         mask,p['alt_ft'],p['range_km'])).lastrowid
+                db.execute("""INSERT INTO positions VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (ident,p['t'],p['lat'],p['lon'],p['alt_ft'],p['ground'],p['gs_kt'],
+                     p['track'],p['vr_fpm'],p['rssi_dbfs'],p['range_km'],p['source']))
+            db.execute('UPDATE history_meta SET last_snapshot=? WHERE id=1',(stamp,))
 
     def start(self, read_snapshot):
         def worker():
@@ -255,7 +268,9 @@ class FlightHistory:
     def stop(self):
         self.stop_event.set()
         if self.thread and self.thread.is_alive():
-            self.thread.join(timeout=6)
+            self.thread.join()
+        if not self.buffer.finish('flight_history'):
+            self.error = True
 
     def listing(self, period='24h', query='', kind='all', page=1, now=None):
         if period not in PERIODS or kind not in ('all', *SOURCES) or not 1 <= page <= 40000 or len(query)>40:
@@ -284,7 +299,8 @@ class FlightHistory:
                 pass  # The WAL can disappear at a concurrent checkpoint.
         return dict(now=int(now), period=period, page=page, page_size=PAGE_SIZE,
                     total=totals['total'], unique_aircraft=totals['unique_aircraft'],
-                    points=meta['points'], last_snapshot=meta['last_snapshot'], oldest=oldest,
+                    points=meta['points'], storage=self.buffer.status(), last_observed=self.last_observed,
+                    last_snapshot=meta['last_snapshot'], oldest=oldest,
                     days=self.days, interval=self.interval, max_points=self.max_points,
                     capacity_limited=bool(meta['limited']), bytes=size, error=self.error,
                     sessions=[dict(row) for row in rows])

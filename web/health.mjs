@@ -54,6 +54,57 @@ function resource(label,reading,note,v,attention=false){
   }
   box.append(make('small',note));$('resources').append(box);
 }
+function byteSize(value){
+  if(!finite(value))return '—';
+  const unit=Math.max(0,Math.min(4,Math.floor(Math.log2(Math.abs(value)||1)/10)));
+  return format(value/1024**unit,['B','KiB','MiB','GiB','TiB'][unit],2);
+}
+function periodText(window,seconds){
+  if(!window)return 'Collecting…';
+  if(window.seconds>=seconds)return byteSize(window.bytes);
+  const duration=window.seconds<60?window.seconds+' s':Math.floor(window.seconds/60)+' min';
+  return byteSize(window.bytes)+' in '+duration;
+}
+function renderStorage(){
+  const s=data.storage;
+  $('storagePanel').hidden=!s;
+  if(!s)return;
+  const names={performance:'Performance',balanced:'Balanced',saver:'SD Card Saver'};
+  const labels={analytics:'Analytics',history:'Flight history',aircraft:'VRS',mictronics:'Mictronics'};
+  txt('profileName',names[s.profile]||'—');
+  const metrics=$('writeMetrics');
+  metrics.replaceChildren();
+  for(const [label,prefix] of [['SkyScope','process'],[s.device||'Device','device']]){
+    const all=s[prefix+'_bytes'];
+    const line=make('tr');
+    line.append(make('th',label));
+    for(const [period,seconds] of [['hour',3600],['day',86400]]){
+      const window=s[prefix+'_'+period];
+      line.append(make('td',finite(all)?periodText(window,seconds):'—'));
+    }
+    const total=make('td',byteSize(all));
+    total.append(make('small',prefix==='process'?'since start':'since device start'));
+    line.append(total);
+    metrics.append(line);
+  }
+  const limit=data.rules.writes_mib;
+  txt('writeNotice','Short windows show measured totals for the time available. '+
+    (limit?'SkyScope alert at '+limit+' MiB over a full hour.':'SkyScope write alert off.'));
+  const streams=$('storageStreams'),sizes=$('dbSizes');
+  streams.replaceChildren();sizes.replaceChildren();
+  for(const [id,rec] of Object.entries(s.recorders)){
+    const state=rec.error?'Write error':rec.skipped?rec.skipped+' skipped':rec.pending+' buffered';
+    row(streams,labels[id],'Sample '+rec.sample_s+' s · save '+rec.commit_s+' s · '+
+      (rec.last_commit?'last save '+time(rec.last_commit)+' UTC':'first save pending'),
+      state,rec.error||rec.skipped?'warning':'good');
+  }
+  if(!streams.childElementCount)streams.append(make('p','No active recorders.'));
+  for(const [id,size] of Object.entries(s.databases))row(sizes,labels[id],'',byteSize(size));
+  const growth=s.growth;
+  row(sizes,'Size change',growth&&growth.seconds<3600?'Over '+growth.seconds+' s':'Last hour',
+    (growth?.bytes>0?'+':'')+byteSize(growth?.bytes));
+  row(sizes,'Free space','Recorder volume',byteSize(s.free));
+}
 function resources(){
   const {host:h,clock:c,rules:r}=data;
   $('resources').replaceChildren();
@@ -156,14 +207,14 @@ function render(){
   events('faults',active,'');
   const notes=[];
   if(pending.length){
-    const labels={aircraft:'decoder feed',analytics:'analytics',stats:'decoder statistics',temp_c:'CPU temperature',
+    const labels={writes_mib:'SkyScope writes',history:'flight history',aircraft:'decoder feed',analytics:'analytics',stats:'decoder statistics',temp_c:'CPU temperature',
       ram_pct:'RAM',disk_pct:'storage',clock:'clock',strong_pct:'strong signals',min_rate:'local rate',dropped:'dropped blocks'};
     notes.push('Awaiting a second reading · '+pending.map(k=>labels[k]||k.replace(':',' ')).join(', ')+'.');
   }
   if(partial)notes.push('Some checks are unavailable. A dash means no reading.');
   if(!attention)notes.push('No confirmed faults in the latest checks.');
   txt('pending',notes.join(' '));
-  resources();receiver();
+  resources();renderStorage();receiver();
   txt('retention',demo?'Synthetic history':data.persistent?'Up to 200 events · 30 days':'Current session only');
   const watch=$('watch');watch.replaceChildren();
   row(watch,'Aircraft types',r.types.join(', ')||'No type filters',r.types.length+' selected');
@@ -200,6 +251,7 @@ async function refresh(){
 
 const fields=[
   ['temp_c','CPU temperature (°C)',40,110],['ram_pct','RAM used (%)',50,100],
+  ['writes_mib','SkyScope writes (MiB per hour)',0,1048576],
   ['disk_pct','Storage used (%)',50,100],['clock_ms','Clock error (ms)',1,60000],
   ['strong_pct','Strong signals (%)',0,100],['min_rate','Minimum local msg/s',0,10000],
   ['record_km','Range record minimum (km)',0,1000]

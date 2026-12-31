@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Installs/reinstalls SkyScope only. Does not stop or edit any decoder or feeder.
 set -euo pipefail
-[[ $EUID -eq 0 ]] || { echo 'Run with sudo: sudo bash install.sh [--lan] [--port PORT] [--data-dir DIR] [--terrain-file FILE] [--analytics-days N] [--coverage-days N] [--no-analytics] [--history-days N] [--history-interval N] [--history-max-points N] [--no-history] [--no-intelligence-update] or sudo bash install.sh --upgrade' >&2; exit 1; }
+[[ $EUID -eq 0 ]] || { echo 'Run with sudo: sudo bash install.sh [--lan] [--port PORT] [--data-dir DIR] [--terrain-file FILE] [--storage-profile performance|balanced|saver] [--analytics-days N] [--coverage-days N] [--no-analytics] [--history-days N] [--history-interval N] [--history-max-points N] [--no-history] [--no-intelligence-update] or sudo bash install.sh --upgrade' >&2; exit 1; }
 BASE="$(cd -- "$(dirname -- "$0")" && pwd)"
 host=127.0.0.1; port=8089; data_dir=''; analytics_days=30; coverage_days=7; analytics_enabled=1; station_lat=''; station_lon=''; terrain_file=''
-upgrade=0; intelligence_update=1; history_enabled=1; history_days=7; history_interval=15; history_max_points=500000
+storage_profile=balanced; upgrade=0; intelligence_update=1; history_enabled=1; history_days=7; history_interval=15; history_max_points=500000
 if [[ "${1:-}" == --upgrade ]]; then
     [[ $# == 1 && -f /etc/skyscope1090/server.env ]] || { echo 'Use --upgrade alone with an existing SkyScope installation.' >&2; exit 2; }
     # Read only the listener fields for preflight, never execute the environment file.
@@ -21,6 +21,7 @@ while (( $# )); do case "$1" in
  --analytics-days) [[ $# -ge 2 ]] || exit 2; analytics_days="$2"; shift 2;;
  --coverage-days) [[ $# -ge 2 ]] || exit 2; coverage_days="$2"; shift 2;;
  --no-intelligence-update) intelligence_update=0; shift;;
+ --storage-profile) [[ $# -ge 2 ]] || exit 2; storage_profile="$2"; shift 2;;
  --no-analytics) analytics_enabled=0; shift;;
  --no-history) history_enabled=0; shift;;
  --history-days) [[ $# -ge 2 ]] || exit 2; history_days="$2"; shift 2;;
@@ -31,6 +32,7 @@ while (( $# )); do case "$1" in
  --station-lon) [[ $# -ge 2 ]] || exit 2; station_lon="$2"; shift 2;;
  *) echo "Unknown argument: $1" >&2; exit 2;;
 esac; done
+[[ "$storage_profile" =~ ^(performance|balanced|saver)$ ]] || { echo 'Choose performance, balanced or saver.' >&2; exit 1; }
 [[ "$port" =~ ^[0-9]{1,5}$ ]] && (( 10#$port >= 1024 && 10#$port <= 65535 )) || { echo 'Choose a port from 1024 to 65535.' >&2; exit 1; }
 port=$((10#$port))
 [[ -z "$data_dir" || "$data_dir" =~ ^/[a-zA-Z0-9_./-]+$ ]] || { echo 'Use an absolute data directory path without spaces.' >&2; exit 1; }
@@ -64,7 +66,8 @@ if ! python3 "$BASE/portcheck.py" --host "$host" --port "$port" --service-pid "$
     exit 1
 fi
 install -d -m 0755 /opt/skyscope1090/web /etc/skyscope1090
-install -m 0644 "$BASE/server.py" "$BASE/stations.py" "$BASE/flight_history.py" "$BASE/analytics.py" "$BASE/targets.py" "$BASE/gain_analyzer.py" "$BASE/health.py" "$BASE/health_probes.py" "$BASE/notifications.py" "$BASE/terrain.py" "$BASE/weather.py" "$BASE/weather_sources.py" "$BASE/standing_data.py" "$BASE/mictronics_data.py" "$BASE/intelligence.py" "$BASE/LICENSE" "$BASE/THIRD_PARTY_NOTICES.md" /opt/skyscope1090/
+install -m 0644 "$BASE/server.py" "$BASE/storage.py" "$BASE/stations.py" "$BASE/flight_history.py" "$BASE/analytics.py" "$BASE/targets.py" "$BASE/gain_analyzer.py" "$BASE/health.py" "$BASE/health_probes.py" "$BASE/notifications.py" "$BASE/terrain.py" "$BASE/weather.py" "$BASE/weather_sources.py" "$BASE/standing_data.py" "$BASE/mictronics_data.py" "$BASE/intelligence.py" "$BASE/LICENSE" "$BASE/THIRD_PARTY_NOTICES.md" /opt/skyscope1090/
+install -m 0755 "$BASE/storage-profile.sh" /opt/skyscope1090/storage-profile.sh
 install -m 0755 "$BASE/weather-setup.sh" /opt/skyscope1090/weather-setup.sh
 install -m 0755 "$BASE/upintheair.sh" /opt/skyscope1090/upintheair.sh
 for asset in stations.html stations.css stations.mjs stations-core.mjs index.html style.css app.mjs core.mjs aircraft-types.json flight-ids.json flight-ids.mjs map.mjs aircraft.mjs intelligence.mjs weather.mjs weather.css demo.mjs vector.mjs analytics.html analytics.css analytics.mjs analytics-core.mjs terrain.mjs history.html history.css history.mjs history-core.mjs gain.html gain.css gain.mjs gain-core.mjs health.html health.css health.mjs; do install -m 0644 "$BASE/web/$asset" "/opt/skyscope1090/web/$asset"; done
@@ -82,6 +85,7 @@ SKYSCOPE_DATA_DIR=$data_dir
 SKYSCOPE_TERRAIN_FILE=$terrain_file
 SKYSCOPE_ANALYTICS_DB=/var/lib/skyscope1090/analytics.sqlite3
 SKYSCOPE_HISTORY_DB=/var/lib/skyscope1090/history.sqlite3
+SKYSCOPE_STORAGE_PROFILE=$storage_profile
 SKYSCOPE_HISTORY_ENABLED=$history_enabled
 SKYSCOPE_HISTORY_DAYS=$history_days
 SKYSCOPE_HISTORY_INTERVAL=$history_interval

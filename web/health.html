@@ -28,6 +28,21 @@
       <div id="faults"></div><p id="pending"></p>
     </section>
     <section id="resources" aria-label="Host resources and clock"></section>
+    <section id="storagePanel" class="health-panel" aria-labelledby="writeTitle" hidden>
+      <div class="section-title"><h2 id="writeTitle">Storage &amp; writes</h2><span class="pill good" id="profileName"></span></div>
+      <div class="health-grid">
+        <div>
+          <table class="io-table" aria-label="Write volume">
+            <thead><tr><th>Source</th><th>1 h</th><th>24 h</th><th>Total</th></tr></thead>
+            <tbody id="writeMetrics"></tbody>
+          </table>
+          <p id="writeNotice"></p>
+          <div id="storageStreams"></div>
+        </div>
+        <div><h3>Database sizes including WAL</h3><div id="dbSizes"></div></div>
+      </div>
+      <p>Linux reports writes by the SkyScope process and all writes to the recorder device. These counters do not measure flash wear. A dash means unavailable. Change the profile in Airspace → Setup → Receiver storage.</p>
+    </section>
     <div class="health-grid">
       <section class="health-panel">
         <div class="section-title"><h2>Decoder &amp; radio</h2><a id="analyze" href="gain.html">Gain Analyzer ↗</a></div>
@@ -55,14 +70,14 @@
       <div id="timeline"></div>
     </section>
   </div>
-  <footer class="analysis-footer"><span>SkyScope 1090 v0.12.3 · <a href="LICENSE">MIT</a> · <a href="THIRD_PARTY_NOTICES.md">Data &amp; licenses</a> · Aircraft data · VRS / <a href="https://github.com/Mictronics/aircraft-database" target="_blank" rel="noopener noreferrer">Mictronics (ODC-By 1.0)</a></span><span>Receiver monitoring only · Check times in UTC</span></footer>
+  <footer class="analysis-footer"><span>SkyScope 1090 v0.13.0 · <a href="LICENSE">MIT</a> · <a href="THIRD_PARTY_NOTICES.md">Data &amp; licenses</a> · Aircraft data · VRS / <a href="https://github.com/Mictronics/aircraft-database" target="_blank" rel="noopener noreferrer">Mictronics (ODC-By 1.0)</a></span><span>Receiver monitoring only · Check times in UTC</span></footer>
 </main>
 <dialog id="editor" aria-labelledby="ruleTitle">
   <form id="ruleForm">
     <div class="section-title"><h2 id="ruleTitle">Alert rules</h2><button type="button" id="close" aria-label="Close alert rules">×</button></div>
     <p>Download a configuration file for this receiver. Only an administrator on the receiver can apply it.</p>
     <div id="thresholds"></div>
-    <p>Set strong signals, minimum rate or range to 0 to disable that alert. Rule distances always use km.</p>
+    <p>Set strong signals, minimum rate, writes or range to 0 to disable that alert. Rule distances always use km.</p>
     <label>Aircraft types<input id="types" placeholder="AT76, A400, E295" maxlength="700" autocomplete="off"></label>
     <label>Favorites · ICAO hex, registration or callsign<input id="favorites" placeholder="DEMO42, 000042" maxlength="700" autocomplete="off"></label>
     <p>Up to 50 exact matches per list, separated by spaces or commas. Everyone with dashboard access can see these lists.</p>

@@ -329,7 +329,51 @@ function previewSymbols(){
     drawSymbol(ctx,profile,profile.size*scale,$(source+'Color').value,0);
   });
 }
+const profileNames={performance:'Performance',balanced:'Balanced',saver:'SD Card Saver'};
+let profileRequest=0;
+function profileCommand(){
+  const profile=$('storageProfile').value;
+  const seconds={performance:0,balanced:60,saver:120}[profile];
+  txt('storageHint',seconds?'Save samples together every '+seconds+' s or sooner. A power cut can lose the current batch.':'Save each sample immediately. This has the highest write volume.');
+  txt('storageCommand','sudo /opt/skyscope1090/storage-profile.sh '+profile);
+  txt('copyProfile','Copy command');
+}
+async function storageSetup(){
+  const request=++profileRequest;
+  $('storageProfile').value='balanced';
+  $('storageProfile').disabled=true;
+  $('storageAction').hidden=true;
+  txt('profileStatus',isDemo?'Demo · profile preview only':'Reading receiver settings…');
+  if(!isDemo){
+    try{
+      const data=await getJSON('api/storage');
+      if(request!==profileRequest)return;
+      if(!Object.hasOwn(profileNames,data.profile))throw Error();
+      $('storageProfile').value=data.profile;
+      txt('profileStatus','Active on receiver · '+profileNames[data.profile]);
+    }catch{
+      if(request!==profileRequest)return;
+      txt('profileStatus','Active profile unavailable');
+    }
+  }
+  $('storageAction').hidden=isDemo;
+  $('storageProfile').disabled=false;
+  profileCommand();
+}
+$('storageProfile').onchange=profileCommand;
+$('copyProfile').onclick=async()=>{
+  const text=$('storageCommand').textContent;
+  try{
+    await navigator.clipboard.writeText(text);
+    txt('copyProfile','Copied');
+  }catch{
+    const selection=window.getSelection();
+    selection.selectAllChildren($('storageCommand'));
+    txt('copyProfile','Press Ctrl/Cmd + C');
+  }
+};
 function openSettings(){
+  storageSetup();
   $('wheelSpeed').value=wheelSpeed(cfg.wheelSpeed);
   txt('wheelLabel',$('wheelSpeed').value+'%');
   for(const [id,key] of [['iconSize','iconSize'],['ofmStyle','ofmStyle'],['omtStyle','omtStyle'],['omtDark','omtDark'],['omtAttribution','omtAttribution'],['fontSize','font'],['adsbColor','adsb'],['mlatColor','mlat'],['otherColor','other'],['accentColor','accent'],['customName','name'],['latitude','lat'],['longitude','lon'],['pollInterval','poll'],['osmUrl','osmUrl'],['customAttribution','attribution'],['esriKey','esriKey'],['aipKey','aipKey']])$(id).value=cfg[key]??'';$('adsbAuto').checked=cfg.adsbAuto;$('adsbColor').value=resolveAdsbColor(cfg.theme,cfg.adsb,cfg.adsbAuto);$('mlatAuto').checked=cfg.mlatAuto;$('mlatColor').value=resolveMlatColor(cfg.theme,cfg.mlat,cfg.mlatAuto);for(const id of ['labels','rings','trail','routeLine'])$(id).checked=!!cfg[id];txt('fontLabel',cfg.font+' px');txt('iconSizeLabel',Math.round(iconScale(cfg.iconSize)*100)+'%');previewSymbols();$('settings').showModal()}

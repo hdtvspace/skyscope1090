@@ -6,6 +6,8 @@ import mimetypes
 import os
 import re
 import sqlite3
+import signal
+from storage import StorageMonitor, DEFAULT_PROFILE, PROFILES
 import time
 import weather
 import gain_analyzer
@@ -65,7 +67,7 @@ def read_snapshots(explicit, database=None):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.12.3'
+    server_version = 'SkyScope1090/0.13.0'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -100,6 +102,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, json.dumps(payload, allow_nan=False).encode())
             except (OSError, ValueError, TypeError, RecursionError, OverflowError):
                 return self.error_json(503, 'Station data unavailable')
+        if path == '/api/storage':
+            monitor = getattr(self.server, 'storage', None)
+            if url.query or not monitor:
+                return self.error_json(400 if url.query else 503, 'Storage profile unavailable')
+            return self.respond(200, json.dumps(monitor.settings()).encode())
         if path in ('/api/health', '/api/health/summary'):
             if url.query not in ('', 'demo=0', 'demo=1'):
                 return self.error_json(400, 'Invalid health filter')
@@ -301,6 +308,9 @@ def main():
     p.add_argument('--history-days', type=int, default=int(os.getenv('SKYSCOPE_HISTORY_DAYS','7')))
     p.add_argument('--history-interval', type=int, default=int(os.getenv('SKYSCOPE_HISTORY_INTERVAL','15')))
     p.add_argument('--history-max-points', type=int, default=int(os.getenv('SKYSCOPE_HISTORY_MAX_POINTS','500000')))
+    p.add_argument('--storage-profile', choices=tuple(PROFILES),
+                   default=os.getenv('SKYSCOPE_STORAGE_PROFILE', DEFAULT_PROFILE),
+                   help='SQLite write profile for analytics and flight history (default: balanced)')
     p.add_argument('--no-health', action='store_true', default=os.getenv('SKYSCOPE_HEALTH_ENABLED','1')=='0')
     p.add_argument('--no-analytics', action='store_true', default=os.getenv('SKYSCOPE_ANALYTICS_ENABLED','1')=='0')
     p.add_argument('--station-lat', type=float, default=os.getenv('SKYSCOPE_STATION_LAT') or None)
@@ -309,6 +319,8 @@ def main():
                    default=os.getenv('SKYSCOPE_WEATHER','radar'), help='Weather source profile')
     p.add_argument('--verbose', action='store_true')
     args = p.parse_args()
+    if args.storage_profile not in PROFILES:
+        p.error('Choose a storage profile: performance, balanced or saver')
     if not 1<=args.analytics_days<=90 or not 1<=args.coverage_days<=30:
         p.error('Analytics retention must be 1–90 days; coverage 1–30 days')
     if (not 1<=args.history_days<=30 or not 5<=args.history_interval<=60 or
@@ -337,29 +349,30 @@ def main():
             p.error('--update-intelligence requires --intelligence-db')
         start_updates(server.intelligence_db)
         start_mictronics_updates(server.intelligence_db)
+    # systemd sends SIGTERM on restart. Stop through the same cleanup path
+    # as Ctrl-C, including a termination request during recorder startup.
+    stopping = serving = False
+    def terminate(signum, frame):
+        nonlocal stopping
+        stopping = True
+        if serving:
+            raise KeyboardInterrupt
+    previous_term = signal.signal(signal.SIGTERM, terminate)
     server.analytics = None
     if not args.no_analytics:
         try:
-            analytics = Analytics(analytics_db_path(args.analytics_db),args.analytics_days,args.coverage_days,station)
+            analytics = Analytics(analytics_db_path(args.analytics_db),args.analytics_days,args.coverage_days,station,
+                                  profile=args.storage_profile)
             analytics.start(traffic_snapshots)
             server.analytics = analytics
         except Exception as exc:
             print(f'SkyScope: analytics unavailable ({type(exc).__name__}); live dashboard remains available.',flush=True)
-    server.health = None
-    if not args.no_health:
-        try:
-            state = Path(str(server.analytics.path)+'.health.json') if server.analytics else None
-            monitor = health.Monitor(state, station, server.intelligence_db)
-            monitor.start(lambda: read_snapshots(args.data_dir), server.analytics,
-                          not args.no_analytics and server.analytics is None)
-            server.health = monitor
-        except Exception as exc:
-            print(f'SkyScope: health unavailable ({type(exc).__name__}).', flush=True)
     server.flight_history = None
     if args.history is True or (args.history is None and args.history_db):
         try:
             path = args.history_db or analytics_db_path(args.analytics_db).with_name('history.sqlite3')
-            history = FlightHistory(path, args.history_days, args.history_interval, args.history_max_points)
+            history = FlightHistory(path, args.history_days, args.history_interval, args.history_max_points,
+                                    profile=args.storage_profile)
             def history_snapshot():
                 directory = find_data_dir(args.data_dir)
                 try:
@@ -380,6 +393,22 @@ def main():
             print(f'SkyScope: flight history recording ({args.history_interval}s, up to {args.history_days} days).', flush=True)
         except Exception as exc:
             print(f'SkyScope: flight history unavailable ({type(exc).__name__}); live dashboard remains available.', flush=True)
+    server.storage = StorageMonitor(args.storage_profile, server.analytics, server.flight_history,
+                                    server.intelligence_db,
+                                    cache_path(server.intelligence_db) if server.intelligence_db else None)
+    server.health = None
+    if not args.no_health:
+        try:
+            state = Path(str(server.analytics.path)+'.health.json') if server.analytics else None
+            monitor = health.Monitor(state, station, server.intelligence_db)
+            monitor.storage = server.storage
+            monitor.history_unavailable = bool(args.history is not False and
+                                               (args.history or args.history_db) and not server.flight_history)
+            monitor.start(lambda: read_snapshots(args.data_dir), server.analytics,
+                          not args.no_analytics and server.analytics is None)
+            server.health = monitor
+        except Exception as exc:
+            print(f'SkyScope: health unavailable ({type(exc).__name__}).', flush=True)
     server.weather = weather.Weather('radar') if args.weather == 'radar' else None
     if args.weather in ('auto', 'north', 'canary'):
         def locate():
@@ -394,10 +423,17 @@ def main():
         server.weather.start(locate)
     print(f'SkyScope 1090: http://{args.host}:{args.port}/ — decoder: {find_data_dir(args.data_dir)}', flush=True)
     try:
-        server.serve_forever()
+        serving = True
+        if not stopping:
+            server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        serving = False
+        # Signal both collectors before waiting, then drain each private queue.
+        for collector in (server.analytics, server.flight_history):
+            if collector:
+                collector.stop_event.set()
         if server.weather:
             server.weather.stop_event.set()
         if server.health is not None:
@@ -407,6 +443,7 @@ def main():
         if server.flight_history is not None:
             server.flight_history.stop()
         server.server_close()
+        signal.signal(signal.SIGTERM, previous_term)
 
 if __name__ == '__main__':
     main()
