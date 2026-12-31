@@ -8,6 +8,14 @@ license alone does not grant unlimited access to a hosted API, map style or tile
 Third-party maps, weather products and aircraft data visible in screenshots
 retain their source terms. Keep their credits when sharing screenshots.
 
+## Optional aircraft photos
+
+After an explicit click, the browser requests a thumbnail from the
+[Planespotters.net](https://www.planespotters.net/) public photo service.
+Copyright stays with each named photographer. The thumbnail links to its
+source page. Images are neither distributed with SkyScope nor stored on
+the receiver. See the [provider terms](https://www.planespotters.net/legal/termsofuse).
+
 ## Runtime and development tools
 
 - The server uses the system [Python 3 standard library](https://docs.python.org/3/license.html)

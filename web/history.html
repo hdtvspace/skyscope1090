@@ -25,6 +25,14 @@
     <div class="analysis-kpi"><small>Stored positions</small><strong id="points">—</strong><span id="pointLimit">Local database</span></div>
     <div class="analysis-kpi"><small>Retention &amp; sampling</small><strong id="retention">—</strong><span id="oldest">Oldest recording</span></div>
   </section>
+  <details id="discover" class="analysis-card">
+    <summary>Rare Aircraft &amp; First Sightings <span id="typeCount">Reading local history…</span></summary>
+    <div class="discover-body">
+      <p>First means the earliest session still in this log. A locally rare type has at most two sessions across a log with at least three UTC recording days. Select a type to see its flights.</p>
+      <label>Show <select id="typeMode"><option value="recent">First in the last 24 h</option><option value="rare">Rare locally</option><option value="all">All recorded types</option></select></label>
+      <small id="typeHelp"></small><div id="typeList"></div>
+    </div>
+  </details>
   <div class="history-workspace">
     <article class="analysis-card logbook-card">
       <div class="analysis-card-head"><div><h3>Flight logbook</h3><small id="resultCount">Search received targets</small></div><button id="exportLog" disabled title="Export the current result page">↓ Page CSV</button></div>
@@ -83,7 +91,7 @@
       </section>
     </article>
   </div>
-  <footer class="analysis-footer"><span>SkyScope 1090 v0.15.0 · <a href="LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Data &amp; licenses</a> · Aircraft data: VRS / <a href="https://github.com/Mictronics/aircraft-database" target="_blank" rel="noopener noreferrer">Mictronics (ODC-By 1.0)</a></span><span>Received positions only · No estimated flight paths · Not for navigation</span></footer>
+  <footer class="analysis-footer"><span>SkyScope 1090 v0.16.0 · <a href="LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Data &amp; licenses</a> · Aircraft data: VRS / <a href="https://github.com/Mictronics/aircraft-database" target="_blank" rel="noopener noreferrer">Mictronics (ODC-By 1.0)</a></span><span>Received positions only · No estimated flight paths · Not for navigation</span></footer>
 </main>
 </body>
 </html>

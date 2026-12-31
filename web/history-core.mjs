@@ -87,7 +87,8 @@ export function demoHistory(now=Math.floor(Date.now()/1000)){
 export function demoListing(tracks,period,q,source,page,now){
   const mask={adsb:1,mlat:2,other:4}[source],query=q.trim().toUpperCase();
   const sessions=tracks.map(t=>t.session).filter(s=>s.last>=now-HISTORY_PERIODS[period]&&(!mask||s.sources&mask)&&
-    [s.hex,s.flight,s.type,s.reg,s.description.toUpperCase()].some(v=>v.includes(query))).sort((a,b)=>b.last-a.last);
+    (/^TYPE:[0-9A-Z]{2,5}$/.test(query)?s.type===query.slice(5):
+      [s.hex,s.flight,s.type,s.reg,s.description.toUpperCase()].some(v=>v.includes(query)))).sort((a,b)=>b.last-a.last);
   const points=tracks.reduce((n,t)=>n+t.points.length,0);
   return {now,period,page,page_size:50,total:sessions.length,unique_aircraft:new Set(sessions.map(s=>s.hex)).size,
     points,oldest:Math.min(...tracks.map(t=>t.session.first)),last_snapshot:now,days:7,interval:15,max_points:500000,

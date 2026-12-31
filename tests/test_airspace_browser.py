@@ -101,6 +101,7 @@ try{
   check(el('selectedSpecs').textContent.includes('Airbus A220-100'),'recognizable family');
   filter('all');
   select('CHX42');
+  check(el('photoBox').hidden&&el('spotBadge').hidden,'no external photos or local log in demo');
   const follows=()=>el('follow').getAttribute('aria-pressed')==='true';
   el('follow').click();
   check(follows()&&!el('follow').hidden,'follow aircraft');

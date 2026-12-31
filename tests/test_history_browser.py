@@ -16,6 +16,13 @@ const el=id=>document.getElementById(id);
 function check(ok,msg){if(!ok)throw Error(msg)}
 try{
   check(el('rows').children.length===6,'demo logbook');
+  el('discover').open=true;
+  check(el('typeList').children.length===6&&el('typeCount').textContent.includes('6 first'),'recent types');
+  el('typeMode').value='rare';el('typeMode').dispatchEvent(new Event('change'));
+  check(el('typeList').textContent.includes('three UTC'),'minimum history');
+  el('typeMode').value='all';el('typeMode').dispatchEvent(new Event('change'));
+  check(document.documentElement.scrollWidth<=innerWidth+1,'discovery width');
+  el('discover').open=false;
   check(el('flightTitle').textContent==='DEMO01','initial track');
   check(el('replayBadge').textContent.includes('SYNTHETIC'),'demo state');
   Array.from(el('rows').children).find(r=>r.textContent.includes('DEMO29')).click();

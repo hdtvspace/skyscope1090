@@ -74,6 +74,12 @@
       <button type="button" id="idMatch" aria-haspopup="dialog" aria-controls="flightIDs" hidden></button>
       <small id="selectionConflict" hidden>Conflicting aircraft record · using decoder identity</small>
     </div>
+    <a id="spotBadge" hidden></a>
+    <div id="photoBox" hidden>
+      <button id="photoLoad" type="button" aria-describedby="photoPrivacy"></button>
+      <small id="photoPrivacy">Sends the registration to Planespotters.net when clicked. Registrations can be reused.</small>
+      <div id="photoResult" role="status"></div>
+    </div>
     <section class="flight-route" id="routeSection">
       <div class="flight-label"><span>Route</span><strong id="routeMatch"></strong></div>
       <div id="itinerary"></div>
@@ -109,7 +115,7 @@
 <label>Max altitude (<span class="altUnit">ft</span>)<input id="maxAlt" type="number" step="any" placeholder="Any"></label>
 <label>Max range (<span id="rangeUnit">NM</span>)<input id="maxDist" type="number" min="0" step="any" placeholder="Any"></label>
 <button id="clearFilters" type="button">Reset advanced filters</button></div></details><div class="table-scroll"><table><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty">Waiting for aircraft.json…</div></div><div class="table-footer"><span id="foot">Waiting for receiver data</span><button class="quiet" id="clear">Clear selection</button></div></section></main>
-<footer class="bottom"><span>SkyScope 1090 <b>v0.15.0</b> · <a href="LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Data &amp; licenses</a></span><span id="clock">—</span><span>For reception monitoring · Not for navigation</span></footer>
+<footer class="bottom"><span>SkyScope 1090 <b>v0.16.0</b> · <a href="LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Data &amp; licenses</a></span><span id="clock">—</span><span>For reception monitoring · Not for navigation</span></footer>
 <dialog id="flightIDs" aria-labelledby="idTitle" aria-describedby="idDisclaimer">
   <div class="settings-head">
     <div><h2 id="idTitle">Flight ID guide</h2><p>Local reference · <span id="idCount" role="status"></span></p></div>

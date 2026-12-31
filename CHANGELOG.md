@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.0 — Rare Aircraft, first sightings and optional photos
+
+- Find first sightings and locally rare aircraft types in retained Flight History. Open matching sessions from History or the live aircraft card.
+- Request an optional photo by registration only after clicking. Link each thumbnail to Planespotters.net and credit the photographer.
+- Cache type summaries in memory. Keep the offline demo separate from receiver history and external photos.
+
 ## 0.15.0 — Directional reception and range warnings
 
 - Compare 36 ADS-B sectors with the same UTC hour on up to seven previous days in Health.

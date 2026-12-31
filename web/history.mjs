@@ -1,3 +1,4 @@
+import {aircraftFamily} from "./core.mjs";
 import {finite,clamp,converted,units,resolveAdsbColor,resolveMlatColor,automaticAdsbColor,automaticMlatColor} from './core.mjs';
 import {RadarMap} from './map.mjs';
 import {aircraftName} from './intelligence.mjs';
@@ -29,6 +30,9 @@ txt('replayBadge',demo?'DEMO · SYNTHETIC':'HISTORY · NOT LIVE');
 $('mapBase').value=base;
 const fromHex=qs.get('hex')||'';
 if(!demo&&/^~?[a-f0-9]{6}$/i.test(fromHex)){$('search').value=fromHex.toUpperCase();$('period').value='7d'}
+
+const fromType=qs.get('type')||'';
+if(/^[A-Z0-9]{2,5}$/.test(fromType)){$('search').value='type:'+fromType;$('period').value='30d'}
 
 function persist(){
   try{const old=JSON.parse(localStorage.getItem(storage)||'{}');localStorage.setItem(storage,JSON.stringify({...old,theme:cfg.theme,metric:cfg.metric}))}catch{}
@@ -261,7 +265,7 @@ function download(contents,name){
 }
 $('filters').onsubmit=e=>{e.preventDefault();loadList(true)};
 $('period').onchange=$('source').onchange=()=>loadList(true);
-$('refresh').onclick=()=>loadList();$('previous').onclick=()=>{if(page>1){page--;loadList()}};
+$('refresh').onclick=()=>{loadList();loadTypes()};$('previous').onclick=()=>{if(page>1){page--;loadList()}};
 $('next').onclick=()=>{if(listing&&page*listing.page_size<listing.total){page++;loadList()}};
 $('exportLog').onclick=()=>{if(listing)download(logbookCSV(listing.sessions,demo),'skyscope-logbook-'+(demo?'demo-':'')+new Date().toISOString().slice(0,10)+'.csv')};
 $('exportTrack').onclick=()=>{if(loaded)download(trackCSV(loaded,demo),'skyscope-track-'+(demo?'demo-':'')+loaded.session.id+'.csv')};
@@ -275,6 +279,48 @@ $('profile').onclick=e=>{if(!loaded)return;const {canvas,w,left,right}=profileGe
   const f=clamp((e.clientX-r.left-left)/Math.max(1,w-left-right),0,1);seek(trail[0].time+f*(trail.at(-1).time-trail[0].time))};
 new ResizeObserver(drawProfile).observe($('profile'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+let discovery=null,discoveryRequest=null;
+function showTypes(){
+  const list=$('typeList'),mode=$('typeMode').value;
+  list.replaceChildren();
+  if(!discovery)return;
+  const rows=discovery.types.filter(row=>mode==='all'||row[mode]);
+  const rare=discovery.types.filter(row=>row.rare).length;
+  const fresh=discovery.types.filter(row=>row.recent).length;
+  txt('typeCount',fresh+' first seen in 24 h · '+(discovery.days>=3?rare+' rare locally':'building baseline'));
+  txt('typeHelp',discovery.days+' UTC recording days · '+rows.length+' types shown'+(discovery.truncated?' · newest 4,096 types only':''));
+  if(!rows.length)list.append(document.createTextNode(mode==='rare'&&discovery.days<3?
+    'Rarity needs recordings on at least three UTC dates.':'No matching types in retained history.'));
+  for(const row of rows){
+    const button=document.createElement('button'),title=document.createElement('strong');
+    const stats=document.createElement('small'),first=document.createElement('small');
+    title.textContent=[row.type,aircraftFamily(row.type)?.name].filter(Boolean).join(' · ');
+    stats.textContent=[row.recent?'First in 24 h':'',row.rare?'Rare locally':'',
+      row.sessions+' session'+(row.sessions===1?'':'s')].filter(Boolean).join(' · ');
+    first.textContent='First · '+utc(row.first);
+    button.append(title,stats,first);
+    button.onclick=()=>{
+      $('period').value='30d';$('source').value='all';$('search').value='type:'+row.type;
+      loadList(true);$('filters').scrollIntoView({block:'nearest'});
+    };
+    list.append(button);
+  }
+}
+async function loadTypes(){
+  discoveryRequest?.abort();
+  const controller=discoveryRequest=new AbortController();
+  try{
+    const next=demo?{days:1,types:synthetic.map(({session:s})=>({type:s.type,sessions:1,first:s.first,
+      last:s.last,recent:true,rare:false}))}:await requestJSON('api/history/types',controller);
+    if(discoveryRequest!==controller)return;
+    discovery=next;showTypes();
+  }catch{
+    if(discoveryRequest!==controller)return;
+    discovery=null;showTypes();txt('typeCount','History unavailable');txt('typeHelp','Enable the local history collector.');
+  }
+}
+$('typeMode').onchange=showTypes;
+loadTypes();
 theme();loadList(true);
 
 document.getElementById('stationsLink').href='stations.html'+(new URLSearchParams(location.search).get('demo')==='1'?'?demo=1&grid=1':'');

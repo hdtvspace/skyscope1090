@@ -157,6 +157,29 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(),original)
 
 
+    def test_local_type_discoveries_and_expiry(self):
+        for day in (-4,-3,-2):
+            self.collect(day*86400,aircraft())
+        self.collect(0,aircraft('ABC111',t='FA8X'),aircraft('ABC222',t='SERV'),
+                     aircraft('ABC333',t='ZZZZ'),aircraft('ABC444',t='C172',flight='FA8X'))
+        data = self.h.discoveries(self.now)
+        types = {s['type']:s for s in data['types']}
+        self.assertEqual(set(types), {'FA8X','AT76','C172'})
+        self.assertFalse(types['AT76']['rare'] or types['AT76']['recent'])
+        self.assertTrue(types['FA8X']['recent'] and types['FA8X']['rare'])
+        self.assertEqual(self.h.listing(query='type:FA8X',now=self.now)['total'],1)
+        self.assertNotIn('ABC111', json.dumps(data))
+        self.assertIs(data,self.h.discoveries(self.now+30))
+        later = self.h.discoveries(self.now+86500)
+        self.assertFalse(any(t['recent'] for t in later['types']))
+        self.assertFalse(self.h.discoveries(self.now+8*86400)['types'])
+
+    def test_no_rarity_without_baseline(self):
+        self.collect(0,aircraft())
+        row = self.h.discoveries(self.now)['types'][0]
+        self.assertFalse(row['rare'])
+        self.assertTrue(row['recent'])
+
     def test_http(self):
         self.collect(0,aircraft())
         server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
@@ -164,13 +187,15 @@ class HistoryTests(unittest.TestCase):
         worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
         self.addCleanup(worker.join);self.addCleanup(server.server_close);self.addCleanup(server.shutdown)
         base=f'http://127.0.0.1:{server.server_port}/'
+        with urlopen(base+'api/history/types') as r:
+            self.assertEqual(json.load(r)['types'][0]['type'],'AT76')
         with urlopen(base+'api/history?period=24h&q=TEST&source=adsb&page=1') as r:
             data=json.load(r)
             self.assertEqual(r.headers['Cache-Control'],'no-store')
             ident=data['sessions'][0]['id']
         with urlopen(base+f'api/history/track?id={ident}') as r:
             self.assertEqual(len(json.load(r)['points']),1)
-        for route,status in [('api/history?period=x',400),('api/history?page=0',400),
+        for route,status in [('api/history/types?bad=1',400),('api/history?period=x',400),('api/history?page=0',400),
                              ('api/history?source=adsb&source=mlat',400),('api/history?bad=1',400),
                              ('api/history/track?id=0',400),('api/history/track?id=99999',404),
                              ('history.sqlite3',404),('flight_history.py',404)]:

@@ -1,3 +1,4 @@
+import {setupSpotting} from './spotting.mjs';
 import {SessionTracks,trailSettings,recentFix,validBookmarks,maxBookmarks} from './airspace.mjs';
 import {setupFlightIDs,flightIDEntry} from './flight-ids.mjs';
 import {WeatherCenter} from './weather.mjs';
@@ -251,9 +252,11 @@ function expandCard(expanded){
   b.setAttribute('aria-label',(expanded?'Collapse':'Expand')+' aircraft details');
 }
 const showFlightID=setupFlightIDs();
+const spotting=setupSpotting($,getJSON);
 function renderDetail(){
   const el=$('selectedCard'),a=planes.find(x=>x.hex===selection);
   if(!a){
+    spotting(null,null,null,true);
     el.hidden=true;detailKey=null;displayedInfo=null;lookupSelection.reset();map.setLeg(null);
     return;
   }
@@ -295,6 +298,7 @@ function renderDetail(){
   // A station match can illustrate the rescue service on the card. Only
   // independent type or category evidence controls the marker on the map.
   const target={...a,t:displayType(a,data),model:a.model||data.model};
+  spotting(surface||!isAircraft(a)?null:a,data,target.t,isDemo||standalone);
   let profile=markerProfile(target);
   if(profile.kind==='unknown'&&flightIDEntry(data.flight_id)?.group==='Helicopters'){
     profile=markerProfile({category:'A7'});

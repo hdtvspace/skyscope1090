@@ -127,6 +127,8 @@ class FlightHistory:
         self.days, self.interval, self.max_points = days, interval, max_points
         self.buffer = WriteBuffer(profile, interval, self._write_batch)
         self.last_observed = None
+        self.type_lock = threading.Lock()
+        self.type_cache = None
         self.stop_event = threading.Event()
         self.thread = None
         self.error = False
@@ -272,13 +274,37 @@ class FlightHistory:
         if not self.buffer.finish('flight_history'):
             self.error = True
 
+    def discoveries(self, now=None):
+        """One shared, bounded read of the retained log. Never persist a watchlist."""
+        now = int(time.time() if now is None else now)
+        with self.type_lock:
+            if self.type_cache and 0 <= now-self.type_cache['now'] < 60:
+                return self.type_cache
+            with self.connect() as db:
+                db.execute('PRAGMA temp_store=MEMORY')
+                since = now - self.days*86400
+                args = (since, now+10)
+                valid = """last>=? AND first<=? AND type<>''
+                    AND type NOT IN ('GND','EMER','SERV','ZZZZ','UNKN')
+                    AND reg!='7777XCAN' AND flight!='7777XCAN'"""
+                days = db.execute('SELECT count(DISTINCT first/86400) FROM sessions WHERE '+valid,args).fetchone()[0]
+                rows = db.execute("""SELECT type,min(first) AS first,max(last) AS last,count(*) AS sessions
+                    FROM sessions WHERE """+valid+""" GROUP BY type ORDER BY last DESC,type LIMIT 4097""",args).fetchall()
+            items = [dict(row, rare=days>=3 and row['sessions']<=2, recent=row['first']>=now-86400)
+                     for row in rows[:4096] if re.fullmatch('[A-Z0-9]{2,5}',row['type'])]
+            self.type_cache = dict(now=now, days=days, types=items, truncated=len(rows)>4096)
+            return self.type_cache
+
     def listing(self, period='24h', query='', kind='all', page=1, now=None):
         if period not in PERIODS or kind not in ('all', *SOURCES) or not 1 <= page <= 40000 or len(query)>40:
             raise ValueError('Invalid history filter')
         now = time.time() if now is None else now
         terms = ['last>=?', 'first<=?']
         args = [int(now)-PERIODS[period], int(now)+10]
-        if query.strip():
+        if re.fullmatch(r'TYPE:[0-9A-Z]{2,5}',query.strip().upper()):
+            terms.append('type=?')
+            args.append(query.strip().upper()[5:])
+        elif query.strip():
             terms.append("(instr(hex,?)>0 OR instr(flight,?)>0 OR instr(reg,?)>0 OR instr(type,?)>0 OR instr(upper(description),?)>0)")
             args.extend([query.strip().upper()]*5)
         if kind != 'all':

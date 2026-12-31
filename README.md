@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.15.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.16.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -457,6 +457,14 @@ Open **Gain → Hardware A/B**. Choose separate past UTC windows up to 30 days e
 
 The read-only `/api/gain` endpoint accepts `period` or integer Unix seconds `start` and `end`, optionally paired with `startB` and `endB`. Other options are `limit` (0–100 percent, one decimal place) and `demo=1`. Profile names and notes stay in browser storage. Live mode returns HTTP 503 if Analytics is unavailable. The synthetic mode works without any receiver or Analytics database.
 
+## Rare aircraft and first sightings
+
+Open **History → Rare Aircraft & First Sightings**. Choose first sightings in the past 24 hours, rare local types or all recorded types. Select a type to find its sessions and replay a track. The logbook accepts exact filters such as `type:FA8X`. The live aircraft card links to the same log when a matching type has been recorded.
+
+First seen means the earliest observation session for a type **still in the local log**. An expired record or a replacement history database can make a type appear new again. Rarity means at most two recorded sessions for a type, after the log has accumulated records on at least three UTC dates. Multiple flights by one aircraft can count separately. This describes local reception, without inferring global rarity. Only typed sessions with recorded positions contribute. The read-only `/api/history/types` summary covers up to 4,096 recently seen types and is cached in RAM for one minute. Recorder batching can delay new entries. With Flight History disabled, no sightings are inferred.
+
+**Optional photo.** On the live aircraft card choose **Load photo** to request a thumbnail by registration directly from Planespotters.net. This discloses the registration, browser IP and possibly the dashboard origin to the provider. No request is made automatically or in demo mode. The photographer is credited under the linked thumbnail. A photo can be missing or show a previous holder of the registration. SkyScope does not archive images.
+
 ## Flight History & Replay
 
 **New in v0.8.0.** Open **History** from Live Traffic or Receiver Analytics. The selected-aircraft card also has a **Flight history** link that searches its address. No account or API key is required. The recorder runs in the installed SkyScope service even when no browser is open.
@@ -806,6 +814,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.16.0** · [Rare aircraft, first sightings and optional photos](#rare-aircraft-and-first-sightings).
 - **Shipped in 0.15.0** · [Directional reception and range warnings](#directional-reception).
 - **Shipped in 0.14.0** · [Smart labels, aircraft follow, live trails and map bookmarks](#airspace-map-controls).
 - **Shipped in 0.13.0** · [Storage profiles and write monitoring](#storage-profiles).
