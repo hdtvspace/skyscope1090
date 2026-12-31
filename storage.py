@@ -136,12 +136,14 @@ class Window:
 
 class StorageMonitor:
     """Sampled from the existing Health worker. No files or counters are persisted."""
-    def __init__(self, profile, analytics, history, aircraft=None, mictronics=None):
+    def __init__(self, profile, analytics, history, aircraft=None, mictronics=None, airports=None):
         self.profile = profile
         self.recorders = {'analytics': analytics, 'history': history}
         self.paths = {k: v.path for k, v in self.recorders.items() if v}
         if aircraft:
             self.paths.update(aircraft=aircraft, mictronics=mictronics)
+        if airports:
+            self.paths['airports'] = airports
         self.directory = next(iter(self.paths.values())).parent if self.paths else None
         self.process, self.device, self.growth = Window(), Window(), Window()
         self.device_name = None

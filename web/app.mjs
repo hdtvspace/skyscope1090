@@ -1,3 +1,4 @@
+import {MapTools} from './navigation.mjs';
 import {setupSpotting} from './spotting.mjs';
 import {SessionTracks,trailSettings,recentFix,validBookmarks,maxBookmarks} from './airspace.mjs';
 import {setupFlightIDs,flightIDEntry} from './flight-ids.mjs';
@@ -109,7 +110,7 @@ function setKiosk(active){
 function apply(){const root=document.documentElement;root.dataset.theme=cfg.theme==='light'?'light':'dark';root.style.setProperty('--adsb',resolveAdsbColor(cfg.theme,cfg.adsb,cfg.adsbAuto));root.style.setProperty('--mlat',resolveMlatColor(cfg.theme,cfg.mlat,cfg.mlatAuto));for(const c of ['other','accent'])root.style.setProperty('--'+c,/^#[a-fA-F0-9]{6}$/.test(cfg[c])?cfg[c]:defaults[c]);if(cfg.theme==='light'&&String(cfg.accent).toLowerCase()===defaults.accent)root.style.setProperty('--accent','#087f75');root.style.setProperty('--font',`${clamp(Number(cfg.font)||13,11,18)}px`);txt('units',cfg.metric?'Metric · km / m':'Aviation · NM / ft');txt('theme',cfg.theme==='dark'?'☀':'☾');$('theme').title=cfg.theme==='dark'?'Switch to light mode':'Switch to dark mode';$('period').value=cfg.period;if(!['openfree','openmaptiles','osm','esri','grid'].includes(cfg.base))cfg.base='openfree';if(cfg.base==='openmaptiles'&&(!safeStyleURL(cfg.omtStyle)||!cfg.omtAttribution))cfg.base='openfree';if(cfg.base==='esri'&&!cfg.esriKey)cfg.base='osm';if(!OFM_STYLES.includes(cfg.ofmStyle))cfg.ofmStyle='auto';if(!['source','altitude'].includes(cfg.colorMode))cfg.colorMode='source';if(cfg.aip&&!cfg.aipKey)cfg.aip=false;syncSidebar();syncFilterUnits();mapOptions();buildColumns();wxCenter.render();update();}
 async function getJSON(url){const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4500);try{const r=await fetch(url,{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error(`HTTP ${r.status}`);return await r.json()}finally{clearTimeout(timeout)}}
 async function poll(){const token=epoch;try{if(isDemo){const d=demo();receiver=d.receiver;raw=d.aircraft;rawStats=d.stats;lastFetch=lastStats=lastReceiver=Date.now();lastError=''}else{const now=Date.now(),jobs=[getJSON('api/aircraft').catch(()=>getJSON('data/aircraft.json'))];const doStats=now-lastStats>5000,doReceiver=now-lastReceiver>30000;if(doStats)jobs.push(getJSON('data/stats.json'));if(doReceiver)jobs.push(getJSON('data/receiver.json'));const results=await Promise.allSettled(jobs);if(token!==epoch)return;let j=0;const ar=results[j++];if(ar.status==='fulfilled'&&Array.isArray(ar.value?.aircraft)){raw=ar.value;lastFetch=Date.now();lastError=''}else lastError='Aircraft data unavailable';if(doStats){const sr=results[j++];if(sr.status==='fulfilled'){rawStats=sr.value;lastStats=Date.now()}}if(doReceiver){const rr=results[j++];if(rr.status==='fulfilled'){receiver=rr.value;lastReceiver=Date.now()}}}if(token!==epoch)return;update()}finally{if(token===epoch)timer=setTimeout(poll,clamp(Number(cfg.poll)||1,1,15)*1000)}}
-function restart(){stopFollowing();epoch++;refreshHealthBadge();clearTimeout(timer);raw=null;rawStats=null;receiver={};lastFetch=lastStats=lastReceiver=0;lastError='';trails.clear();selection=null;initialView=false;terrain.load(isDemo,isDemo?demo().receiver:null);startWeather();update();poll()}
+function restart(){stopFollowing();map.tools.reset();epoch++;refreshHealthBadge();clearTimeout(timer);raw=null;rawStats=null;receiver={};lastFetch=lastStats=lastReceiver=0;lastError='';trails.clear();selection=null;initialView=false;terrain.load(isDemo,isDemo?demo().receiver:null);startWeather();update();poll()}
 const columns=[['flight','Flight'],['source','Source'],['altitude','Alt'],['gs','GS'],['distance','Range'],['rssi','RSSI'],['vertical','V/S'],['track','Track'],['squawk','Squawk'],['t','Type'],['r','Reg'],['hex','ICAO'],['messages','Msgs'],['seen','Seen']];
 function buildColumns(){const tr=$('columns');tr.replaceChildren();const u=units(cfg.metric);for(let [key,label] of columns){const th=document.createElement('th');th.scope='col';const b=document.createElement('button');const suffix={altitude:u.alt,gs:u.speed,distance:u.dist,rssi:'dBFS',vertical:u.vr,track:'°',seen:'s'}[key];b.textContent=label+(suffix?` (${suffix})`:'');if(sort.key===key){b.textContent+=sort.dir===1?' ↑':' ↓';th.setAttribute('aria-sort',sort.dir===1?'ascending':'descending')}else th.setAttribute('aria-sort','none');b.addEventListener('click',()=>{sort=sort.key===key?{key,dir:-sort.dir}:{key,dir:1};buildColumns();renderTable()});th.append(b);tr.append(th)}}
 function color(a){return a.source==='ADS-B'?'var(--adsb)':a.source==='MLAT'?'var(--mlat)':a.source==='Mode-S'?'var(--mode)':'var(--other)'}
@@ -135,6 +136,7 @@ function stopFollowing(){
   syncFollow();
 }
 map.onNavigate=stopFollowing;
+map.tools=new MapTools(map,$,()=>isDemo,clearSelection);
 $('follow').onclick=()=>{
   following=following?null:selection;
   syncFollow();map.request();
@@ -508,6 +510,7 @@ $('fullScreen').onclick=async()=>{
   setKiosk(!document.body.classList.contains('kiosk'));
 };
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||$('bookmarks').open||$('settings').open||$('wxDialog').open||$('flightIDs').open)return;
+  if(map.tools.measuring){map.tools.setMeasure(false);return}
   if(document.body.classList.contains('kiosk'))setKiosk(false);
   else if(selection)clearSelection()});
 for(const id of ['filterType','minAlt','maxAlt','maxDist'])$(id).addEventListener('input',filterAdvanced);

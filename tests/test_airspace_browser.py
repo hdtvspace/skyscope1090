@@ -45,6 +45,17 @@ try{
   check(JSON.parse(localStorage.getItem('skyscope1090.settings.v1')).wheelSpeed===50,'saved zoom speed');
   const settings=JSON.parse(localStorage.getItem('skyscope1090.settings.v1'));
   check(settings.trailMode==='all'&&settings.trailMinutes===10&&settings.smartLabels,'saved trails');
+  el('airports').click();
+  check(!el('airportBar').hidden&&el('showAxes').checked,'airport controls');
+  el('showStrips').click();
+  check(el('showAxes').disabled,'axes follow runway setting');
+  el('showStrips').click();
+  el('measure').click();
+  check(!el('measureBar').hidden&&el('mapCanvas').classList.contains('measuring'),'measure');
+  check(document.documentElement.scrollWidth<=innerWidth+1,'tools width');
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+  check(el('measureBar').hidden,'end measurement');
+  el('airports').click();
   el('openViews').click();
   check(el('bookmarks').open,'bookmarks dialog');
   el('viewName').value='Sky <view>';

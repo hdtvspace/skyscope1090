@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.16.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.17.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -522,7 +522,7 @@ Click a map symbol or select a table row with a mouse or the Enter key. The card
 The systemd service uses `/var/lib/skyscope1090/aircraft.sqlite3`, separate from the analytics database. No extra web port, database server or API key is needed. The first import may take several minutes on a Pi. The dashboard starts immediately and the selected card retries a pending lookup automatically. Check progress in `journalctl -u skyscope1090 -n 40 --no-pager` for `Aircraft Intelligence ready` or a refresh error.
 
 1. The installer enables a background worker in the SkyScope service. On an empty cache and subsequently about every 24 hours it retrieves the [VRS Standing Data](https://github.com/vradarserver/standing-data) GitHub ZIP from codeload.github.com. It imports versioned CSV tables into a private local cache. The [CC0 aircraft records](https://github.com/vradarserver/standing-data/tree/main/aircraft/schema-01) cover only a subset of aircraft. Decoder registration and type take precedence. No conflicting airframe details are merged. Ambiguous model variants only contribute shared attributes.
-2. [OurAirports](https://ourairports.com/data/) provides a public-domain airports.csv supplement via davidmegginson.github.io. It only fills gaps on matching ICAO codes. The bulk importer excludes private owners, serial numbers and airline regular expressions.
+2. [OurAirports](https://ourairports.com/data/) provides a public-domain airports.csv supplement via davidmegginson.github.io. The VRS importer fills gaps on matching ICAO codes. The [airport overlay](#airports-runways-and-measurements) also uses runway endpoints from a separate weekly import. The bulk importer excludes private owners, serial numbers and airline regular expressions.
 3. The worker checks the archive license marker, expected columns, record counts and SQLite integrity. A successful build replaces the old cache atomically. During refresh allow space for the existing database, its replacement and compressed downloads. A failed build leaves the last working cache available and retries after one hour. The displayed date is the local import date. Estimates pause after seven days without an import.
 4. The live UI requests `/api/aircraft`, a copy of the current decoder snapshot with missing type and registration filled from compatible local references. The original `/data/aircraft.json` remains unchanged. Full details for the selected target are requested via `/api/intelligence?hex=…`, which matches the current receiver snapshot and looks up that aircraft locally. It normalizes callsigns, preserves significant suffixes and rejects ambiguous airline aliases. No aircraft identifiers, receiver coordinates or flight histories go to these data providers. After import the lookup works offline. Map layers have separate network requirements.
 
@@ -530,7 +530,7 @@ The systemd service uses `/var/lib/skyscope1090/aircraft.sqlite3`, separate from
 
 SkyScope now imports the original [Mictronics Aircraft Database](https://github.com/Mictronics/aircraft-database) (ODC-By 1.0) into a separate local `aircraft-mictronics.sqlite3` cache next to the VRS database. The December 20, 2026 archive contained 457,696 individual addresses, including many previously missing aircraft. The live list, selected details, icons, and new history observations benefit from the additional identity coverage. VRS remains the route and airline reference; Mictronics supplies missing type, registration and available descriptions by exact ICAO24 only. Conflicting identities are not merged. It does not provide live schedules or guarantee a match for every aircraft.
 
-The same update setting controls both caches. Mictronics is refreshed at startup if missing and about every seven days thereafter; the previous database stays available during refresh. Allow additional storage for two copies of the cache and the ZIP. Check the log for `Mictronics aircraft cache ready`. No external flight-by-flight API, credentials, or decoder changes are needed. Source credit appears in the details card and CSV exports; see [third-party notices](THIRD_PARTY_NOTICES.md).
+The same update setting controls the aircraft and airport caches. Mictronics is refreshed at startup if missing and about every seven days thereafter; the previous database stays available during refresh. Allow additional storage for two copies of the cache and the ZIP. Check the log for `Mictronics aircraft cache ready`. No external flight-by-flight API, credentials, or decoder changes are needed. Source credit appears in the details card and CSV exports; see [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Two additional community-reported airframes are available immediately even without a bulk import:
 
@@ -699,6 +699,22 @@ The silhouette represents an aircraft family. The type code in the aircraft list
 SkyScope imports the original Mictronics database separately from the decoder. [tar1090-db](https://github.com/wiedehopf/tar1090-db) provides a readsb-compatible aircraft database. See [readsb](https://github.com/wiedehopf/readsb) for its database configuration and [JSON field documentation](https://github.com/wiedehopf/readsb/blob/dev/README-json.md). The decoder database is optional and is not installed by SkyScope. SkyScope sends no aircraft identifiers to an aircraft database service. Decoder settings and files are unchanged.
 
 
+## Airports, runways and measurements
+
+Open **Airports** above the Airspace map. At zoom 7 and above, the map shows medium and large airports. Zoom 9 adds smaller airfields. Select a code to center on the airport and zoom in. At zoom 11 and above, **Runways** draws open surfaces with usable endpoint coordinates. **Approach axes** adds a dashed five-kilometre extension with arrows toward each end. These are geometric illustrations only. They do not indicate the active runway, an instrument procedure, a cleared approach or current operating conditions. Never use SkyScope for navigation.
+
+Choose **Measure** and click or tap two map points. The readout shows great-circle distance in NM or km and the initial true bearing from A to B. The points remain tied to their coordinates while panning or zooming. A third click starts a new measurement. **Done** or Escape returns to aircraft selection. Try **Airports** and select **ZZ01** in the synthetic offline demo.
+
+**Local data** · With automatic reference updates enabled, SkyScope fetches [OurAirports](https://ourairports.com/data/) airports.csv and runways.csv at startup if missing and then weekly. A separate cache is replaced only after validation. The default name is `aircraft-airports.sqlite3` in the receiver state directory. See **Health → Storage & writes** for its size. The existing `SKYSCOPE_INTELLIGENCE_UPDATE=0` setting also disables these downloads. With only VRS data available, the map can show airport markers without runways.
+
+The browser requests at most 240 entries per view from the receiver's read-only `/api/airports` endpoint. Zoom in to separate nearby labels. No view coordinates are sent to OurAirports. Online basemaps retain their usual network requirements. The measurement tool works without airport data.
+
+For an offline import, run this as the account that owns the receiver data. Use the same primary database path configured for the service.
+
+```sh
+python3 aerodromes.py --intelligence-db aircraft.sqlite3 --airports airports.csv --runways runways.csv
+```
+
 ## Airspace map controls
 
 - **Follow aircraft** in the selected aircraft card keeps a fresh position in view, beside the card on a desktop or above it on a phone. Zoom stays adjustable. Pan the map, open a bookmark, choose another aircraft or select **Stop following** to leave follow mode. Filtering the target out, losing the live feed or losing a current fix also ends tracking.
@@ -781,10 +797,12 @@ Node 20.10+ is only required for development tests. CI runs automatically on Git
 
 ```text
 web/           HTML, CSS, ES modules, map renderer and demo data
+web/navigation.mjs  airport overlay, runway axes and two-point measurements
 web/airspace.mjs  browser-only trails, bookmark validation and label placement
 web/aircraft.mjs  original vector silhouettes, Canvas map and SVG selection badge
 web/aircraft-types.json  offline aircraft families, categories and map profiles
 web/intelligence.mjs  selection, local itinerary and direct-distance estimates
+aerodromes.py  local airport and runway index, weekly updates and offline import
 standing_data.py  public bulk file import and daily cache replacement
 intelligence.py   local aircraft, airline and callsign matching
 targets.py        airport vehicles, fixed stations and obstacles
@@ -814,6 +832,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.17.0** · [Airports, runways and measurements](#airports-runways-and-measurements).
 - **Shipped in 0.16.0** · [Rare aircraft, first sightings and optional photos](#rare-aircraft-and-first-sightings).
 - **Shipped in 0.15.0** · [Directional reception and range warnings](#directional-reception).
 - **Shipped in 0.14.0** · [Smart labels, aircraft follow, live trails and map bookmarks](#airspace-map-controls).

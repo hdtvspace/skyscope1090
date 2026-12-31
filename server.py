@@ -14,6 +14,7 @@ import gain_analyzer
 import health
 import stations
 from flight_history import FlightHistory, PERIODS as HISTORY_PERIODS, SOURCES as HISTORY_SOURCES
+import aerodromes
 from intelligence import lookup, enrich_snapshot
 from standing_data import start_updates
 from mictronics_data import start_updates as start_mictronics_updates, cache_path
@@ -27,7 +28,7 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 DECODERS = (Path('/run/readsb'), Path('/run/dump1090-fa'))
 JSON_NAMES = frozenset(('aircraft.json', 'stats.json', 'receiver.json'))
-ASSETS = frozenset(('stations.html','stations.css','stations.mjs','stations-core.mjs','health.html','health.css','health.mjs','gain.html','gain.css','gain.mjs','gain-core.mjs','index.html','style.css','app.mjs','core.mjs','aircraft-types.json','flight-ids.json','flight-ids.mjs','map.mjs','spotting.mjs','airspace.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','history.html','history.css','history.mjs','history-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
+ASSETS = frozenset(('stations.html','stations.css','stations.mjs','stations-core.mjs','health.html','health.css','health.mjs','gain.html','gain.css','gain.mjs','gain-core.mjs','index.html','style.css','app.mjs','core.mjs','aircraft-types.json','flight-ids.json','flight-ids.mjs','map.mjs','navigation.mjs','spotting.mjs','airspace.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','history.html','history.css','history.mjs','history-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
 MAX_BYTES = 32 * 1024 * 1024
 DEFAULT_PORT = 8089
 mimetypes.add_type('text/javascript', '.mjs')
@@ -67,7 +68,7 @@ def read_snapshots(explicit, database=None):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.16.0'
+    server_version = 'SkyScope1090/0.17.0'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)
@@ -140,6 +141,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.error_json(422, 'Invalid terrain JSON or unsupported contour')
             except OSError:
                 return self.error_json(503, 'Terrain file cannot be read')
+        if path == '/api/airports':
+            try:
+                box = aerodromes.bounds(url.query)
+            except ValueError:
+                return self.error_json(400, 'Invalid map bounds')
+            try:
+                result = aerodromes.nearby(getattr(self.server, 'intelligence_db', None), box)
+                return self.respond(200, json.dumps(result,allow_nan=False).encode())
+            except (OSError, sqlite3.Error, ValueError):
+                return self.error_json(503, 'Airport database unavailable')
         if path == '/api/aircraft':
             # Keep /data/aircraft.json byte-for-byte identical to the decoder.
             try:
@@ -359,6 +370,7 @@ def main():
             p.error('--update-intelligence requires --intelligence-db')
         start_updates(server.intelligence_db)
         start_mictronics_updates(server.intelligence_db)
+        aerodromes.start_updates(server.intelligence_db)
     # systemd sends SIGTERM on restart. Stop through the same cleanup path
     # as Ctrl-C, including a termination request during recorder startup.
     stopping = serving = False
@@ -405,7 +417,8 @@ def main():
             print(f'SkyScope: flight history unavailable ({type(exc).__name__}); live dashboard remains available.', flush=True)
     server.storage = StorageMonitor(args.storage_profile, server.analytics, server.flight_history,
                                     server.intelligence_db,
-                                    cache_path(server.intelligence_db) if server.intelligence_db else None)
+                                    cache_path(server.intelligence_db) if server.intelligence_db else None,
+                                    aerodromes.cache_path(server.intelligence_db) if server.intelligence_db else None)
     server.health = None
     if not args.no_health:
         try:

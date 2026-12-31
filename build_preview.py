@@ -17,7 +17,7 @@ css = (web/'style.css').read_text() + (web/'weather.css').read_text()
 html = html.replace('<link rel="stylesheet" href="weather.css">','')
 modules = ['const aircraftFamilies = '+(web/'aircraft-types.json').read_text()+';']
 modules.append('const flightIDs = '+(web/'flight-ids.json').read_text()+';')
-for name in ('core','flight-ids','vector','aircraft','intelligence','weather','airspace','spotting','map','demo','terrain','app'):
+for name in ('core','flight-ids','vector','aircraft','intelligence','weather','airspace','spotting','navigation','map','demo','terrain','app'):
     source=(web/(name+'.mjs')).read_text()
     source=re.sub(r'^import .*?;\n', '', source, flags=re.M)
     source=re.sub(r'^export ', '', source, flags=re.M)

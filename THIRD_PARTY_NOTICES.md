@@ -151,7 +151,9 @@ catalogue, analytics provider or additional runtime library is used.
   is retained as a caution only. No flight records or imagery from these sites are imported.
 - [OurAirports](https://ourairports.com/data/) releases its airport data to the
   public domain. The optional airports.csv supplement fills missing names,
-  locations, IATA codes and coordinates using an exact ICAO match. No warranties
+  locations, IATA codes and coordinates using an exact ICAO match. The local
+  airport layer imports airports.csv and runways.csv from the same source.
+  Its dashed extensions are calculated from runway endpoints. No warranties
   of accuracy or suitability are provided. The synthetic demo uses rounded public
   airport coordinates and invented aircraft identities.
 - [readsb](https://github.com/wiedehopf/readsb)

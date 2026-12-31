@@ -236,3 +236,12 @@ body.kiosk .map{height:100%;min-height:0}
 #photoBox small{display:block;margin-top:4px;color:var(--muted)}
 #photoResult:not(:empty){margin-top:8px}
 #photoBox img{display:block;width:100%;max-height:205px;object-fit:contain;border-radius:6px}
+
+.map-options{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:6px 12px;border-top:1px solid var(--border);font-size:.87rem;line-height:1.45}
+.map-options label{display:flex;align-items:center;gap:5px}
+.map-options input{accent-color:var(--accent)}
+.map-options small{color:var(--muted);overflow-wrap:anywhere}
+#measureBar{justify-content:space-between;color:var(--accent);font-variant-numeric:tabular-nums}
+#measureBar output{flex:1}
+#measureBar button{padding:5px 12px}
+#mapCanvas.measuring{cursor:crosshair}

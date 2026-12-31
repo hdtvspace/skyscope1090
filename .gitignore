@@ -19,6 +19,8 @@ upintheair.json
 .standing-*/
 standing-data*.zip
 airports.csv
+runways.csv
+.airports-*/
 *.sqb
 weather.env
 *.env

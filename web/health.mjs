@@ -70,7 +70,7 @@ function renderStorage(){
   $('storagePanel').hidden=!s;
   if(!s)return;
   const names={performance:'Performance',balanced:'Balanced',saver:'SD Card Saver'};
-  const labels={analytics:'Analytics',history:'Flight history',aircraft:'VRS',mictronics:'Mictronics'};
+  const labels={analytics:'Analytics',history:'Flight history',aircraft:'VRS',mictronics:'Mictronics',airports:'Airports and runways'};
   txt('profileName',names[s.profile]||'—');
   const metrics=$('writeMetrics');
   metrics.replaceChildren();

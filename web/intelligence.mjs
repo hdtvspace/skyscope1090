@@ -32,7 +32,7 @@ export class SelectionLookup {
   }
 }
 
-function courseTo(a,b){
+export function courseTo(a,b){
   const delta=rad(b.lon-a.lon), p=rad(a.lat), q=rad(b.lat);
   return Math.atan2(Math.sin(delta)*Math.cos(q),
     Math.cos(p)*Math.sin(q)-Math.sin(p)*Math.cos(q)*Math.cos(delta))*180/Math.PI;

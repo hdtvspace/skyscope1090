@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0 — Airports, runways and distance measurement
+
+- Display local airport labels, runway ends and optional extended centerlines on the Airspace map. Select an airport code to zoom in.
+- Measure great-circle distances and initial true bearings between two points in aviation or metric units.
+- Refresh the separate OurAirports cache weekly when reference updates are enabled. Support offline imports and a marker-only VRS fallback.
+
 ## 0.16.0 — Rare Aircraft, first sightings and optional photos
 
 - Find first sightings and locally rare aircraft types in retained Flight History. Open matching sessions from History or the live aircraft card.

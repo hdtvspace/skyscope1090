@@ -190,6 +190,7 @@ export class RadarMap {
     if(!items.length)return;
     const ctx=this.ctx,grid=this.opts.smartLabels===false?null:new LabelGrid(this.w,this.h);
     if(grid){
+      for(const {x,y,w} of this.tools?.hits||[])grid.reserve(x-7,y-11,w+2,22);
       for(const {x,y,r} of items)grid.reserve(x-r,y-r,2*r,2*r);
       if(this.station){
         const [x,y]=this.screen(this.station.lat,this.station.lon);
@@ -218,12 +219,13 @@ export class RadarMap {
   bind(){let drag=null;const c=this.canvas;
     c.addEventListener('pointerdown',e=>{if(e.button!==0)return;c.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false}});
     c.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>4)drag.moved=true;if(drag.moved)this.shift(-dx,-dy)});
-    c.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;if(!drag.moved){let r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let hits=this.targets.map(t=>({...t,d:Math.hypot(t.x-x,t.y-y)})).filter(t=>t.d<=t.radius).sort((a,b)=>a.d-b.d);if(hits[0])this.select(hits[0].hex);
-      else {
+    c.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;if(!drag.moved){let r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(this.tools?.click(x,y)){drag=null;return}
+      let hits=this.targets.map(t=>({...t,d:Math.hypot(t.x-x,t.y-y)})).filter(t=>t.d<=t.radius).sort((a,b)=>a.d-b.d);if(hits[0])this.select(hits[0].hex);
+      else if(!this.tools?.selectField(x,y)){
         const airport=this.wxTargets?.find(p=>Math.abs(p.x-x)<=24&&Math.abs(p.y-y)<=12);
         if(airport)this.onAirport?.(airport.id);
       }}drag=null});c.addEventListener('pointercancel',()=>drag=null);
-    c.addEventListener('dblclick',e=>{let r=c.getBoundingClientRect();this.zoomAt(1,e.clientX-r.left,e.clientY-r.top)});
+    c.addEventListener('dblclick',e=>{if(this.tools?.measuring)return;let r=c.getBoundingClientRect();this.zoomAt(1,e.clientX-r.left,e.clientY-r.top)});
     const scroll=wheelStepper();
     c.addEventListener('wheel',e=>{
       if(e.ctrlKey||e.metaKey)return; // keep browser zoom and pinch gestures
@@ -265,6 +267,7 @@ export class RadarMap {
     if((this.opts.base==='osm'||this.opts.base==='esri'||vectorFailed)&&!baseResult.ready){ctx.fillStyle=muted;ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText(baseResult.waiting?'Loading map tiles…':'Map tiles unavailable · radar grid',w/2,24)}
     this.drawCoverage();
     this.drawTerrain();
+    this.tools?.drawFields(mapBg);
     if(this.station){
       const {lat,lon}=this.station;
       if(this.opts.rings){
@@ -317,6 +320,7 @@ export class RadarMap {
       if(this.opts.labels||this.selected)labels.push({hex:a.hex,caption:a.flight||a.hex,x,y,r:selected?radius:size/2,selected});
     }
     this.drawLabels(labels,text,accent,mapBg);
+    this.tools?.drawMeasure(mapBg,accent);
     let kmPerPixel=Math.cos(rad(this.center[0]))*40075.016/(256*2**this.zoom);let unitPerPixel=converted(kmPerPixel,'dist',this.opts.metric);let target=unitPerPixel*110,m=10**Math.floor(Math.log10(target));let val=[1,2,5,10].map(v=>v*m).filter(v=>v<=target).at(-1)||m;let s=document.querySelector('#scale');s.replaceChildren();let bar=document.createElement('span');bar.style.width=`${Math.round(val/unitPerPixel)}px`;s.append(bar,`${Number(val.toPrecision(3))} ${this.opts.metric?'km':'NM'}`);
   }
 }
