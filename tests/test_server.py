@@ -22,6 +22,9 @@ class ServerTests(unittest.TestCase):
         with urlopen(self.base+'/') as r: self.assertIn(b'SkyScope',r.read())
         with urlopen(self.base+'/app.mjs') as r: self.assertIn('javascript',r.headers['Content-Type'])
         with urlopen(self.base+'/vector.mjs') as r: self.assertIn('javascript',r.headers['Content-Type'])
+        with urlopen(self.base+'/airspace.mjs') as r:
+            self.assertIn('javascript',r.headers['Content-Type'])
+            self.assertIn(b'class SessionTracks',r.read())
         with urlopen(self.base+'/aircraft.mjs') as r:
             self.assertIn('javascript',r.headers['Content-Type'])
             self.assertIn(b'function drawSymbol',r.read())

@@ -10,7 +10,7 @@
 <div class="metric"><label>SDR gain</label><div class="metric-value" id="gain">—</div><small id="gainSubtitle">stats.json</small></div>
 <div class="metric strong"><label>Messages &gt; −3 dBFS</label><div class="metric-value" id="strongPercent">—</div><small id="strongDetails">Local SDR · last 1 min</small></div>
 </section>
-<main class="workspace" id="workspace"><section class="map-panel" aria-label="Live traffic map"><div class="panelhead"><div><h2>Airspace</h2><small id="mapSubtitle">Live receiver coverage</small></div><div class="maptools"><select id="base" aria-label="Base map"><option value="openfree">OpenFreeMap · Vector</option><option value="openmaptiles">OpenMapTiles · Custom</option><option value="osm">OpenStreetMap · Raster</option><option value="esri">Esri satellite</option><option value="grid">Radar grid (offline)</option></select><button id="aip" aria-pressed="false" title="Toggle OpenAIP">OpenAIP</button><select id="rain" aria-label="Precipitation overlay"><option value="off">Radar off</option><option value="rain">RainViewer</option><option value="dwd">DWD radar</option></select><button id="toggleTraffic" aria-pressed="false" title="Hide aircraft list">Hide list</button></div></div>
+<main class="workspace" id="workspace"><section class="map-panel" aria-label="Live traffic map"><div class="panelhead"><div><h2>Airspace</h2><small id="mapSubtitle">Live receiver coverage</small></div><div class="maptools"><select id="base" aria-label="Base map"><option value="openfree">OpenFreeMap · Vector</option><option value="openmaptiles">OpenMapTiles · Custom</option><option value="osm">OpenStreetMap · Raster</option><option value="esri">Esri satellite</option><option value="grid">Radar grid (offline)</option></select><button id="aip" aria-pressed="false" title="Toggle OpenAIP">OpenAIP</button><select id="rain" aria-label="Precipitation overlay"><option value="off">Radar off</option><option value="rain">RainViewer</option><option value="dwd">DWD radar</option></select><button type="button" id="openViews" aria-haspopup="dialog" aria-controls="bookmarks" title="Save or open a map view"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3h10v14l-5-3-5 3z"/></svg>Bookmarks</button><button id="toggleTraffic" aria-pressed="false" title="Hide aircraft list">Hide list</button></div></div>
 <div class="wx-strip">
   <button id="wxOpen" aria-haspopup="dialog" aria-controls="wxDialog">
     <strong>Weather ↗</strong><span id="wxSite"></span><span id="wxNumbers"></span>
@@ -65,6 +65,7 @@
     <button id="collapseCard" type="button" aria-controls="flightBody" aria-expanded="true" aria-label="Collapse aircraft details">−</button>
     <button id="closeCard" type="button" aria-label="Clear aircraft selection">✕</button>
   </div>
+  <button type="button" id="follow" aria-pressed="false" hidden>Follow aircraft</button>
   <div id="flightBody">
     <div class="flight-identity">
       <strong id="selectedModel"></strong>
@@ -87,6 +88,19 @@
     </div>
   </div>
 </aside><div class="legend"><label class="legend-mode"><span>Color by</span><select id="colorMode" aria-label="Aircraft marker colors"><option value="source">Source</option><option value="altitude">Altitude</option></select></label><div id="legendItems" class="legend-items"></div><div class="terrain-control"><select id="terrainRange" aria-label="Theoretical terrain range" disabled><option>Terrain · Loading…</option></select><button id="terrainFit" type="button" title="Fit terrain outlines" hidden>Fit terrain</button></div><div id="terrainInfo" class="terrain-info" hidden></div></div><div class="attribution" id="attribution"></div><div class="scale" id="scale"></div></div>
+<dialog id="bookmarks" aria-labelledby="viewTitle">
+  <div class="settings-head"><div><h2 id="viewTitle">Map bookmarks</h2><p id="viewHint"></p></div>
+    <button type="button" id="closeViews" aria-label="Close map bookmarks">✕</button>
+  </div>
+  <form id="viewForm">
+    <label for="viewName">Current map center and zoom</label>
+    <div><input id="viewName" required maxlength="40" placeholder="Name this view" autocomplete="off">
+      <button class="primary" type="submit" id="saveView">Save view</button></div>
+    <small>Reuse a name to update a view. Demo and live bookmarks are separate.</small>
+    <span id="viewStatus" role="status"></span>
+  </form>
+  <ul id="viewList"></ul>
+</dialog>
 <div class="receiver-row"><span><i class="mini-dot"></i> <b id="rxVersion">Receiver</b></span><span>Mean RSSI <b id="signal">—</b></span><span>Noise <b id="noise">—</b></span><span>Peak <b id="peak">—</b></span><span>Local msg/s <b id="localRate">—</b></span><label>Stats <select id="period" aria-label="Statistics period"><option value="last1min">1 min</option><option value="last5min">5 min</option><option value="last15min">15 min</option><option value="total">Since start</option></select></label></div></section>
 <section class="traffic-panel" id="trafficPanel" aria-label="Traffic list"><div class="panelhead traffic-heading"><div><h2>Targets <span id="rowCount" class="count">0</span></h2><small id="tableSubtitle">All received transponders</small></div><div class="traffic-actions"><button id="openIDs" aria-haspopup="dialog" aria-controls="flightIDs">Flight IDs</button><button id="export" title="Export filtered targets as CSV">↓ CSV</button></div></div><div class="filters"><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Callsign, ICAO, type, reg…" aria-label="Search targets"></label><select id="filter" aria-label="Filter by target or source"><option value="all">All targets</option><option value="aircraft">Aircraft only</option><option value="vehicles">Ground Vehicles</option><option>ADS-B</option><option>MLAT</option><option>Mode-S</option><option value="other">Other</option></select><label class="check"><input type="checkbox" id="positionOnly"> With position</label></div>
 <details class="advanced-filters"><summary>Type, altitude &amp; range filters <span id="filterActive"></span></summary>
@@ -95,7 +109,7 @@
 <label>Max altitude (<span class="altUnit">ft</span>)<input id="maxAlt" type="number" step="any" placeholder="Any"></label>
 <label>Max range (<span id="rangeUnit">NM</span>)<input id="maxDist" type="number" min="0" step="any" placeholder="Any"></label>
 <button id="clearFilters" type="button">Reset advanced filters</button></div></details><div class="table-scroll"><table><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty">Waiting for aircraft.json…</div></div><div class="table-footer"><span id="foot">Waiting for receiver data</span><button class="quiet" id="clear">Clear selection</button></div></section></main>
-<footer class="bottom"><span>SkyScope 1090 <b>v0.13.0</b> · <a href="LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Data &amp; licenses</a></span><span id="clock">—</span><span>For reception monitoring · Not for navigation</span></footer>
+<footer class="bottom"><span>SkyScope 1090 <b>v0.14.0</b> · <a href="LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Data &amp; licenses</a></span><span id="clock">—</span><span>For reception monitoring · Not for navigation</span></footer>
 <dialog id="flightIDs" aria-labelledby="idTitle" aria-describedby="idDisclaimer">
   <div class="settings-head">
     <div><h2 id="idTitle">Flight ID guide</h2><p>Local reference · <span id="idCount" role="status"></span></p></div>
@@ -114,7 +128,13 @@
 <div id="symbolPreview" class="symbol-preview" role="group" aria-label="Aircraft size and source color preview"></div>
 <label>Wheel &amp; trackpad zoom <output id="wheelLabel" for="wheelSpeed"></output><input id="wheelSpeed" type="range" min="25" max="200" value="100" step="5" aria-describedby="wheelHint"></label>
 <small id="wheelHint">Lower for finer control. Default 100%. Applies to Airspace, Analytics and Replay.</small>
-<label>Font size <output id="fontLabel"></output><input id="fontSize" type="range" min="11" max="18" step="1"></label><div class="colors"><label>ADS-B<input type="color" id="adsbColor"></label><label>MLAT<input type="color" id="mlatColor"></label><label>Other<input type="color" id="otherColor"></label><label>Accent<input type="color" id="accentColor"></label></div><label class="check"><input type="checkbox" id="adsbAuto"> Automatic contrast for ADS-B (light/dark)</label><label class="check"><input type="checkbox" id="mlatAuto"> Automatic contrast for MLAT (light/dark)</label><label class="check"><input type="checkbox" id="labels"> Aircraft callsigns on map</label><label class="check"><input type="checkbox" id="rings"> Receiver range rings</label><label class="check"><input type="checkbox" id="trail"> Selected aircraft trail (session)</label><label class="check"><input type="checkbox" id="routeLine"> Dashed line to probable destination</label></fieldset><fieldset><legend>Receiver</legend><label>Station name<input id="customName" maxlength="60" placeholder="Local receiver"></label><div class="pair"><label>Latitude<input id="latitude" type="number" step="any" min="-90" max="90" placeholder="Automatic"></label><label>Longitude<input id="longitude" type="number" step="any" min="-180" max="180" placeholder="Automatic"></label></div><small>Both coordinates optional; default from receiver.json.</small><label>Polling interval (seconds)<input id="pollInterval" type="number" min="1" max="15" step="1"></label></fieldset><fieldset id="profileSetup"><legend>Receiver storage</legend>
+<label>Font size <output id="fontLabel"></output><input id="fontSize" type="range" min="11" max="18" step="1"></label><div class="colors"><label>ADS-B<input type="color" id="adsbColor"></label><label>MLAT<input type="color" id="mlatColor"></label><label>Other<input type="color" id="otherColor"></label><label>Accent<input type="color" id="accentColor"></label></div><label class="check"><input type="checkbox" id="adsbAuto"> Automatic contrast for ADS-B (light/dark)</label><label class="check"><input type="checkbox" id="mlatAuto"> Automatic contrast for MLAT (light/dark)</label><label class="check"><input type="checkbox" id="labels"> Aircraft callsigns on map</label><label class="check"><input type="checkbox" id="rings"> Receiver range rings</label><label class="check"><input type="checkbox" id="smartLabels"> Smart labels · reduce overlapping callsigns</label>
+<div class="track-options">
+  <label>Live trails<select id="trailMode"><option value="off">Off</option><option value="selected">Selected aircraft</option><option value="all">All visible aircraft</option></select></label>
+  <label>Trail duration<select id="trailMinutes"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></label>
+</div>
+<small>Uses recent positions from this browser session. Filters apply to trails.</small>
+<label class="check"><input type="checkbox" id="routeLine"> Dashed line to probable destination</label></fieldset><fieldset><legend>Receiver</legend><label>Station name<input id="customName" maxlength="60" placeholder="Local receiver"></label><div class="pair"><label>Latitude<input id="latitude" type="number" step="any" min="-90" max="90" placeholder="Automatic"></label><label>Longitude<input id="longitude" type="number" step="any" min="-180" max="180" placeholder="Automatic"></label></div><small>Both coordinates optional; default from receiver.json.</small><label>Polling interval (seconds)<input id="pollInterval" type="number" min="1" max="15" step="1"></label></fieldset><fieldset id="profileSetup"><legend>Receiver storage</legend>
 <small id="profileStatus" role="status"></small>
 <label>Write profile<select id="storageProfile">
 <option value="performance">Performance · each sample</option>

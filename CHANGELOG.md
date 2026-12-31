@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0 — Airspace map controls
+
+- Reduce overlapping callsigns with optional smart labels. Give the selected aircraft priority.
+- Follow the selected aircraft while zooming. Manual panning, losing a fresh position or filtering out the aircraft ends follow mode.
+- Show live trails for one aircraft or all visible aircraft over 1–30 minutes. Keep recent fixes in browser memory and leave reception gaps visible.
+- Save named map views in the browser, with separate lists for live and demo use. No new receiver writes or database changes.
+
 ## 0.13.0 — Storage profiles and write monitoring
 
 - Keep sampling intervals unchanged and group Analytics, coverage and Flight History writes. Balanced is the new default, with a 60-second target. Performance saves every sample. SD Card Saver targets 120 seconds.

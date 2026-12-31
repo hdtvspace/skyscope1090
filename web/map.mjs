@@ -1,3 +1,4 @@
+import {LabelGrid} from './airspace.mjs';
 import {drawWeather} from './weather.mjs';
 import {project,unproject,clamp,wrap,rad,destination,converted,markerProfile,iconScale,markerHeading,markerColors,markerFill} from './core.mjs';
 import {VectorBasemap,vectorBase} from './vector.mjs';
@@ -141,9 +142,75 @@ export class RadarMap {
     }
     ctx.restore();
   }
-  setData(planes,station,selected,trail){this.planes=planes;this.station=station;this.selected=selected;this.trail=trail;this.request()}
-  setView(lat,lon,z=this.zoom){this.center=[clamp(lat,-85.05,85.05),wrap(lon+180,360)-180];this.zoom=clamp(z,2,17);this.request()}
-  shift(dx,dy){const [x,y]=project(...this.center,this.zoom);this.center=unproject(x+dx,y+dy,this.zoom);this.request()}
+  setData(planes,station,selected,trail,liveTracks=[]){
+    this.planes=planes;this.station=station;this.selected=selected;
+    this.trail=trail;this.liveTracks=liveTracks;this.request();
+  }
+  setView(lat,lon,z=this.zoom){
+    this.onNavigate?.();
+    this.center=[clamp(lat,-85.05,85.05),wrap(lon+180,360)-180];this.zoom=clamp(z,2,17);this.request();
+  }
+  shift(dx,dy){
+    this.onNavigate?.();
+    const [x,y]=project(...this.center,this.zoom);
+    this.center=unproject(x+dx,y+dy,this.zoom);this.request();
+  }
+  centerFollow(w,h){
+    const a=this.tracked;
+    if(!a)return;
+    const card=this.root.querySelector('#selectedCard');
+    let dx=0,dy=0;
+    if(card&&!card.hidden){
+      // Center in the area beside the desktop card or above the mobile sheet.
+      const right=card.offsetLeft+card.offsetWidth;
+      if(card.offsetTop>h*.25)dy=(h-card.offsetTop)/2;
+      else dx=-right/2;
+    }
+    const [x,y]=project(a.lat,a.lon,this.zoom);
+    this.center=unproject(x+dx,y+dy,this.zoom);
+  }
+  drawTrack(points,color,selected){
+    if(points.length<2)return;
+    const ctx=this.ctx,world=256*2**this.zoom,halfWorld=world/2;
+    const [cx,cy]=project(...this.center,this.zoom);
+    ctx.save();ctx.beginPath();
+    let lastX,lastTime;
+    for(const p of points){
+      const [px,py]=project(p.lat,p.lon,this.zoom);
+      const x=this.w/2+wrap(px-cx+halfWorld,world)-halfWorld,y=this.h/2+py-cy;
+      if(lastX===undefined||p.time-lastTime>90||Math.abs(x-lastX)>halfWorld)ctx.moveTo(x,y);
+      else ctx.lineTo(x,y);
+      lastX=x;lastTime=p.time;
+    }
+    ctx.lineWidth=selected?2:1.35;
+    ctx.globalAlpha=selected?1:.56;
+    ctx.strokeStyle=color;ctx.stroke();ctx.restore();
+  }
+  drawLabels(items,text,accent,bg){
+    if(!items.length)return;
+    const ctx=this.ctx,grid=this.opts.smartLabels===false?null:new LabelGrid(this.w,this.h);
+    if(grid){
+      for(const {x,y,r} of items)grid.reserve(x-r,y-r,2*r,2*r);
+      if(this.station){
+        const [x,y]=this.screen(this.station.lat,this.station.lon);
+        grid.reserve(x-14,y-14,28,28);
+      }
+      for(const el of this.root.querySelectorAll?.('.map-controls,.map-corner,.legend,#selectedCard,.scale,.attribution')||[]){
+        if(el.offsetWidth&&el.offsetHeight)grid.reserve(el.offsetLeft,el.offsetTop,el.offsetWidth,el.offsetHeight);
+      }
+      // The table can re-sort on each tick. Keep layout priority independent.
+      items.sort((a,b)=>Number(b.selected)-Number(a.selected)||a.hex.localeCompare(b.hex));
+    }
+    ctx.textAlign='left';ctx.strokeStyle=bg;ctx.lineWidth=3.5;
+    for(const {x,y,r,caption,selected} of items){
+      if(!selected&&(!this.opts.labels||x<0||x>this.w||y<0||y>this.h))continue;
+      ctx.font=(selected?'bold ':'')+'11px system-ui';
+      const position=grid?grid.place(x,y,r,ctx.measureText(caption).width,selected):[x+r+4,y-r+3];
+      if(!position)continue;
+      ctx.strokeText(caption,...position);
+      ctx.fillStyle=selected?accent:text;ctx.fillText(caption,...position);
+    }
+  }
   zoomAt(d,x=this.root.clientWidth/2,y=this.root.clientHeight/2){const z=clamp(this.zoom+d,2,17);if(z===this.zoom)return;const [cx,cy]=project(...this.center,this.zoom);let f=2**(z-this.zoom),dx=x-this.root.clientWidth/2,dy=y-this.root.clientHeight/2;this.center=unproject((cx+dx)*f-dx,(cy+dy)*f-dy,z);this.zoom=z;this.request()}
   home(){if(this.station)this.setView(this.station.lat,this.station.lon,7);else this.fit()}
   fit(){let pts=this.planes.filter(p=>p.position).map(p=>[p.lat,p.lon]);if(this.station)pts.push([this.station.lat,this.station.lon]);if(!pts.length)return;if(pts.length===1){this.setView(...pts[0],8);return}const origin=pts[0][1];const ps=pts.map(([lat,lon])=>project(lat,origin+wrap(lon-origin+180,360)-180,0));const xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]);let west=Math.min(...xs),east=Math.max(...xs),north=Math.min(...ys),south=Math.max(...ys);let w=Math.max(this.root.clientWidth-110,100),h=Math.max(this.root.clientHeight-120,100);let z=Math.floor(Math.log2(Math.min(w/Math.max(.0001,east-west),h/Math.max(.0001,south-north))));this.setView(...unproject((west+east)/2,(north+south)/2,0),Math.min(z,12))}
@@ -180,7 +247,7 @@ export class RadarMap {
     }ctx.restore();return {ready,errors,waiting};}
   screen(lat,lon){const [cx,cy]=project(...this.center,this.zoom),[x,y]=project(lat,lon,this.zoom),n=256*2**this.zoom;return [this.w/2+wrap(x-cx+n/2,n)-n/2,this.h/2+y-cy]}
   line(points,color,width=1,dash=[]){const ctx=this.ctx;ctx.beginPath();let prev=null;for(const p of points){const xy=this.screen(...p);if(!prev||Math.abs(xy[0]-prev[0])>this.w*1.5)ctx.moveTo(...xy);else ctx.lineTo(...xy);prev=xy}ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([])}
-  draw(){const c=this.canvas,ctx=this.ctx,w=this.root.clientWidth,h=this.root.clientHeight;if(!w||!h)return;this.w=w;this.h=h;const dpr=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}ctx.setTransform(dpr,0,0,dpr,0,0);const css=getComputedStyle(document.documentElement);const get=k=>css.getPropertyValue(k).trim();const text=get('--text'),muted=get('--muted'),accent=get('--accent');let mapBg=get('--mapbg');const camera=this.vector?.sync(this.center,this.zoom,w,h);
+  draw(){const c=this.canvas,ctx=this.ctx,w=this.root.clientWidth,h=this.root.clientHeight;if(!w||!h)return;this.w=w;this.h=h;const dpr=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}ctx.setTransform(dpr,0,0,dpr,0,0);const css=getComputedStyle(document.documentElement);const get=k=>css.getPropertyValue(k).trim();const text=get('--text'),muted=get('--muted'),accent=get('--accent');let mapBg=get('--mapbg');this.centerFollow(w,h);const camera=this.vector?.sync(this.center,this.zoom,w,h);
     if(camera){this.center=camera.center;this.zoom=camera.zoom}
     const vectorReady=!!camera, vectorRequested=vectorBase(this.opts.base), vectorFailed=vectorRequested&&this.vector?.state==='failed';
     ctx.clearRect?.(0,0,w,h);
@@ -220,10 +287,16 @@ export class RadarMap {
     }
     if(this.weather)drawWeather(this,text,mapBg);
     if(this.leg?.points)this.drawLeg(mapBg,get('--route-ink'));
-    if(this.opts.trail&&Array.isArray(this.trail)&&this.trail.length>1){let segment=[];for(const p of this.trail){if(segment.length&&p.time-segment.at(-1).time>90){this.line(segment.map(q=>[q.lat,q.lon]),accent,2);segment=[]}segment.push(p)}this.line(segment.map(q=>[q.lat,q.lon]),accent,2)}
+    const fills=markerColors(get),labels=[];
+    // Replay supplies its own time-sliced trail. Live mode supplies only
+    // tracks still visible under the current filters.
+    if(this.opts.trail&&Array.isArray(this.trail))this.drawTrack(this.trail,accent,true);
+    for(const {plane,points} of this.liveTracks||[]){
+      const selected=plane.hex===this.selected;
+      this.drawTrack(points,selected?accent:markerFill(plane,this.opts,fills),selected);
+    }
     this.targets=[];
     const aircraft=this.planes.filter(a=>a.position).sort((a,b)=>Number(a.hex===this.selected)-Number(b.hex===this.selected));
-    const fills=markerColors(get);
     for(const a of aircraft){
       const [x,y]=this.screen(a.lat,a.lon);
       const profile=markerProfile(a), size=profile.size*iconScale(this.opts.iconSize), radius=size/2+5;
@@ -241,13 +314,9 @@ export class RadarMap {
       ctx.globalAlpha=(a.seen_pos??0)>20?.5:1;
       drawSymbol(ctx,profile,size,fill,heading);
       ctx.restore();
-      if(selected||this.opts.labels){
-        const labelX=x+size/2+4, labelY=y-size/2+3;
-        ctx.textAlign='left';ctx.font=`${selected?'bold ':''}11px system-ui`;
-        ctx.strokeStyle=mapBg;ctx.lineWidth=3.5;const t=a.flight||a.hex;
-        ctx.strokeText(t,labelX,labelY);ctx.fillStyle=selected?accent:text;ctx.fillText(t,labelX,labelY);
-      }
+      if(this.opts.labels||this.selected)labels.push({hex:a.hex,caption:a.flight||a.hex,x,y,r:selected?radius:size/2,selected});
     }
+    this.drawLabels(labels,text,accent,mapBg);
     let kmPerPixel=Math.cos(rad(this.center[0]))*40075.016/(256*2**this.zoom);let unitPerPixel=converted(kmPerPixel,'dist',this.opts.metric);let target=unitPerPixel*110,m=10**Math.floor(Math.log10(target));let val=[1,2,5,10].map(v=>v*m).filter(v=>v<=target).at(-1)||m;let s=document.querySelector('#scale');s.replaceChildren();let bar=document.createElement('span');bar.style.width=`${Math.round(val/unitPerPixel)}px`;s.append(bar,`${Number(val.toPrecision(3))} ${this.opts.metric?'km':'NM'}`);
   }
 }

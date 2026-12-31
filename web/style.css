@@ -205,3 +205,27 @@ body.kiosk .map{height:100%;min-height:0}
 #profileSetup,#storageAction{min-width:0}
 #storageAction:not([hidden]){display:grid;gap:8px;justify-items:start}
 #storageCommand{overflow-wrap:anywhere;white-space:pre-wrap;background:var(--bg);color:var(--text);padding:9px;border-radius:6px;max-width:100%;user-select:all}
+
+/* Live map navigation and session tracks */
+#openViews{display:inline-flex;align-items:center;gap:4px}
+@media(min-width:721px){
+  #selectedCard:has(#follow[aria-pressed=true]){max-width:calc(100% - 190px)}
+}
+#follow{display:block;width:calc(100% - 24px);margin:9px 12px 0;padding:7px;line-height:1.35;font-size:.88rem;color:var(--accent);white-space:normal}
+#follow[aria-pressed=true]{color:var(--bg);background:var(--accent);border-color:var(--accent)}
+#follow:disabled{color:var(--muted)}
+#selectedCard:has(#flightBody[hidden]) #follow{margin-bottom:9px}
+.track-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.track-options select{width:100%;min-width:0}
+#bookmarks[open]{display:flex;flex-direction:column;max-height:85dvh}
+#bookmarks .settings-head{padding:14px 16px}
+#viewForm{padding:14px 16px;gap:8px;flex-shrink:0}
+#viewForm>div{display:flex;gap:8px}
+#viewName{min-width:0;flex:1;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:9px}
+#viewStatus{color:var(--accent)}
+#viewStatus:empty{display:none}
+#viewList{overflow:auto;overscroll-behavior:contain;list-style:none;padding:0 16px 12px;min-height:0}
+#viewList li{border-top:1px solid var(--border);padding:10px 0;display:flex;align-items:center;gap:8px;color:var(--muted)}
+.open-view{flex:1;min-width:0;text-align:left;background:transparent;border-color:transparent;overflow-wrap:anywhere;white-space:normal}
+.open-view small{display:block;margin-top:3px;color:var(--muted);font-weight:400}
+@media(max-width:480px){.track-options{grid-template-columns:minmax(0,1fr)}}

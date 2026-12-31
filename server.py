@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 DECODERS = (Path('/run/readsb'), Path('/run/dump1090-fa'))
 JSON_NAMES = frozenset(('aircraft.json', 'stats.json', 'receiver.json'))
-ASSETS = frozenset(('stations.html','stations.css','stations.mjs','stations-core.mjs','health.html','health.css','health.mjs','gain.html','gain.css','gain.mjs','gain-core.mjs','index.html','style.css','app.mjs','core.mjs','aircraft-types.json','flight-ids.json','flight-ids.mjs','map.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','history.html','history.css','history.mjs','history-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
+ASSETS = frozenset(('stations.html','stations.css','stations.mjs','stations-core.mjs','health.html','health.css','health.mjs','gain.html','gain.css','gain.mjs','gain-core.mjs','index.html','style.css','app.mjs','core.mjs','aircraft-types.json','flight-ids.json','flight-ids.mjs','map.mjs','airspace.mjs','aircraft.mjs','intelligence.mjs','weather.mjs','weather.css','demo.mjs','vector.mjs','analytics.html','analytics.mjs','analytics.css','analytics-core.mjs','terrain.mjs','history.html','history.css','history.mjs','history-core.mjs','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/maplibre-LICENSE.txt'))
 MAX_BYTES = 32 * 1024 * 1024
 DEFAULT_PORT = 8089
 mimetypes.add_type('text/javascript', '.mjs')
@@ -67,7 +67,7 @@ def read_snapshots(explicit, database=None):
     return result
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'SkyScope1090/0.13.0'
+    server_version = 'SkyScope1090/0.14.0'
     def respond(self, code, payload, mime='application/json; charset=utf-8', cache='no-store'):
         self.send_response(code)
         self.send_header('Content-Type', mime)

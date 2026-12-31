@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.13.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.14.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -75,7 +75,7 @@ git pull --ff-only
 sudo bash install.sh --upgrade
 ```
 
-**Storage in 0.13.0** · [Balanced storage](#storage-profiles) is the default. Check Health → Storage & writes after upgrading.
+**Storage since 0.13.0** · [Balanced storage](#storage-profiles) is the default. Check Health → Storage & writes after upgrading.
 
 **Stations in 0.12.0** · Upgrade each receiver. Then [connect the receivers](#multi-station-dashboard) on just the one you want to use as your dashboard.
 
@@ -109,7 +109,7 @@ Open the new port in your browser. The previous installation can be updated even
 - Advanced aircraft filters for ICAO type prefix, minimum/maximum altitude, and maximum receiver distance. The filter values retain their physical meaning across unit switches; results apply to the map, list and CSV. Missing values are excluded only when the corresponding filter is active.
 - Aircraft and helicopters use original, locally drawn vector silhouettes. The map shows differences in wings, nacelles, tailplanes and rotor layouts. Configure the size from 65% to 160% and preview six examples with your preferred ADS-B and MLAT colors in **Setup → Appearance**.
 - Live aircraft overview: callsign, ICAO, source, registration/type when included by decoder, baro/GNSS altitude, ground speed, V/S, track, squawk, range, RSSI, messages and age. Click headers to sort; search, filter sources, optionally restrict to position-bearing airplanes; select a row or map symbol. Both valid positions and aircraft without a position are counted. The recent-aircraft view excludes explicit message ages beyond 60 seconds.
-- ADS-B, MLAT, Mode-S, TIS-B, ADS-R, ADS-C and unknown/other sources; color-coded symbols, receiver-centered range rings and session-only track for selected aircraft. For older decoders with no source metadata, a position alone is not treated as proof of ADS-B. Unknown sources remain visible and filterable. Aircraft with reported position age above 60 seconds are not plotted; no artificial locations.
+- ADS-B, MLAT, Mode-S, TIS-B, ADS-R, ADS-C and unknown/other sources; color-coded symbols, receiver-centered range rings and [live trails for the selected aircraft or all visible aircraft](#airspace-map-controls). For older decoders with no source metadata, a position alone is not treated as proof of ADS-B. Unknown sources remain visible and filterable. Aircraft with reported position age above 60 seconds are not plotted; no artificial locations.
 - Live receiver gain (reported dB value, where available), messages/s and local messages above −3 dBFS, plus mean/peak signal and noise where supplied. 1/5/15 minute and since-start statistics. No gain changes are made.
 - Optional HeyWhatsThat terrain-based line-of-sight contours on both the live radar and Analytics coverage map, using a local `upintheair.json`; choose all contours, a single altitude, or off.
 - Receiver Analytics: background recording of receiver statistics, gain change log, time-series charts, coverage heatmap and 360° range plot by altitude band and position source, with CSV export.
@@ -682,6 +682,15 @@ The silhouette represents an aircraft family. The type code in the aircraft list
 SkyScope imports the original Mictronics database separately from the decoder. [tar1090-db](https://github.com/wiedehopf/tar1090-db) provides a readsb-compatible aircraft database. See [readsb](https://github.com/wiedehopf/readsb) for its database configuration and [JSON field documentation](https://github.com/wiedehopf/readsb/blob/dev/README-json.md). The decoder database is optional and is not installed by SkyScope. SkyScope sends no aircraft identifiers to an aircraft database service. Decoder settings and files are unchanged.
 
 
+## Airspace map controls
+
+- **Follow aircraft** in the selected aircraft card keeps a fresh position in view, beside the card on a desktop or above it on a phone. Zoom stays adjustable. Pan the map, open a bookmark, choose another aircraft or select **Stop following** to leave follow mode. Filtering the target out, losing the live feed or losing a current fix also ends tracking.
+- **Setup → Appearance → Smart labels** tries several positions around each symbol. The selected callsign takes priority. In crowded areas, some other callsigns disappear until there is room. Their symbols and table entries remain selectable. Disable Smart labels for fixed placement.
+- **Live trails** defaults to the selected aircraft and five minutes. Choose **All visible aircraft** or **Off**, with time windows of 1, 5, 10, 15 or 30 minutes. Trails respect filters. The selected trail uses the accent color. Other trails use the marker colors. Gaps over 90 seconds break the line.
+- **Bookmarks** saves the current map center and zoom under a name. Click the name to return. Save the same name again to update it. Each browser origin has separate lists of up to 24 bookmarks for live and demo views. If browser storage is unavailable, new bookmarks last only until reload.
+
+Live tracks use only this tab’s memory. Reloading or switching between live and demo clears them. The recent position buffer holds up to 1,024 aircraft with up to 362 points each. These controls add no receiver database writes and leave Flight History and its retention settings unchanged.
+
 ## Map providers, cost and licensing
 
 The **application code** uses the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for software, aircraft and airport data, terrain, map services and weather terms. Browsers request visible basemap and aviation tiles directly and use normal HTTP caching. External map services receive the browser's IP address and requested map area. Radar is fetched through the Pi on demand with a bounded in-memory cache. Radar providers receive the server address and requested tile area.
@@ -755,6 +764,7 @@ Node 20.10+ is only required for development tests. CI runs automatically on Git
 
 ```text
 web/           HTML, CSS, ES modules, map renderer and demo data
+web/airspace.mjs  browser-only trails, bookmark validation and label placement
 web/aircraft.mjs  original vector silhouettes, Canvas map and SVG selection badge
 web/aircraft-types.json  offline aircraft families, categories and map profiles
 web/intelligence.mjs  selection, local itinerary and direct-distance estimates
@@ -787,6 +797,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.14.0** · [Smart labels, aircraft follow, live trails and map bookmarks](#airspace-map-controls).
 - **Shipped in 0.13.0** · [Storage profiles and write monitoring](#storage-profiles).
 - **Shipped in 0.12.3** · Adjustable wheel and trackpad zoom.
 - **Shipped in 0.12.2** · [Airport vehicles](#airport-vehicles) and [aircraft profiles](#aircraft-families-and-variants).

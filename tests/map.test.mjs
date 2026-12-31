@@ -5,7 +5,7 @@ import {RadarMap,wheelStepper,wheelSpeed} from '../web/map.mjs';
 test('map draws class-specific sizes, source colors and orientation; no fabricated track',()=>{
   const paths=[], rotations=[], scales=[], labels=[], arcs=[], origins=[];
   const ctx={
-    fillStyle:'',strokeStyle:'',
+    fillStyle:'',strokeStyle:'',measureText:t=>({width:t.length*6}),
     setTransform(){},fillRect(){},save(){},restore(){},translate(x,y){origins.push([x,y])},
     beginPath(){},moveTo(){},lineTo(){},stroke(){},strokeText(){},
     fill(path){if(path) paths.push({path,fill:this.fillStyle})},
@@ -41,7 +41,7 @@ test('map draws class-specific sizes, source colors and orientation; no fabricat
     assert.ok(arcs.includes(33*.22)); // heading unavailable: dot
     assert.ok(arcs.includes(39/2+5)); // selected jumbo ring
     assert.ok(map.targets.find(t=>t.hex==='JUMBO').radius>map.targets.find(t=>t.hex==='SMALL').radius);
-    assert.equal(labels.find(l=>l.t==='JUMBO').x,150+39/2+4);
+    assert.equal(labels.find(l=>l.t==='JUMBO').x,150+39/2+5+4); // label clears the selection ring
     assert.equal(map.targets.at(-1).hex,'JUMBO'); // selection rendered on top
     assert.equal(paths[2].fill,'#ffffff'); // light keyline against dark orange
     map.planes=[{hex:'HELI',category:'A7',true_heading:45,source:'MLAT',altitude:4000,position:true,lat:50,lon:50}];
