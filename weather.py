@@ -152,24 +152,29 @@ class Radar:
         self.tiles = OrderedDict()
         self.parallel = threading.BoundedSemaphore(4)
         self.frames = {}
-        self.next_frame = 0
+        self.frame_locks = {s: threading.Lock() for s in wx.FRAME_LIMITS}
+        self.next_frame = {}
+        self.tile_bytes = 0
+        self.tile_locks = [threading.Lock() for _ in range(32)]
         self.image = None
         self.last_image = 0
 
-    def frame(self):
-        with self.frame_lock:
+    def series(self, source):
+        if source not in wx.FRAME_LIMITS:
+            raise ValueError('Unknown product')
+        with self.frame_locks[source]:
             now = int(time.time())
-            if now >= self.next_frame:
-                self.next_frame = now+60
-                stamp, path = wx.rain_frame()
-                if not now-2700 <= stamp <= now+120:
-                    raise ValueError('Outdated rain frame')
-                self.frames = {t:v for t,v in self.frames.items() if now-t<2700}
-                self.frames[stamp] = path
-                self.next_frame = now+INTERVAL
-            if not self.frames or now-max(self.frames)>2700:
-                raise ValueError('No fresh rain frame')
-            return {'time':max(self.frames)}
+            if now >= self.next_frame.get(source, 0):
+                self.next_frame[source] = now+60
+                self.frames[source] = wx.frame_index(source, now)
+                self.next_frame[source] = now+(600 if source == 'satellite' else 300)
+            frames = self.frames.get(source)
+            if not frames or now-max(frames)>wx.FRAME_LIMITS[source][0]:
+                raise ValueError('No fresh weather frames')
+            return {'source':source, 'times':sorted(frames)}
+
+    def frame(self):
+        return {'time':self.series('rain')['times'][-1]}
 
     def native(self,key):
         with self.frame_lock:
@@ -182,26 +187,29 @@ class Radar:
         if not 2 <= z <= 7 or not 0 <= x < (1<<z) or not 0 <= y < (1<<z):
             raise ValueError('Invalid tile')
         now = time.time()
-        if source == 'rain':
-            path = self.frames.get(stamp)
-            if not path or now-stamp>2700:
-                raise ValueError('Invalid frame')
-            url = f'{path}/256/{z}/{x}/{y}/2/1_1.png'
+        frames = self.frames.get(source, {})
+        if stamp in frames and -120 <= now-stamp <= wx.FRAME_LIMITS[source][1]:
+            url = wx.weather_tile(source,stamp,z,x,y,frames[stamp])
         elif source == 'dwd' and int(now//INTERVAL)-1 <= stamp <= int(now//INTERVAL):
+            # Legacy single-image clients use a ten-minute bucket, never epoch seconds.
             url = wx.dwd_tile(z,x,y)
         else:
-            raise ValueError('Unknown tile')
+            raise ValueError('Unknown or expired weather frame')
         key = (source,stamp,z,x,y)
-        with self.parallel:
+        # Concurrent viewers share a fetch. No disk cache or provider-side URLs from clients.
+        with self.tile_locks[hash(key)%len(self.tile_locks)]:
             with self.lock:
                 hit = self.tiles.get(key)
                 if hit:
+                    self.tiles.move_to_end(key)
                     return hit
-            tile = wx.image_data(wx.fetch(url,256*1024))
+            with self.parallel:
+                tile = wx.image_data(wx.fetch(url,256*1024))
             with self.lock:
                 self.tiles[key] = tile
-                if len(self.tiles)>96:
-                    self.tiles.popitem(last=False)
+                self.tile_bytes += len(tile[0])
+                while len(self.tiles)>192 or self.tile_bytes>12*wx.MIB:
+                    self.tile_bytes -= len(self.tiles.popitem(last=False)[1][0])
             return tile
 
 
@@ -213,6 +221,11 @@ def serve(handler, path):
     if not weather:
         return handler.error_json(503,'Weather disabled')
     try:
+        if path.startswith('/api/radar/frames/'):
+            source = path.removeprefix('/api/radar/frames/')
+            if source not in wx.FRAME_LIMITS:
+                return handler.error_json(404,'Unknown weather product')
+            return handler.respond(200,json.dumps(weather.radar.series(source)).encode())
         if path == '/api/radar/frame':
             return handler.respond(200,json.dumps(weather.radar.frame()).encode())
         if path == '/api/radar/canary':
@@ -220,7 +233,7 @@ def serve(handler, path):
                 return handler.error_json(503,'AEMET key required')
             image = weather.radar.native(weather.key)
         else:
-            match = re.fullmatch(r'/api/radar/(rain|dwd)/(\d{1,11})/([2-7])/(\d{1,3})/(\d{1,3})\.png',path)
+            match = re.fullmatch(r'/api/radar/(rain|dwd|satellite|noaa|nexrad)/(\d{1,11})/([2-7])/(\d{1,3})/(\d{1,3})\.png',path)
             if not match:
                 return handler.error_json(404,'Unknown radar resource')
             image = weather.radar.tile(match[1], *map(int,match.groups()[1:]))

@@ -1,3 +1,4 @@
+import {tileInArea} from './timeline.mjs';
 import {drawGeometry} from './layers.mjs';
 import {LabelGrid} from './airspace.mjs';
 import {drawWeather} from './weather.mjs';
@@ -238,15 +239,23 @@ export class RadarMap {
     },{passive:false});
     this.root.addEventListener('keydown',e=>{if(e.target!==this.root)return;let handled=true;switch(e.key){case '+':case '=':this.zoomAt(1);break;case '-':this.zoomAt(-1);break;case 'ArrowLeft':this.shift(-75,0);break;case 'ArrowRight':this.shift(75,0);break;case 'ArrowUp':this.shift(0,-75);break;case 'ArrowDown':this.shift(0,75);break;default:handled=false}if(handled)e.preventDefault()});}
   request(){if(!this.frame)this.frame=requestAnimationFrame(()=>{this.frame=0;this.draw()})}
-  image(url){let item=this.cache.get(url);if(item){item.used=performance.now();return item}let img=new Image();item={img,state:'loading',used:performance.now()};this.cache.set(url,item);img.onload=()=>{item.state='ready';this.request()};img.onerror=()=>{item.state='error';this.request()};img.referrerPolicy='strict-origin-when-cross-origin';img.src=url;
+  image(url){let item=this.cache.get(url);if(item&&(item.state!=='error'||performance.now()-item.failed<60000)){item.used=performance.now();return item}let img=new Image();item={img,state:'loading',used:performance.now()};this.cache.set(url,item);img.onload=()=>{item.state='ready';this.request()};img.onerror=()=>{item.state='error';item.failed=performance.now();this.request()};img.referrerPolicy='strict-origin-when-cross-origin';img.src=url;
     if(this.cache.size>240){const old=[...this.cache.entries()].sort((a,b)=>a[1].used-b[1].used).slice(0,40);old.forEach(([key])=>this.cache.delete(key))}return item}
-  layer(template,opacity=1,maxZoom=17,minZoom=2,filter='none'){
+  layer(template,opacity=1,maxZoom=17,minZoom=2,filter='none',area=null){
     if(!template||this.zoom<minZoom)return {ready:0,errors:0,waiting:0};const ctx=this.ctx,z=Math.min(Math.floor(this.zoom),maxZoom),f=2**(this.zoom-z),size=px*f,n=2**z;
     const [cx,cy]=project(...this.center,this.zoom),x0=cx-this.w/2,y0=cy-this.h/2;let ready=0,errors=0,waiting=0;
     ctx.save();ctx.globalAlpha=opacity;ctx.filter=filter;
     for(let y=Math.max(0,Math.floor(y0/size));y<Math.min(n,Math.ceil((y0+this.h)/size));y++)for(let x=Math.floor(x0/size);x<Math.ceil((x0+this.w)/size);x++){
+      if(!tileInArea(area,z,wrap(x,n),y))continue;
       const url=template.replaceAll('{z}',z).replaceAll('{x}',wrap(x,n)).replaceAll('{y}',y), item=this.image(url);
-      if(item.state==='ready'){ctx.drawImage(item.img,Math.floor(x*size-x0),Math.floor(y*size-y0),Math.ceil(size)+1,Math.ceil(size)+1);ready++}else if(item.state==='error')errors++;else waiting++;
+      if(item.state==='ready'){
+        // Adjacent translucent tiles must share one edge, never two blended strips.
+        if(opacity){
+          const left=Math.round(x*size-x0),top=Math.round(y*size-y0);
+          ctx.drawImage(item.img,left,top,Math.round((x+1)*size-x0)-left,Math.round((y+1)*size-y0)-top);
+        }
+        ready++;
+      }else if(item.state==='error')errors++;else waiting++;
     }ctx.restore();return {ready,errors,waiting};}
   screen(lat,lon){const [cx,cy]=project(...this.center,this.zoom),[x,y]=project(lat,lon,this.zoom),n=256*2**this.zoom;return [this.w/2+wrap(x-cx+n/2,n)-n/2,this.h/2+y-cy]}
   line(points,color,width=1,dash=[]){const ctx=this.ctx;ctx.beginPath();let prev=null;for(const p of points){const xy=this.screen(...p);if(!prev||Math.abs(xy[0]-prev[0])>this.w*1.5)ctx.moveTo(...xy);else ctx.lineTo(...xy);prev=xy}ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([])}
@@ -259,12 +268,10 @@ export class RadarMap {
     // Geographic grid provides an honest offline fallback, not invented land contours.
     if(!vectorReady){let step=this.zoom<=3?20:this.zoom<=5?10:this.zoom<=7?2:this.zoom<=9?1:this.zoom<=11?.25:this.zoom<=13?.05:.01;ctx.save();ctx.strokeStyle=muted;ctx.globalAlpha=.16;ctx.lineWidth=1;
     let span=360/(2**this.zoom)*w/256;let latSpan=360/(2**this.zoom)*h/256;let [clat,clon]=this.center;for(let lon=Math.floor((clon-span/2)/step)*step;lon<clon+span/2+step;lon+=step){const [x]=this.screen(clat,lon);ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let lat=Math.max(-85,Math.floor((clat-latSpan/2)/step)*step);lat<Math.min(85,clat+latSpan/2+step);lat+=step){const [,y]=this.screen(lat,clon);ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}ctx.restore()}
-    let baseResult={ready:0,waiting:0,errors:0};if(this.opts.base==='osm'||vectorFailed)baseResult=this.layer(this.opts.osmUrl,1,19,2,get('--tile-filter'));if(this.opts.base==='esri')baseResult=this.layer(this.opts.esriUrl,1,19);if(this.opts.aip&&this.opts.aipUrl)this.layer(this.opts.aipUrl,this.aipAlpha??.85,20,4);if(this.opts.rainUrl){
-      const radar=this.layer(this.opts.rainUrl,this.radarAlpha??.57,7,2);
-      if(radar.errors&&!radar.ready&&!radar.waiting){
-        ctx.fillStyle=text;ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('Radar unavailable',w/2,44);
-      }
-    }
+    let baseResult={ready:0,waiting:0,errors:0};if(this.opts.base==='osm'||vectorFailed)baseResult=this.layer(this.opts.osmUrl,1,19,2,get('--tile-filter'));if(this.opts.base==='esri')baseResult=this.layer(this.opts.esriUrl,1,19);
+    this.satelliteTrack?.draw(this.satelliteAlpha);
+    this.radarTrack?.draw(this.radarAlpha);
+    if(this.opts.aip&&this.opts.aipUrl)this.layer(this.opts.aipUrl,this.aipAlpha??.85,20,4);
     if((this.opts.base==='osm'||this.opts.base==='esri'||vectorFailed)&&!baseResult.ready){ctx.fillStyle=muted;ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText(baseResult.waiting?'Loading map tiles…':'Map tiles unavailable · radar grid',w/2,24)}
     if(this.overlays?.length)drawGeometry(this,this.overlays,text,mapBg);
     this.drawCoverage();

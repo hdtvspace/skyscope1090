@@ -1,3 +1,4 @@
+import {WeatherTrack,weatherProducts} from './timeline.mjs';
 import {LayerCenter,layerSource} from './layers.mjs';
 import {MapTools} from './navigation.mjs';
 import {setupSpotting} from './spotting.mjs';
@@ -12,13 +13,20 @@ import {SelectionLookup,estimateLeg,aircraftName,drawItinerary} from './intellig
 import {demo,demoDetails} from './demo.mjs';
 import {TerrainLayer} from './terrain.mjs';
 const $=id=>document.getElementById(id), standalone=document.documentElement.dataset.standalone==='1', storage=standalone?'skyscope1090.preview.v1':'skyscope1090.settings.v1';
-const defaults={theme:'dark',metric:false,font:13,adsb:ADSB_COLORS.dark,adsbAuto:true,mlat:MLAT_COLORS.dark,mlatAuto:true,other:'#a8a6e9',accent:'#25c9ca',labels:true,smartLabels:true,rings:true,trailMode:'selected',trailMinutes:5,routeLine:true,name:'',lat:null,lon:null,poll:1,base:'openfree',ofmStyle:'auto',omtStyle:'',omtDark:'',omtAttribution:'',iconSize:100,wheelSpeed:100,colorMode:'source',sidebarHidden:false,osmUrl:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',attribution:'',esriKey:'',aipKey:'',aip:false,rain:false,radarSource:'rain',wxAirports:true,wxWind:true,wxAlerts:true,period:'last1min'};
+const defaults={theme:'dark',metric:false,font:13,adsb:ADSB_COLORS.dark,adsbAuto:true,mlat:MLAT_COLORS.dark,mlatAuto:true,other:'#a8a6e9',accent:'#25c9ca',labels:true,smartLabels:true,rings:true,trailMode:'selected',trailMinutes:5,routeLine:true,name:'',lat:null,lon:null,poll:1,base:'openfree',ofmStyle:'auto',omtStyle:'',omtDark:'',omtAttribution:'',iconSize:100,wheelSpeed:100,colorMode:'source',sidebarHidden:false,osmUrl:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',attribution:'',esriKey:'',aipKey:'',aip:false,rain:false,satellite:false,radarSource:'rain',wxAirports:true,wxWind:true,wxAlerts:true,period:'last1min'};
 let saved={};try{saved=JSON.parse(localStorage.getItem(storage)||'{}')||{}}catch{}let cfg={...defaults,...saved,...trailSettings(saved),adsbAuto:automaticAdsbColor(saved),mlatAuto:automaticMlatColor(saved)};
 const qs=new URLSearchParams(location.search);let isDemo=standalone||qs.get('demo')==='1';if(isDemo&&qs.get('grid')==='1')Object.assign(cfg,{base:'grid',aip:false,rain:false});if(standalone)Object.assign(cfg,{base:'grid',aip:false,rain:false});
-let receiver={},raw=null,rawStats=null,station=null,planes=[],filtered=[],selection=null,sort={key:'distance',dir:1},trails=new SessionTracks(),initialView=false,lastFetch=0,lastStats=0,lastReceiver=0,lastError='',timer=null,epoch=0,weather=null,weatherTimer=null,toastTimer=null,fresh=false,staleAge=null,filteredCount=0;
+let receiver={},raw=null,rawStats=null,station=null,planes=[],filtered=[],selection=null,sort={key:'distance',dir:1},trails=new SessionTracks(),initialView=false,lastFetch=0,lastStats=0,lastReceiver=0,lastError='',timer=null,epoch=0,toastTimer=null,fresh=false,staleAge=null,filteredCount=0;
 let advanced={type:'',minAlt:null,maxAlt:null,maxDist:null};
 const map=new RadarMap($('map'),$('mapCanvas'),id=>select(id,false),()=>updateMapProvider());
 const terrain=new TerrainLayer(map);
+const readFrames=async (url,signal)=>{
+  const response=await fetch(url,{cache:'no-store',signal});
+  if(!response.ok)throw Error('Weather metadata unavailable');
+  return response.json();
+};
+map.satelliteTrack=new WeatherTrack(map,$('satelliteTrack'),'satellite',readFrames);
+map.radarTrack=new WeatherTrack(map,$('radarTrack'),'radar',readFrames);
 const layerCenter=new LayerCenter(map,()=>cfg,()=>isDemo,persist,mapOptions);
 const wxCenter=new WeatherCenter(map,()=>cfg,()=>{persist();mapOptions()},getJSON);
 const lookupSelection=new SelectionLookup(getJSON,renderDetail);
@@ -45,10 +53,17 @@ function mapOptions(){
   if(standalone)Object.assign(cfg,{base:'grid',aip:false,rain:false});
   const esriUrl=cfg.esriKey?`${worldImagery}/tile/{z}/{y}/{x}?token=${encodeURIComponent(cfg.esriKey)}`:'';
   const aipUrl=cfg.aipKey?`https://api.tiles.openaip.net/api/data/openaip/{z}/{x}/{y}.png?apiKey=${encodeURIComponent(cfg.aipKey)}`:'';
-  map.configure({...cfg,esriUrl,aipUrl,rainUrl:!isDemo&&cfg.rain&&weather?weather.url:''});
+  if(!['dwd','rain','nexrad','noaa'].includes(cfg.radarSource))cfg.radarSource='rain';
+  map.configure({...cfg,esriUrl,aipUrl});
   $('base').value=cfg.base;
-  $('aip').setAttribute('aria-pressed',String(cfg.aip));$('rain').value=!isDemo&&cfg.rain?cfg.radarSource:'off';
-  $('rain').disabled=isDemo||wxCenter.data?.status==='off';
+  $('aip').setAttribute('aria-pressed',String(cfg.aip));
+  const disabled=isDemo||!wxCenter.data||wxCenter.data.status==='off';
+  $('rain').disabled=disabled;
+  const radar=cfg.rain&&!disabled?cfg.radarSource:'';
+  const satellite=cfg.satellite===true&&!disabled?'satellite':'';
+  map.satelliteTrack.select(satellite);map.radarTrack.select(radar);
+  $('imageTimes').hidden=!radar&&!satellite;
+  $('rain').value=radar||'off';
   $('colorMode').value=cfg.colorMode;layerCenter.sync();updateMapProvider();renderLegend();
 }
 function updateMapProvider(){
@@ -70,9 +85,9 @@ function updateMapProvider(){
     link('© OpenAIP','https://www.openaip.net/');
     link('CC BY-NC 4.0','https://creativecommons.org/licenses/by-nc/4.0/');
   }
-  if(!isDemo&&cfg.rain&&weather){
-    if(weather.source==='dwd')link('Radar · © Deutscher Wetterdienst','https://www.dwd.de/');
-    else link('Weather data by RainViewer','https://www.rainviewer.com/');
+  for(const track of [map.satelliteTrack,map.radarTrack]){
+    const product=weatherProducts[track.source];
+    if(product)link(product.credit,product.link);
   }
   if(layerCenter.visible.some(row=>row.source))link('Reference · tar1090 (historical)',layerSource);
   if(!a.childNodes.length)a.append('Offline geographic grid');
@@ -389,31 +404,9 @@ function update(){const now=Date.now()/1000;station=getStation();terrain.sync(cf
   txt('total',raw?number(flyingTargets.length):'—');txt('positionCount',raw?`${flyingTargets.filter(a=>a.position).length} with position`:'— with position');for(const [id,s] of [['adsbCount','ADS-B'],['mlatCount','MLAT'],['modeCount','Mode-S']])txt(id,raw?number(flyingTargets.filter(a=>a.source===s).length):'—');
   let s=stats(rawStats,cfg.period);const statsFresh=finite(rawStats?.latest?.end??s.end)&&now-(rawStats.latest?.end??s.end)<180&&now-(rawStats.latest?.end??s.end)>=-10;const periodLabel={last1min:'last 1 min',last5min:'last 5 min',last15min:'last 15 min',total:'since start'}[cfg.period];metric('gain',number(s.gain,1),'dB');txt('gainSubtitle',!rawStats?'stats.json unavailable':!statsFresh?'Stats stale':s.gain===null?'Not reported by decoder':'Current / latest reported');metric('rate',number(s.rate));txt('rateSubtitle',`All sources · ${periodLabel}${rawStats&&!statsFresh?' · stale':''}`);metric('strongPercent',number(s.percent,2),'%');txt('strongDetails',finite(s.strong)?`${number(s.strong)} msgs${finite(s.strongRate)?' · '+number(s.strongRate,1)+'/s':''} · ${periodLabel}${!statsFresh?' · stale':''}`:`Local SDR · ${periodLabel}`);
   for(const [id,v] of [['signal',s.signal],['noise',s.noise],['peak',s.peak]])txt(id,finite(v)?number(v,1)+' dBFS':'—');txt('localRate',number(s.localRate,1));txt('foot',isDemo?'Synthetic demo only':stamp?`Decoder ${new Date(stamp*1000).toLocaleTimeString()}${fresh?'':' · STALE'}`:'No aircraft.json received');renderTable();renderDetail();}
-let radarRevision=0;
-async function loadWeather(){
-  clearTimeout(weatherTimer);
-  const revision=++radarRevision;
-  weather=null;
-  txt('weatherStatus','');
-  mapOptions();
-  if(!cfg.rain||isDemo||wxCenter.data?.status==='off')return;
-  txt('weatherStatus','Loading radar…');
-  const source=cfg.radarSource==='dwd'?'dwd':'rain';
-  try{
-    const stamp=source==='rain'?(await getJSON('api/radar/frame')).time:Math.floor(Date.now()/600000);
-    if(!Number.isSafeInteger(stamp))throw Error('Missing frame');
-    if(revision!==radarRevision)return;
-    weather={source,url:'api/radar/'+source+'/'+stamp+'/{z}/{x}/{y}.png'};
-    txt('weatherStatus',source==='rain'?'Radar frame '+new Date(stamp*1000).toISOString().slice(11,16)+' UTC':'DWD radar · Germany');
-    mapOptions();
-  }catch{
-    if(revision!==radarRevision)return;
-    txt('weatherStatus','Radar unavailable');
-  }
-  weatherTimer=setTimeout(loadWeather,600000);
-}
 function startWeather(){
-  wxCenter.load(isDemo).then(loadWeather);
+  if(isDemo)mapOptions();
+  wxCenter.load(isDemo).then(mapOptions);
 }
 
 // Preview the exact map paths and draft source colors without saving changes.
@@ -497,7 +490,7 @@ if((omt&&!safeStyleURL(omt))||(omtDark&&!safeStyleURL(omtDark))||(omtDark&&!omt)
 if(omt&&!omtAttribution){e.preventDefault();notice('Enter attribution for the custom OpenMapTiles server.');return}
 Object.assign(cfg,trailSettings({trailMode:$('trailMode').value,trailMinutes:Number($('trailMinutes').value)}));
 const oldStation=getStation();for(const [id,key] of [['adsbColor','adsb'],['mlatColor','mlat'],['otherColor','other'],['accentColor','accent'],['customName','name'],['customAttribution','attribution'],['esriKey','esriKey'],['aipKey','aipKey']])cfg[key]=$(id).value.trim();cfg.adsbAuto=$('adsbAuto').checked;cfg.mlatAuto=$('mlatAuto').checked;Object.assign(cfg,{wheelSpeed:Number($('wheelSpeed').value),iconSize:Math.round(iconScale($('iconSize').value)*100),ofmStyle:$('ofmStyle').value,omtStyle:omt,omtDark,omtAttribution,font:Number($('fontSize').value),lat,lon,poll:clamp(Number($('pollInterval').value)||1,1,15),osmUrl:url});for(const id of ['labels','rings','smartLabels','routeLine'])cfg[id]=$(id).checked;persist();apply();let ns=getStation();if(ns&&(!oldStation||ns.lat!==oldStation.lat||ns.lon!==oldStation.lon))map.home();notice('Settings saved.')}
-$('adsbColor').addEventListener('input',()=>{$('adsbAuto').checked=false});$('adsbAuto').addEventListener('change',()=>{if($('adsbAuto').checked)$('adsbColor').value=resolveAdsbColor(cfg.theme,null,true)});$('mlatColor').addEventListener('input',()=>{$('mlatAuto').checked=false});$('mlatAuto').addEventListener('change',()=>{if($('mlatAuto').checked)$('mlatColor').value=resolveMlatColor(cfg.theme,null,true)});$('save').addEventListener('click',saveSettings);$('setup').onclick=openSettings;$('fontSize').oninput=e=>txt('fontLabel',e.target.value+' px');$('iconSize').oninput=e=>txt('iconSizeLabel',e.target.value+'%');$('reset').onclick=()=>{cfg={...defaults};persist();$('settings').close();apply();loadWeather();if(station)map.home();notice('Default settings restored.')};$('units').onclick=()=>{cfg.metric=!cfg.metric;persist();apply()};$('theme').onclick=()=>{cfg.theme=cfg.theme==='dark'?'light':'dark';persist();apply()};$('demoButton').onclick=()=>{isDemo=!isDemo;const q=new URL(location.href);if(isDemo)q.searchParams.set('demo','1');else q.searchParams.delete('demo');history.replaceState(null,'',q);restart()};$('base').onchange=e=>{if(e.target.value==='openmaptiles'&&(!safeStyleURL(cfg.omtStyle)||!cfg.omtAttribution)){notice('Enter an OpenMapTiles style JSON URL and provider attribution in Setup first.');e.target.value=cfg.base;openSettings();return}if(e.target.value==='esri'&&!cfg.esriKey){notice('Enter an Esri API token in Setup first.');e.target.value=cfg.base;openSettings();return}cfg.base=e.target.value;persist();mapOptions()};$('aip').onclick=()=>{if(!cfg.aipKey){notice('Enter your OpenAIP API key in Setup first.');openSettings();return}cfg.aip=!cfg.aip;persist();mapOptions()};$('rain').onchange=e=>{cfg.rain=e.target.value!=='off';if(cfg.rain)cfg.radarSource=e.target.value;persist();loadWeather()};$('period').onchange=e=>{cfg.period=e.target.value;persist();update()};$('search').oninput=renderTable;$('filter').onchange=renderTable;$('positionOnly').onchange=renderTable;$('clear').onclick=clearSelection;$('zoomIn').onclick=()=>map.zoomAt(1);$('zoomOut').onclick=()=>map.zoomAt(-1);$('home').onclick=()=>map.home();$('fit').onclick=()=>map.fit();
+$('adsbColor').addEventListener('input',()=>{$('adsbAuto').checked=false});$('adsbAuto').addEventListener('change',()=>{if($('adsbAuto').checked)$('adsbColor').value=resolveAdsbColor(cfg.theme,null,true)});$('mlatColor').addEventListener('input',()=>{$('mlatAuto').checked=false});$('mlatAuto').addEventListener('change',()=>{if($('mlatAuto').checked)$('mlatColor').value=resolveMlatColor(cfg.theme,null,true)});$('save').addEventListener('click',saveSettings);$('setup').onclick=openSettings;$('fontSize').oninput=e=>txt('fontLabel',e.target.value+' px');$('iconSize').oninput=e=>txt('iconSizeLabel',e.target.value+'%');$('reset').onclick=()=>{cfg={...defaults};persist();$('settings').close();apply();if(station)map.home();notice('Default settings restored.')};$('units').onclick=()=>{cfg.metric=!cfg.metric;persist();apply()};$('theme').onclick=()=>{cfg.theme=cfg.theme==='dark'?'light':'dark';persist();apply()};$('demoButton').onclick=()=>{isDemo=!isDemo;const q=new URL(location.href);if(isDemo)q.searchParams.set('demo','1');else q.searchParams.delete('demo');history.replaceState(null,'',q);restart()};$('base').onchange=e=>{if(e.target.value==='openmaptiles'&&(!safeStyleURL(cfg.omtStyle)||!cfg.omtAttribution)){notice('Enter an OpenMapTiles style JSON URL and provider attribution in Setup first.');e.target.value=cfg.base;openSettings();return}if(e.target.value==='esri'&&!cfg.esriKey){notice('Enter an Esri API token in Setup first.');e.target.value=cfg.base;openSettings();return}cfg.base=e.target.value;persist();mapOptions()};$('aip').onclick=()=>{if(!cfg.aipKey){notice('Enter your OpenAIP API key in Setup first.');openSettings();return}cfg.aip=!cfg.aip;persist();mapOptions()};$('rain').onchange=e=>{cfg.rain=e.target.value!=='off';if(cfg.rain)cfg.radarSource=e.target.value;persist();mapOptions()};$('period').onchange=e=>{cfg.period=e.target.value;persist();update()};$('search').oninput=renderTable;$('filter').onchange=renderTable;$('positionOnly').onchange=renderTable;$('clear').onclick=clearSelection;$('zoomIn').onclick=()=>map.zoomAt(1);$('zoomOut').onclick=()=>map.zoomAt(-1);$('home').onclick=()=>map.home();$('fit').onclick=()=>map.fit();
 $('trailMode').onchange=()=>$('trailMinutes').disabled=$('trailMode').value==='off';
 $('wheelSpeed').oninput=e=>txt('wheelLabel',e.target.value+'%');
 for(const id of ['iconSize','adsbColor','mlatColor'])$(id).addEventListener('input',previewSymbols);

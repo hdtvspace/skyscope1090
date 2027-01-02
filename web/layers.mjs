@@ -135,13 +135,18 @@ export class LayerCenter{
       }catch(error){status.textContent=error instanceof SyntaxError?'Invalid JSON file.':error.message}
     };
     this.addRow('worldLayers','aip','OpenAIP','Zoom 4+','#3bb999',null,85);
-    this.addRow('worldLayers','rain','Weather radar','Choose a provider on the map','#679ed7',null,57);
+    this.addRow('worldLayers','satellite','NOAA infrared','Clouds · 60° S to 60° N','#a997ea',null,48);
+    this.addRow('worldLayers','rain','RainViewer','Radar · up to two hours','#679ed7',null,57);
+    const germany=this.addRow('euLayers','dwd','DWD radar','Germany · five-minute intervals','#45b398',null,57);
+    el('euLayers').querySelector('summary').after(germany.box);
+    this.addRow('usLayers','nexrad','NEXRAD','Iowa Environmental Mesonet','#5f9bea',null,62);
+    this.addRow('usLayers','noaa','NOAA radar','nowCOAST reflectivity','#b392e3',null,62);
     for(const [id,title,file,year,color] of europeanLayers)
       this.addRow('euLayers',id,title,'Reference · '+year,color,file);
     el('disableLayers').onclick=()=>{
       const cfg=config();
       for(const row of this.rows)this.state(row).enabled=false;
-      cfg.aip=cfg.rain=false;
+      cfg.aip=cfg.rain=cfg.satellite=false;
       this.save();el('rain').value='off';el('rain').dispatchEvent(new Event('change'));
     };
   }
@@ -164,9 +169,10 @@ export class LayerCenter{
     label.append(toggle,name,meta);box.append(label,slider,pct);
     toggle.onchange=()=>{
       if(id==='aip'){this.el('aip').click();return}
-      if(id==='rain'){
+      if(id==='satellite'){this.config().satellite=toggle.checked;this.save();this.refresh();return}
+      if(['rain','dwd','noaa','nexrad'].includes(id)){
         const select=this.el('rain');
-        select.value=toggle.checked?this.config().radarSource||'rain':'off';
+        select.value=toggle.checked?id:'off';
         select.dispatchEvent(new Event('change'));return;
       }
       row.error=false;this.state(row).enabled=toggle.checked;
@@ -209,9 +215,11 @@ export class LayerCenter{
     let active=0,failed=0;
     for(const row of this.rows){
       const {id,toggle,slider,meta}=row,state=this.state(row);
-      const isRadar=id==='rain',isAip=id==='aip';
-      toggle.disabled=isRadar?el('rain').disabled:isAip?!cfg.aipKey||el('aip').disabled:!!row.file&&this.demo();
-      toggle.checked=!toggle.disabled&&(isRadar?cfg.rain:isAip?cfg.aip:state.enabled===true);
+      const isRadar=['rain','dwd','noaa','nexrad'].includes(id),isAip=id==='aip';
+      if(isRadar||id==='satellite')toggle.disabled=el('rain').disabled;
+      else if(isAip)toggle.disabled=!cfg.aipKey||el('aip').disabled;
+      else toggle.disabled=!!row.file&&this.demo();
+      toggle.checked=!toggle.disabled&&(isRadar?cfg.rain&&cfg.radarSource===id:isAip?cfg.aip:id==='satellite'?cfg.satellite===true:state.enabled===true);
       slider.value=layerOpacity(state.opacity,row.def);row.pct.textContent=slider.value+'%';
       slider.disabled=toggle.disabled;
       if(toggle.checked){
@@ -230,6 +238,8 @@ export class LayerCenter{
     el('openLayers').title=failed?'A reference layer is unavailable':'Map Layer Center';
     el('disableLayers').disabled=!active;
     this.map.overlays=this.visible;
-    this.map.aipAlpha=this.opacity('aip',85);this.map.radarAlpha=this.opacity('rain',57);
+    this.map.aipAlpha=this.opacity('aip',85);
+    this.map.satelliteAlpha=this.opacity('satellite',48);
+    this.map.radarAlpha=this.opacity(cfg.radarSource,['nexrad','noaa'].includes(cfg.radarSource)?62:57);
   }
 }

@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.18.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.19.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -707,6 +707,22 @@ The silhouette represents an aircraft family. The type code in the aircraft list
 SkyScope imports the original Mictronics database separately from the decoder. [tar1090-db](https://github.com/wiedehopf/tar1090-db) provides a readsb-compatible aircraft database. See [readsb](https://github.com/wiedehopf/readsb) for its database configuration and [JSON field documentation](https://github.com/wiedehopf/readsb/blob/dev/README-json.md). The decoder database is optional and is not installed by SkyScope. SkyScope sends no aircraft identifiers to an aircraft database service. Decoder settings and files are unchanged.
 
 
+## Satellite and weather playback
+
+Open **Layers → World → NOAA infrared** to see a satellite mosaic of cloud cover. The infrared layer works together with one precipitation source. Select radar in **Layers** or use the map toolbar. All new products start off. No additional key is needed. Demo mode and the receiver's weather-off setting disable image downloads.
+
+| Product | Coverage | Available image sequence |
+| --- | --- | --- |
+| NOAA infrared | 60° S to 60° N, including the Canary Islands and northern Germany | Last six longwave mosaics, typically hourly |
+| RainViewer | Worldwide where available | Up to two hours at ten-minute intervals |
+| DWD radar | Germany | Up to ten images at five-minute intervals |
+| NEXRAD via Iowa Environmental Mesonet | Contiguous US | Ten five-minute UTC archive slots, ending ten minutes behind the latest interval for ingestion |
+| NOAA radar | Contiguous US | Up to ten nowCOAST base reflectivity images at the published times |
+
+Use **▶** to animate, drag the slider to pause at a particular image or press **Latest** to follow updates. The counters and UTC times belong to each image layer independently. **Only the weather changes.** Aircraft continue to use receiver time. Playback pauses when the tab is hidden. Missing images, partial results and areas outside coverage are indicated separately. The AEMET Canary radar remains available as a regional image in the Weather Center.
+
+The Pi reads time catalogs on demand from fixed sources, checks the age of the latest samples, and shares a RAM cache of up to 192 image tiles or 12 MiB of compressed image data, whichever limit is reached first. Up to four upstream tile downloads run at a time. No weather image files or animation frames are stored on the receiver SD card. External providers see the receiver's public IP and requested tile areas. The browser may use its own HTTP cache. Resolution is limited to zoom 7 and adjusted to the visible area. Large displays may see upscaled images. Use for observation only.
+
 ## Map Layer Center
 
 Select **Layers** above the live map to mix overlays independently of the basemap. Use the sliders to set opacity or **Turn all off** to hide these layers. The OpenAIP and radar shortcuts share the same switches. Airport, terrain and measurement tools remain independent. Preferences for built-in layers stay in this browser.
@@ -756,7 +772,9 @@ The **application code** uses the [MIT License](LICENSE). See [third-party notic
 | DWD | Observations, forecast, district warnings and optional radar | Deutscher Wetterdienst, see the linked reuse terms. |
 | AEMET | Coastal weather and optional regional radar | Fuente: AEMET. Authentication required for station records and regional radar. |
 | NOAA Aviation Weather Center | METAR, TAF, SIGMET | Public API with request limits. |
-| RainViewer | Optional weather overlay | Latest available past radar frame, not forecast. Intended for personal/educational/small community use per current API guidance; zoom 7 native, upscaled beyond it. Coverage may be incomplete. |
+| NOAA nowCOAST | Optional infrared and US radar | [NOAA nowCOAST](https://nowcoast.noaa.gov/) time-enabled WMS. |
+| Iowa Environmental Mesonet | Optional US radar | [IEM tile services](https://mesonet.agron.iastate.edu/ogc/) for archived NEXRAD mosaics. |
+| RainViewer | Optional weather overlay | Past radar frames only. Intended for personal/educational/small community use per current API guidance; zoom 7 native, upscaled beyond it. Coverage may be incomplete. |
 | Offline grid | Local geographic grid | Grid layer is local. Disable online overlays and automatic reference downloads for disconnected use. |
 
 Never commit API keys, decoder coordinates, or private network configuration into GitHub. Browser-accessible keys are necessarily visible to the browser: use provider-restricted, revocable keys, not server secrets. Custom XYZ tile URLs must contain `{z}`, `{x}`, `{y}` with attribution supplied in Setup. Check the provider's license and usage policy before use. The project does not represent that all map services are unrestricted or permanently free.
@@ -832,7 +850,7 @@ server.py      read-only decoder HTTP server (stdlib)
 storage.py     recorder batching and Linux write counters
 storage-profile.sh  administrator helper for installed receivers
 weather.py     regional selection, background cache and on-demand radar
-weather_sources.py   DWD, AEMET, NOAA and RainViewer adapters
+weather_sources.py   DWD, AEMET, NOAA, IEM and RainViewer adapters
 weather-setup.sh     local profile and optional AEMET key
 analytics.py   local SQLite receiver history and coverage aggregation
 health.py      receiver checks, watch lists, event state and demo data
@@ -853,6 +871,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.19.0** · [Satellite and weather playback](#satellite-and-weather-playback).
 - **Shipped in 0.18.0** · [Map Layer Center](#map-layer-center).
 - **Shipped in 0.17.2** · [German ultralights and ICAO special designators](#ultralight-aircraft).
 - **Shipped in 0.17.1** · Aircraft photo loading and MapLibre source maps.

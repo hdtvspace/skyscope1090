@@ -396,21 +396,103 @@ def image_data(data):
     raise ValueError('Radar image unavailable')
 
 
-def rain_frame():
+# Public WMS catalogs provide the timestamps. No caller-supplied service URLs.
+NOWCOAST = 'https://nowcoast.noaa.gov/geoserver/'
+WMS_LAYERS = {
+    'satellite': (NOWCOAST+'satellite/wms', 'global_longwave_imagery_mosaic'),
+    'noaa': (NOWCOAST+'weather_radar/wms', 'conus_base_reflectivity_mosaic'),
+    'dwd': ('https://maps.dwd.de/geoserver/wms', 'dwd:Radar_wn-analysis_1x1km_ger'),
+}
+# Oldest allowed latest sample and maximum playback depth in seconds.
+FRAME_LIMITS = {'satellite': (3*3600, 9*3600), 'rain': (2700, 9000),
+                'dwd': (2700, 5400), 'noaa': (1800, 5400), 'nexrad': (1800, 5400)}
+
+
+def rain_frames():
     meta = json.loads(fetch('https://api.rainviewer.com/public/weather-maps.json', MIB))
-    frame = meta['radar']['past'][-1]
-    if not re.fullmatch(r'https://[a-z0-9-]+\.rainviewer\.com',meta['host']) or not re.fullmatch(
-            r'/v2/radar/[0-9a-f]{9,64}',frame['path']):
-        raise ValueError('Invalid radar frame')
-    return int(frame['time']), meta['host']+frame['path']
+    if not re.fullmatch(r'https://[a-z0-9-]+\.rainviewer\.com', meta['host']):
+        raise ValueError('Invalid radar host')
+    frames = {}
+    for frame in meta['radar']['past'][-13:]:
+        if not re.fullmatch(r'/v2/radar/[0-9a-f]{9,64}', frame['path']):
+            raise ValueError('Invalid radar frame')
+        frames[int(frame['time'])] = meta['host']+frame['path']
+    return frames
 
 
-def dwd_tile(z,x,y):
-    # WMS 1.1.1, Web Mercator x/y in metres.
+def rain_frame():
+    frames = rain_frames()
+    stamp = max(frames)
+    return stamp, frames[stamp]
+
+
+def wms_times(raw, layer, now):
+    root = xml(raw)
+    for node in root.findall('.//{*}Layer'):
+        if (node.findtext('{*}Name') or '').split(':')[-1] != layer.split(':')[-1]:
+            continue
+        dim = node.find("{*}Dimension[@name='time']")
+        if dim is None or not dim.text:
+            break
+        times = set()
+        for value in dim.text.strip().split(','):
+            # DWD advertises an ISO start/end/period. nowCOAST lists instants.
+            items = value.strip().split('/')
+            if len(items) == 1:
+                stamp = timestamp(items[0])
+                if stamp and stamp <= now+120:
+                    times.add(stamp)
+            elif len(items) == 3:
+                start, end = map(timestamp, items[:2])
+                period = re.fullmatch(r'PT(\d{1,4})([SMH])', items[2])
+                if not period or not start or not end:
+                    continue
+                step = int(period[1])*{'S':1,'M':60,'H':3600}[period[2]]
+                if step and start <= min(now+120, end):
+                    last = start+(min(now+120,end)-start)//step*step
+                    times.update(range(last, max(start-1,last-12*step), -step))
+        return sorted(times)
+    raise ValueError('No time dimension for requested layer')
+
+
+def frame_index(source, now):
+    if source == 'rain':
+        frames = rain_frames()
+    elif source == 'nexrad':
+        # The IEM archive uses UTC five-minute mosaic slots. Allow for ingestion.
+        latest = now//300*300-600
+        frames = dict.fromkeys(range(latest-9*300, latest+1, 300))
+    else:
+        url, layer = WMS_LAYERS[source]
+        if source == 'dwd':
+            url = 'https://maps.dwd.de/geoserver/dwd/Radar_wn-analysis_1x1km_ger/wms'
+        times = wms_times(fetch(url+'?service=WMS&request=GetCapabilities&version=1.3.0', MIB), layer, now)
+        count = 6 if source == 'satellite' else 10
+        frames = dict.fromkeys(times[-count:])
+    fresh, depth = FRAME_LIMITS[source]
+    frames = {t:frames[t] for t in sorted(frames) if now-depth <= t <= now+120}
+    if not frames or now-max(frames)>fresh:
+        raise ValueError('Outdated weather sequence')
+    return frames
+
+
+def weather_tile(source, stamp, z, x, y, path=None):
+    if source == 'rain':
+        return f'{path}/256/{z}/{x}/{y}/2/1_1.png'
+    if source == 'nexrad':
+        slot = datetime.fromtimestamp(stamp, timezone.utc).strftime('%Y%m%d%H%M')
+        return f'https://iem.weather.im/c/tile.py/1.0.0/ridge::USCOMP-N0Q-{slot}/{z}/{x}/{y}.png'
+    url, layer = WMS_LAYERS[source]
     edge = 20037508.342789244
     step = 2*edge/(2**z)
     bbox = (x*step-edge,edge-(y+1)*step,(x+1)*step-edge,edge-y*step)
-    options = dict(service='WMS', version='1.1.1', request='GetMap', layers='dwd:Radar_wn-analysis_1x1km_ger',
-                   styles='', srs='EPSG:3857', format='image/png', transparent='true',
+    options = dict(service='WMS', version='1.3.0', request='GetMap', layers=layer,
+                   styles='', crs='EPSG:3857', format='image/png', transparent='true',
                    width=256, height=256, bbox=','.join(f'{v:.4f}' for v in bbox))
-    return 'https://maps.dwd.de/geoserver/wms?'+urlencode(options)
+    if stamp is not None:
+        options['time'] = datetime.fromtimestamp(stamp, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    return url+'?'+urlencode(options)
+
+
+def dwd_tile(z,x,y):
+    return weather_tile('dwd', None, z, x, y)

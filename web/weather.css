@@ -57,3 +57,22 @@ body.kiosk .wx-strip{display:none}
 }
 #wxAemetLinks{margin:5px 0 10px;font-size:.92rem}
 #wxAemetLinks a{color:var(--accent)}
+
+/* Satellite and precipitation imagery have independent observation times. */
+.wx-timeline{padding:7px 12px;border-bottom:1px solid var(--border);font-size:.84rem}
+.wx-time-note{font-size:.91em;letter-spacing:.02em;color:var(--muted);margin:0 0 3px}
+.wx-track{display:grid;grid-template-columns:6.4em 32px minmax(54px,1fr) 11em 6.4em 5.4em;align-items:center;gap:7px;min-height:34px}
+.wx-track strong{color:var(--accent)}
+.wx-track button{font-size:inherit;min-height:28px;padding:4px 6px}
+.wx-track input{min-width:0;width:100%;margin:0;padding:0;accent-color:var(--accent)}
+.wx-track time{font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+.wx-track small{overflow-wrap:anywhere;line-height:1.15;font-size:.94em}
+#satelliteTrack input{accent-color:#9984e4}
+.wx-track[hidden],.wx-timeline[hidden]{display:none}
+.wx-timeline{flex-shrink:0;container-type:inline-size}
+@container(max-width:550px){
+  .wx-track{grid-template-columns:6em 30px 1fr 5.5em;gap:4px 6px;padding:3px 0}
+  .wx-track time{grid-row:2;grid-column:2/4;text-align:left}
+  .wx-track small{grid-row:2;grid-column:1/2}
+  .wx-track .wx-latest{grid-row:1;grid-column:4}
+}

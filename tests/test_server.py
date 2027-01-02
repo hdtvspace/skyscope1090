@@ -70,6 +70,27 @@ class ServerTests(unittest.TestCase):
                 urlopen(self.base+route)
             self.assertEqual(ctx.exception.code,404)
 
+    def test_timed_weather_local_api(self):
+        from weather import Weather
+        import time
+        endpoint=self.base+'/api/radar/'
+        with self.assertRaises(HTTPError) as err:
+            urlopen(endpoint+'frames/noaa')
+        self.assertEqual(err.exception.code,503)
+        self.server.weather=Weather('radar')
+        now=int(time.time())
+        with patch('weather_sources.frame_index',return_value={now:None}):
+            with urlopen(endpoint+'frames/noaa') as r:
+                self.assertEqual(json.load(r),{'source':'noaa','times':[now]})
+        with patch('weather_sources.fetch',return_value=b'\x89PNG\r\n\x1a\nexample') as get:
+            with urlopen(endpoint+f'noaa/{now}/7/32/46.png') as r:
+                self.assertEqual(r.headers.get_content_type(),'image/png')
+                self.assertIn('private',r.headers['Cache-Control'])
+            for path in ('frames/unknown',f'noaa/{now+1}/7/32/46.png',f'noaa/{now}/7/32/128.png'):
+                with self.assertRaises(HTTPError):
+                    urlopen(endpoint+path)
+            self.assertEqual(get.call_count,1)
+
     def test_live_and_missing(self):
         with self.assertRaises(HTTPError) as ctx: urlopen(self.base+'/data/aircraft.json')
         self.assertEqual(ctx.exception.code,503)

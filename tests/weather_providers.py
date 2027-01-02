@@ -51,6 +51,15 @@ def rainviewer():
     return stamp,wx.image_data(tile)[1]
 
 
+def timed_image(source):
+    from weather import Radar
+    radar=Radar()
+    times=radar.series(source)['times']
+    x,y=(32,46) if source in ('nexrad','noaa') else (67,41)
+    tile,mime=radar.tile(source,times[-1],7,x,y)
+    return len(times), 'frames', mime, len(tile), 'bytes'
+
+
 def airports(region):
     products = wx.metars(region)
     return {code:m['category'] for code,m in products.items()}
@@ -64,6 +73,8 @@ if __name__ == '__main__':
     check('AEMET coastal forecast', coastal)
     check('AEMET zone warnings', lambda: [r['title'] for r in wx.aemet_warnings()])
     check('RainViewer', rainviewer)
+    for source in ('satellite','noaa','nexrad','dwd'):
+        check('Timed imagery '+source,lambda:timed_image(source))
     for area in wx.AIRPORTS:
         check('METAR '+area, lambda: airports(area))
         time.sleep(1)

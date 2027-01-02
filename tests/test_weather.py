@@ -170,3 +170,77 @@ class ReceiverWeather(unittest.TestCase):
             self.assertAlmostEqual(rows[0]['range_km'],11.12,places=1)
             a.stop()
 
+
+
+class TimedWeatherTests(unittest.TestCase):
+    def test_wms_catalog_selects_only_requested_layer_and_past_images(self):
+        raw = b"""<WMS_Capabilities xmlns="http://www.opengis.net/wms"><Capability><Layer>
+          <Layer><Name>other</Name><Dimension name="time">2023-11-14T22:15:00Z</Dimension></Layer>
+          <Layer><Name>satellite:global_longwave_imagery_mosaic</Name>
+          <Dimension name="time">2023-11-14T22:00:00.000Z,2023-11-14T21:00:00.000Z,2023-11-14T23:00:00.000Z</Dimension>
+          </Layer></Layer></Capability></WMS_Capabilities>"""
+        with patch.object(wx,'fetch',return_value=raw):
+            self.assertEqual(list(wx.frame_index('satellite',NOW)),[NOW-4500,NOW-900])
+            with self.assertRaises(ValueError):
+                wx.frame_index('noaa',NOW)
+            with self.assertRaises(ValueError):
+                wx.frame_index('satellite',NOW+36000)
+        with self.assertRaises(ValueError):
+            wx.wms_times(b'<!DOCTYPE wms><wms/>','wms',NOW)
+
+    def test_interval_catalog_and_fixed_tile_urls(self):
+        from urllib.parse import urlsplit, parse_qs
+        raw=b"""<doc><Layer><Name>Radar_wn-analysis_1x1km_ger</Name>
+        <Dimension name="time">2023-11-13T21:15:00Z/2023-11-14T23:00:00Z/PT5M</Dimension>
+        </Layer></doc>"""
+        with patch.object(wx,'fetch',return_value=raw):
+            self.assertEqual(list(wx.frame_index('dwd',NOW)),list(range(NOW-2700,NOW+1,300)))
+        for source in ('satellite','dwd','noaa'):
+            url = urlsplit(wx.weather_tile(source,NOW,7,67,41))
+            self.assertIn(url.hostname,('nowcoast.noaa.gov','maps.dwd.de'))
+            query = parse_qs(url.query)
+            self.assertEqual(query['time'],['2023-11-14T22:15:00Z'])
+            self.assertEqual(query['layers'],[wx.WMS_LAYERS[source][1]])
+            self.assertEqual(query['crs'],['EPSG:3857'])
+        slots=list(wx.frame_index('nexrad',NOW+27))
+        self.assertEqual(slots[-1],NOW-600)
+        self.assertTrue(wx.weather_tile('nexrad',slots[-1],6,16,23).endswith(
+            'ridge::USCOMP-N0Q-202311142205/6/16/23.png'))
+
+    def test_timeline_cache_expiry_and_unadvertised_images(self):
+        radar=weather.Radar()
+        with patch('weather.time.time',return_value=NOW),patch.object(wx,'frame_index',return_value={NOW:None}) as catalog:
+            for _ in range(2):
+                self.assertEqual(radar.series('satellite'),{'source':'satellite','times':[NOW]})
+            self.assertEqual(catalog.call_count,1)
+            with patch.object(wx,'fetch',side_effect=AssertionError('unexpected network')):
+                for args in [('satellite',NOW+1,7,67,41), ('noaa',NOW,7,67,41), ('satellite',NOW,7,67,128)]:
+                    with self.assertRaises(ValueError):
+                        radar.tile(*args)
+        with patch('weather.time.time',return_value=NOW+36000):
+            with self.assertRaises(ValueError):
+                radar.tile('satellite',NOW,7,67,41)
+
+    def test_rain_timeline_is_private_and_ignores_forecast(self):
+        radar=weather.Radar()
+        host='https://tilecache.rainviewer.com'
+        meta=dict(host=host,radar=dict(past=[dict(time=NOW-i*600,path='/v2/radar/abc123abc123') for i in [1,0]],
+                                       nowcast=[dict(time=NOW+600,path='/v2/radar/abc123abc123')]))
+        with patch('weather.time.time',return_value=NOW),patch.object(wx,'fetch',return_value=json.dumps(meta).encode()):
+            self.assertEqual(radar.series('rain'),dict(source='rain',times=[NOW-600,NOW]))
+        for bad in ['https://rainviewer.com.example.org','http://tilecache.rainviewer.com','https://foo.rainviewer.com/path']:
+            with patch.object(wx,'fetch',return_value=json.dumps(dict(meta,host=bad)).encode()):
+                with self.assertRaises(ValueError):
+                    wx.frame_index('rain',NOW)
+
+    def test_shared_cache_is_bounded_by_bytes_and_count(self):
+        for size,count in ((256*1024,48),(128,192)):
+            radar=weather.Radar()
+            radar.frames['noaa']={NOW:None}
+            data=b'\x89PNG\r\n\x1a\n'+bytes(size-8)
+            with patch('weather.time.time',return_value=NOW),patch.object(wx,'fetch',return_value=data):
+                for i in range(count+3):
+                    radar.tile('noaa',NOW,7,i%128,i//128)
+            self.assertEqual(len(radar.tiles),count)
+            self.assertEqual(radar.tile_bytes,size*count)
+            self.assertLessEqual(radar.tile_bytes,12*wx.MIB)

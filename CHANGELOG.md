@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0 — Satellite & Weather
+
+- Combine NOAA infrared imagery with RainViewer, DWD, IEM NEXRAD or NOAA radar. Adjust opacity independently.
+- Play recent observations or select a UTC image with a slider. Traffic continues at receiver time.
+- Fetch imagery only on demand and share a bounded in-memory tile cache across browsers.
+
 ## 0.18.0 — Map Layer Center
 
 - Group overlays by region, adjust opacity and remember built-in preferences locally.

@@ -230,6 +230,12 @@ Use this information for receiver monitoring only.
   check [OpenAIP's terms](https://www.openaip.net/legal) before commercial use.
   The [Tiles API](https://docs.openaip.net/?urls.primaryName=Tiles+API) requires
   a separate authorized key.
+- [NOAA nowCOAST](https://nowcoast.noaa.gov/) provides the
+  [global longwave infrared mosaic](https://www.ospo.noaa.gov/products/imagery/gmgsi/)
+  and continental US radar reflectivity via WMS. The map uses UTC image times from the service catalogs.
+- [Iowa Environmental Mesonet, Iowa State University](https://mesonet.agron.iastate.edu/ogc/)
+  provides the [NEXRAD mosaics](https://mesonet.agron.iastate.edu/docs/nexrad_mosaic/).
+  The browser credits the provider when the layer is enabled.
 - Weather data by [RainViewer](https://www.rainviewer.com/). Keep the visible
   credit and link. The [public API guidance](https://www.rainviewer.com/api.html)
   covers personal, educational and small community use. Verify separate terms
