@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.17.2.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.18.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -707,6 +707,16 @@ The silhouette represents an aircraft family. The type code in the aircraft list
 SkyScope imports the original Mictronics database separately from the decoder. [tar1090-db](https://github.com/wiedehopf/tar1090-db) provides a readsb-compatible aircraft database. See [readsb](https://github.com/wiedehopf/readsb) for its database configuration and [JSON field documentation](https://github.com/wiedehopf/readsb/blob/dev/README-json.md). The decoder database is optional and is not installed by SkyScope. SkyScope sends no aircraft identifiers to an aircraft database service. Decoder settings and files are unchanged.
 
 
+## Map Layer Center
+
+Select **Layers** above the live map to mix overlays independently of the basemap. Use the sliders to set opacity or **Turn all off** to hide these layers. The OpenAIP and radar shortcuts share the same switches. Airport, terrain and measurement tools remain independent. Preferences for built-in layers stay in this browser.
+
+**Europe** offers six optional historical references from [tar1090](https://github.com/wiedehopf/tar1090/tree/2658c46d962361cba11df30083af5d77ae73c21b/html/geojson). These include AWACS orbits for Germany, the Netherlands, Poland and the UK, UK radar corridors and UK aerial refueling areas. Dates in the list show file revisions (2020–2023). Geometry cannot establish current activity, activation or flight paths. Use only for observation.
+
+Enabling a reference sends a direct request from the browser to raw.githubusercontent.com for the selected file. GitHub receives the browser IP and file name. No receiver coordinates or API keys are sent. The browser keeps the parsed shapes in memory. Online references are disabled in demo and standalone mode.
+
+**Local GeoJSON** works offline. Select World, Europe or United States, then choose a file. Use WGS84 longitude / latitude with point, line or polygon geometry, including multi-geometries and collections. A short name property can be displayed at zoom 6 and above. Up to four files can be open at once, each up to 2 MiB, 30,000 positions and 1,000 shapes. Files stay in the current tab and are removed on reload. Import only data you may use.
+
 ## Airports, runways and measurements
 
 Open **Airports** above the Airspace map. At zoom 7 and above, the map shows medium and large airports. Zoom 9 adds smaller airfields. Select a code to center on the airport and zoom in. At zoom 11 and above, **Runways** draws open surfaces with usable endpoint coordinates. **Approach axes** adds a dashed five-kilometre extension with arrows toward each end. These are geometric illustrations only. They do not indicate the active runway, an instrument procedure, a cleared approach or current operating conditions. Never use SkyScope for navigation.
@@ -843,6 +853,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.18.0** · [Map Layer Center](#map-layer-center).
 - **Shipped in 0.17.2** · [German ultralights and ICAO special designators](#ultralight-aircraft).
 - **Shipped in 0.17.1** · Aircraft photo loading and MapLibre source maps.
 - **Shipped in 0.17.0** · [Airports, runways and measurements](#airports-runways-and-measurements).

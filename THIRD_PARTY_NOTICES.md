@@ -242,3 +242,12 @@ Use this information for receiver monitoring only.
 
 These are independent projects. No affiliation or endorsement is implied. Check
 current provider terms before distributing data or operating a public instance.
+
+## Optional reference overlays
+
+The browser can request unmodified GeoJSON directly from the
+[tar1090 reference directory](https://github.com/wiedehopf/tar1090/tree/2658c46d962361cba11df30083af5d77ae73c21b/html/geojson).
+See the [upstream license and credits](https://github.com/wiedehopf/tar1090/blob/2658c46d962361cba11df30083af5d77ae73c21b/LICENSE)
+and the [German source notes](https://github.com/olithissen/AwacsOrbitsDE).
+The original files remain external and are not distributed under the SkyScope MIT license.
+The reference years indicate upstream file revisions. The overlays do not report current operations.

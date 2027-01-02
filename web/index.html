@@ -10,7 +10,7 @@
 <div class="metric"><label>SDR gain</label><div class="metric-value" id="gain">—</div><small id="gainSubtitle">stats.json</small></div>
 <div class="metric strong"><label>Messages &gt; −3 dBFS</label><div class="metric-value" id="strongPercent">—</div><small id="strongDetails">Local SDR · last 1 min</small></div>
 </section>
-<main class="workspace" id="workspace"><section class="map-panel" aria-label="Live traffic map"><div class="panelhead"><div><h2>Airspace</h2><small id="mapSubtitle">Live receiver coverage</small></div><div class="maptools"><select id="base" aria-label="Base map"><option value="openfree">OpenFreeMap · Vector</option><option value="openmaptiles">OpenMapTiles · Custom</option><option value="osm">OpenStreetMap · Raster</option><option value="esri">Esri satellite</option><option value="grid">Radar grid (offline)</option></select><button id="aip" aria-pressed="false" title="Toggle OpenAIP">OpenAIP</button><select id="rain" aria-label="Precipitation overlay"><option value="off">Radar off</option><option value="rain">RainViewer</option><option value="dwd">DWD radar</option></select><button type="button" id="airports" aria-pressed="false" aria-controls="airportBar" title="Local airports, runways and extended centerlines">Airports</button><button type="button" id="measure" aria-pressed="false" aria-controls="measureBar" title="Measure distance and initial bearing">Measure</button><button type="button" id="openViews" aria-haspopup="dialog" aria-controls="bookmarks" title="Save or open a map view"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3h10v14l-5-3-5 3z"/></svg>Bookmarks</button><button id="toggleTraffic" aria-pressed="false" title="Hide aircraft list">Hide list</button></div></div>
+<main class="workspace" id="workspace"><section class="map-panel" aria-label="Live traffic map"><div class="panelhead"><div><h2>Airspace</h2><small id="mapSubtitle">Live receiver coverage</small></div><div class="maptools"><select id="base" aria-label="Base map"><option value="openfree">OpenFreeMap · Vector</option><option value="openmaptiles">OpenMapTiles · Custom</option><option value="osm">OpenStreetMap · Raster</option><option value="esri">Esri satellite</option><option value="grid">Radar grid (offline)</option></select><button type="button" id="openLayers" aria-haspopup="dialog" aria-controls="layerCenter"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 7 12 2 22 7 12 12Z M2 12 12 17 22 12 M2 17 12 22 22 17"/></svg>Layers <span id="layerCount" hidden></span></button><button id="aip" aria-pressed="false" title="Toggle OpenAIP">OpenAIP</button><select id="rain" aria-label="Precipitation overlay"><option value="off">Radar off</option><option value="rain">RainViewer</option><option value="dwd">DWD radar</option></select><button type="button" id="airports" aria-pressed="false" aria-controls="airportBar" title="Local airports, runways and extended centerlines">Airports</button><button type="button" id="measure" aria-pressed="false" aria-controls="measureBar" title="Measure distance and initial bearing">Measure</button><button type="button" id="openViews" aria-haspopup="dialog" aria-controls="bookmarks" title="Save or open a map view"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3h10v14l-5-3-5 3z"/></svg>Bookmarks</button><button id="toggleTraffic" aria-pressed="false" title="Hide aircraft list">Hide list</button></div></div>
 <div class="wx-strip">
   <button id="wxOpen" aria-haspopup="dialog" aria-controls="wxDialog">
     <strong>Weather ↗</strong><span id="wxSite"></span><span id="wxNumbers"></span>
@@ -51,6 +51,24 @@
     <section id="wxNotices"><div class="wx-row"><h3>Warnings</h3><small id="wxScope"></small></div><div id="wxWarnings"></div></section>
     <small id="wxCredits"></small>
   </div>
+</dialog>
+<dialog id="layerCenter" aria-labelledby="layerTitle">
+  <div class="layer-heading"><div><small>AIRSPACE</small><h2 id="layerTitle">Map Layer Center</h2></div>
+    <button id="closeLayers" type="button" aria-label="Close layer center" autofocus>×</button></div>
+  <div class="layer-content">
+    <details id="worldLayers" open><summary>World</summary></details>
+    <details id="euLayers" open><summary>Europe</summary>
+      <p>Historical reference only · no activation or flight information. Enabling a layer downloads its GeoJSON from <a target="_blank" rel="noopener noreferrer" href="https://github.com/wiedehopf/tar1090/tree/2658c46d962361cba11df30083af5d77ae73c21b/html/geojson">tar1090 on GitHub</a>.</p>
+    </details>
+    <details id="usLayers"><summary>United States</summary><p>Add a regional GeoJSON file below.</p></details>
+    <section class="layer-import"><strong>Open local GeoJSON</strong>
+      <p>Up to four files, 2 MiB each. Geometry stays in this tab.</p>
+      <div><select id="layerRegion" aria-label="File region"><option value="worldLayers">World</option><option value="euLayers">Europe</option><option value="usLayers">United States</option></select>
+      <input id="layerFile" type="file" accept=".geojson,.json,application/geo+json,application/json" aria-label="Choose local GeoJSON"></div>
+      <small id="importStatus" role="status"></small>
+    </section>
+  </div>
+  <div class="layer-footer"><small>For observation only</small><button type="button" id="disableLayers">Turn all off</button></div>
 </dialog>
 <div class="map-options" id="airportBar" hidden>
   <label><input id="showStrips" type="checkbox" checked> Runways</label>
@@ -124,7 +142,7 @@
 <label>Max altitude (<span class="altUnit">ft</span>)<input id="maxAlt" type="number" step="any" placeholder="Any"></label>
 <label>Max range (<span id="rangeUnit">NM</span>)<input id="maxDist" type="number" min="0" step="any" placeholder="Any"></label>
 <button id="clearFilters" type="button">Reset advanced filters</button></div></details><div class="table-scroll"><table><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty">Waiting for aircraft.json…</div></div><div class="table-footer"><span id="foot">Waiting for receiver data</span><button class="quiet" id="clear">Clear selection</button></div></section></main>
-<footer class="bottom"><span>SkyScope 1090 <b>v0.17.2</b> · <a href="LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Data &amp; licenses</a></span><span id="clock">—</span><span>For reception monitoring · Not for navigation</span></footer>
+<footer class="bottom"><span>SkyScope 1090 <b>v0.18.0</b> · <a href="LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Data &amp; licenses</a></span><span id="clock">—</span><span>For reception monitoring · Not for navigation</span></footer>
 <dialog id="flightIDs" aria-labelledby="idTitle" aria-describedby="idDisclaimer">
   <div class="settings-head">
     <div><h2 id="idTitle">Flight ID guide</h2><p>Local reference · <span id="idCount" role="status"></span></p></div>

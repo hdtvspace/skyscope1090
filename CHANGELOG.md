@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0 — Map Layer Center
+
+- Group overlays by region, adjust opacity and remember built-in preferences locally.
+- Load six optional historical European references on demand and open personal GeoJSON in memory.
+
 ## 0.17.2 — German ultralights
 
 - Add the community report for D-MMLW (3FFD71) and show its searchable nickname separately from the model. Keep the type field empty when no type is known.

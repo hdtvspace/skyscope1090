@@ -1,3 +1,4 @@
+import {LayerCenter,layerSource} from './layers.mjs';
 import {MapTools} from './navigation.mjs';
 import {setupSpotting} from './spotting.mjs';
 import {SessionTracks,trailSettings,recentFix,validBookmarks,maxBookmarks} from './airspace.mjs';
@@ -18,6 +19,7 @@ let receiver={},raw=null,rawStats=null,station=null,planes=[],filtered=[],select
 let advanced={type:'',minAlt:null,maxAlt:null,maxDist:null};
 const map=new RadarMap($('map'),$('mapCanvas'),id=>select(id,false),()=>updateMapProvider());
 const terrain=new TerrainLayer(map);
+const layerCenter=new LayerCenter(map,()=>cfg,()=>isDemo,persist,mapOptions);
 const wxCenter=new WeatherCenter(map,()=>cfg,()=>{persist();mapOptions()},getJSON);
 const lookupSelection=new SelectionLookup(getJSON,renderDetail);
 let detailKey=null, displayedInfo=null;
@@ -47,7 +49,7 @@ function mapOptions(){
   $('base').value=cfg.base;
   $('aip').setAttribute('aria-pressed',String(cfg.aip));$('rain').value=!isDemo&&cfg.rain?cfg.radarSource:'off';
   $('rain').disabled=isDemo||wxCenter.data?.status==='off';
-  $('colorMode').value=cfg.colorMode;updateMapProvider();renderLegend();
+  $('colorMode').value=cfg.colorMode;layerCenter.sync();updateMapProvider();renderLegend();
 }
 function updateMapProvider(){
   const requested=vectorBase(cfg.base),state=map.vector.state;
@@ -72,6 +74,7 @@ function updateMapProvider(){
     if(weather.source==='dwd')link('Radar · © Deutscher Wetterdienst','https://www.dwd.de/');
     else link('Weather data by RainViewer','https://www.rainviewer.com/');
   }
+  if(layerCenter.visible.some(row=>row.source))link('Reference · tar1090 (historical)',layerSource);
   if(!a.childNodes.length)a.append('Offline geographic grid');
 }
 function renderLegend(){

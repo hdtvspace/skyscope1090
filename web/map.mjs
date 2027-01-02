@@ -1,3 +1,4 @@
+import {drawGeometry} from './layers.mjs';
 import {LabelGrid} from './airspace.mjs';
 import {drawWeather} from './weather.mjs';
 import {project,unproject,clamp,wrap,rad,destination,converted,markerProfile,iconScale,markerHeading,markerColors,markerFill} from './core.mjs';
@@ -258,13 +259,14 @@ export class RadarMap {
     // Geographic grid provides an honest offline fallback, not invented land contours.
     if(!vectorReady){let step=this.zoom<=3?20:this.zoom<=5?10:this.zoom<=7?2:this.zoom<=9?1:this.zoom<=11?.25:this.zoom<=13?.05:.01;ctx.save();ctx.strokeStyle=muted;ctx.globalAlpha=.16;ctx.lineWidth=1;
     let span=360/(2**this.zoom)*w/256;let latSpan=360/(2**this.zoom)*h/256;let [clat,clon]=this.center;for(let lon=Math.floor((clon-span/2)/step)*step;lon<clon+span/2+step;lon+=step){const [x]=this.screen(clat,lon);ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let lat=Math.max(-85,Math.floor((clat-latSpan/2)/step)*step);lat<Math.min(85,clat+latSpan/2+step);lat+=step){const [,y]=this.screen(lat,clon);ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}ctx.restore()}
-    let baseResult={ready:0,waiting:0,errors:0};if(this.opts.base==='osm'||vectorFailed)baseResult=this.layer(this.opts.osmUrl,1,19,2,get('--tile-filter'));if(this.opts.base==='esri')baseResult=this.layer(this.opts.esriUrl,1,19);if(this.opts.aip&&this.opts.aipUrl)this.layer(this.opts.aipUrl,.85,20,4);if(this.opts.rainUrl){
-      const radar=this.layer(this.opts.rainUrl,.57,7,2);
+    let baseResult={ready:0,waiting:0,errors:0};if(this.opts.base==='osm'||vectorFailed)baseResult=this.layer(this.opts.osmUrl,1,19,2,get('--tile-filter'));if(this.opts.base==='esri')baseResult=this.layer(this.opts.esriUrl,1,19);if(this.opts.aip&&this.opts.aipUrl)this.layer(this.opts.aipUrl,this.aipAlpha??.85,20,4);if(this.opts.rainUrl){
+      const radar=this.layer(this.opts.rainUrl,this.radarAlpha??.57,7,2);
       if(radar.errors&&!radar.ready&&!radar.waiting){
         ctx.fillStyle=text;ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('Radar unavailable',w/2,44);
       }
     }
     if((this.opts.base==='osm'||this.opts.base==='esri'||vectorFailed)&&!baseResult.ready){ctx.fillStyle=muted;ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText(baseResult.waiting?'Loading map tiles…':'Map tiles unavailable · radar grid',w/2,24)}
+    if(this.overlays?.length)drawGeometry(this,this.overlays,text,mapBg);
     this.drawCoverage();
     this.drawTerrain();
     this.tools?.drawFields(mapBg);

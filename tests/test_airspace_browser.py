@@ -45,6 +45,15 @@ try{
   check(JSON.parse(localStorage.getItem('skyscope1090.settings.v1')).wheelSpeed===50,'saved zoom speed');
   const settings=JSON.parse(localStorage.getItem('skyscope1090.settings.v1'));
   check(settings.trailMode==='all'&&settings.trailMinutes===10&&settings.smartLabels,'saved trails');
+  el('openLayers').click();
+  check(el('layerCenter').open&&el('layer-de').disabled,'reference files stay offline in demo');
+  check(el('layerCenter').scrollWidth<=el('layerCenter').clientWidth+1,'layer center width');
+  const opacity=el('layer-de').closest('div').querySelector('input[type=range]');
+  opacity.value='33';
+  opacity.dispatchEvent(new Event('input'));
+  opacity.dispatchEvent(new Event('change'));
+  check(JSON.parse(localStorage.getItem('skyscope1090.settings.v1')).layers.de.opacity===33,'opacity saved');
+  el('closeLayers').click();
   el('airports').click();
   check(!el('airportBar').hidden&&el('showAxes').checked,'airport controls');
   el('showStrips').click();
