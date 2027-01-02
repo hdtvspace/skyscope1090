@@ -230,6 +230,15 @@ Use this information for receiver monitoring only.
   check [OpenAIP's terms](https://www.openaip.net/legal) before commercial use.
   The [Tiles API](https://docs.openaip.net/?urls.primaryName=Tiles+API) requires
   a separate authorized key.
+- The US Federal Aviation Administration (FAA) publishes the
+  [TFR list and maps](https://tfr.faa.gov/tfr3/?page=list),
+  [Special Use Airspace](https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/Special_Use_Airspace/FeatureServer/0)
+  and [Boundary Airspace](https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/Boundary_Airspace/FeatureServer/0).
+  SkyScope joins TFR polygons to the published list by NOTAM number, reads
+  notice-wide dates from FAA XML on selection, requests simplified geometry
+  for SUA and ARTCC and applies its own styling and labels. These optional
+  references are fetched at runtime. SkyScope is independent of the FAA.
+  Always consult official notices and [schedules](https://sua.faa.gov/).
 - [NOAA nowCOAST](https://nowcoast.noaa.gov/) provides the
   [global longwave infrared mosaic](https://www.ospo.noaa.gov/products/imagery/gmgsi/)
   and continental US radar reflectivity via WMS. The map uses UTC image times from the service catalogs.

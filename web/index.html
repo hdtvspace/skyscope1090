@@ -73,7 +73,31 @@
     <details id="euLayers" open><summary>Europe</summary>
       <p>Historical reference only · no activation or flight information. Enabling a layer downloads its GeoJSON from <a target="_blank" rel="noopener noreferrer" href="https://github.com/wiedehopf/tar1090/tree/2658c46d962361cba11df30083af5d77ae73c21b/html/geojson">tar1090 on GitHub</a>.</p>
     </details>
-    <details id="usLayers"><summary>United States</summary><p>Contiguous US · select one radar source at a time.</p></details>
+    <details id="usLayers"><summary>United States</summary>
+      <p><button id="focusUS" type="button">Show contiguous US</button></p>
+      <p>Choose one radar source. FAA overlays can be combined. Published boundaries do not indicate activation. Check the <a href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener noreferrer">FAA TFR list ↗</a> for restrictions.</p>
+      <section id="tfrTools" class="us-tools" hidden>
+        <select id="tfrPicker" aria-label="FAA notice"></select>
+        <span id="noticeTitle"></span>
+        <small id="noticePeriod" role="status"></small>
+        <div><button id="tfrZoom" type="button" disabled>Show area</button>
+          <a id="noticeLink" href="https://tfr.faa.gov/tfr3/" target="_blank" rel="noopener noreferrer">FAA notice ↗</a></div>
+        <small>Some notices have no mapped area. Check the FAA notice for individual schedules and altitude limits.</small>
+      </section>
+      <section id="suaTools" class="us-tools" hidden>
+        <select id="suaPicker" aria-label="Special Use Airspace category">
+          <option value="">All areas</option><option value="MOA">Military operations</option>
+          <option value="R">Restricted</option><option value="W">Warning</option>
+          <option value="A">Alert</option><option value="P">Prohibited</option><option value="D">Danger</option>
+        </select>
+        <a href="https://sua.faa.gov/" target="_blank" rel="noopener noreferrer">Check FAA schedules ↗</a>
+      </section>
+      <section id="artccTools" class="us-tools" hidden>
+        <select id="artccPicker" aria-label="ARTCC airspace level">
+          <option value="U">Upper airspace</option><option value="L">Lower airspace</option>
+        </select>
+      </section>
+    </details>
     <section class="layer-import"><strong>Open local GeoJSON</strong>
       <p>Up to four files, 2 MiB each. Geometry stays in this tab.</p>
       <div><select id="layerRegion" aria-label="File region"><option value="worldLayers">World</option><option value="euLayers">Europe</option><option value="usLayers">United States</option></select>
@@ -83,6 +107,7 @@
   </div>
   <div class="layer-footer"><small>For observation only</small><button type="button" id="disableLayers">Turn all off</button></div>
 </dialog>
+<button type="button" id="tfrStatus" hidden aria-haspopup="dialog" aria-controls="layerCenter"></button>
 <div class="map-options" id="airportBar" hidden>
   <label><input id="showStrips" type="checkbox" checked> Runways</label>
   <label><input id="showAxes" type="checkbox" checked> Approach axes</label>
@@ -155,7 +180,7 @@
 <label>Max altitude (<span class="altUnit">ft</span>)<input id="maxAlt" type="number" step="any" placeholder="Any"></label>
 <label>Max range (<span id="rangeUnit">NM</span>)<input id="maxDist" type="number" min="0" step="any" placeholder="Any"></label>
 <button id="clearFilters" type="button">Reset advanced filters</button></div></details><div class="table-scroll"><table><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty">Waiting for aircraft.json…</div></div><div class="table-footer"><span id="foot">Waiting for receiver data</span><button class="quiet" id="clear">Clear selection</button></div></section></main>
-<footer class="bottom"><span>SkyScope 1090 <b>v0.19.0</b> · <a href="LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Data &amp; licenses</a></span><span id="clock">—</span><span>For reception monitoring · Not for navigation</span></footer>
+<footer class="bottom"><span>SkyScope 1090 <b>v0.20.0</b> · <a href="LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">Data &amp; licenses</a></span><span id="clock">—</span><span>For reception monitoring · Not for navigation</span></footer>
 <dialog id="flightIDs" aria-labelledby="idTitle" aria-describedby="idDisclaimer">
   <div class="settings-head">
     <div><h2 id="idTitle">Flight ID guide</h2><p>Local reference · <span id="idCount" role="status"></span></p></div>

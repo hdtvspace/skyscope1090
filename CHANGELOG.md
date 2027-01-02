@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0 — US Airspace
+
+- Add three optional FAA overlays in **Layers → United States** and a shortcut to the contiguous US.
+- Show TFR polygons alongside the published notice list, including notices without a mapped area. Select a notice for its UTC window, an FAA link and a map view covering all available parts.
+- Filter Special Use Airspace by category and switch ARTCC boundaries between upper and lower airspace.
+- Fetch data on demand and share it in RAM. Remove expired overlays if refresh fails. Published areas do not indicate activation.
+
 ## 0.19.0 — Satellite & Weather
 
 - Combine NOAA infrared imagery with RainViewer, DWD, IEM NEXRAD or NOAA radar. Adjust opacity independently.

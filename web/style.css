@@ -283,3 +283,13 @@ body.kiosk .map{height:100%;min-height:0}
   .layer-content{padding:0 9px}
   .overlay-row{padding:8px;grid-template-columns:1fr minmax(58px,22%) 3em auto;gap:3px}
 }
+
+/* FAA reference controls */
+#tfrStatus:not([hidden]){display:block;width:100%;border-radius:0;border:0;border-top:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:.82rem;padding:6px 12px;white-space:normal}
+#tfrStatus::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:#f26672}
+#tfrStatus:hover{color:var(--accent)}
+.us-tools:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:2px 12px 12px 35px;font-size:.86rem;line-height:1.4;overflow-wrap:anywhere}
+.us-tools select{appearance:none;box-sizing:border-box;width:100%;min-width:0;text-overflow:ellipsis;padding-right:28px;background:linear-gradient(45deg,transparent 50%,var(--muted) 50%) right 15px center/5px 5px no-repeat,linear-gradient(135deg,var(--muted) 50%,transparent 50%) right 10px center/5px 5px no-repeat,var(--panel)}
+.us-tools small{color:var(--muted);font-size:.94em}
+.us-tools :empty:not(select){display:none}
+.us-tools div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}

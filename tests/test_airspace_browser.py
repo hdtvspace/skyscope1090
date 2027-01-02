@@ -48,6 +48,8 @@ try{
   el('openLayers').click();
   check(el('layerCenter').open&&el('layer-de').disabled,'reference files stay offline in demo');
   check(el('layerCenter').scrollWidth<=el('layerCenter').clientWidth+1,'layer center width');
+  for(const key of ['tfr','sua','artcc'])check(el('layer-'+key).disabled,'FAA layers stay offline in demo');
+  check(el('tfrStatus').hidden,'no TFR status in demo');
   const opacity=el('layer-de').closest('div').querySelector('input[type=range]');
   opacity.value='33';
   opacity.dispatchEvent(new Event('input'));

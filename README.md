@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.19.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.20.0.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -98,6 +98,7 @@ Open the new port in your browser. The previous installation can be updated even
 
 ## Features
 
+- [US airspace](#us-airspace) with FAA temporary flight restrictions, category filters for Special Use Airspace and upper or lower ARTCC boundaries.
 - [Multi-Station Dashboard](#multi-station-dashboard) with live readings, 24-hour trends and directional ADS-B range for up to eight receivers.
 - [Flight ID guide](#flight-id-guide) for military callsigns, drones, rescue helicopters and balloons. Search by ID or radio name even when the receiver is offline.
 - [Weather Center](#weather-center) in Airspace with regional observations, selectable airport reports, wind, radar, warnings and a receiver history comparison.
@@ -733,6 +734,22 @@ Enabling a reference sends a direct request from the browser to raw.githubuserco
 
 **Local GeoJSON** works offline. Select World, Europe or United States, then choose a file. Use WGS84 longitude / latitude with point, line or polygon geometry, including multi-geometries and collections. A short name property can be displayed at zoom 6 and above. Up to four files can be open at once, each up to 2 MiB, 30,000 positions and 1,000 shapes. Files stay in the current tab and are removed on reload. Import only data you may use.
 
+## US airspace
+
+Open **Layers → United States** in live mode. Use **Show contiguous US** to move the map from another region, then zoom or pan normally. You can combine all three FAA overlays with a basemap, radar and satellite imagery. The overlays start off. This browser remembers your switches, opacity, SUA category and ARTCC level.
+
+| Layer | What the map shows | Controls |
+| --- | --- | --- |
+| Temporary Flight Restrictions (TFR) | Red outlines and shading for published polygons that match an entry in the FAA list | Choose a notice to read its description and request the overall UTC window. **Show area** fits all its mapped parts. **No shape** means the notice is listed but has no matching polygon. |
+| Special Use Airspace (SUA) | Amber outlines and light shading | Show all areas or select military operations, restricted, warning, alert, prohibited or danger areas. |
+| Air Route Traffic Control Centers (ARTCC) | Dashed blue boundaries with center identifiers | Select upper or lower airspace. Upper is the default. |
+
+Select the **TFR** timestamp above the map to reopen the list. The timestamp is the map service response time. A notice may have several schedules, altitude ranges or unmapped areas. An unknown date remains unknown. Weather playback changes only the imagery. It does not reconstruct historical airspace.
+
+**For observation only.** Boundaries are simplified and may be incomplete or delayed. Shading does not establish whether an area is active. Check the [FAA TFR list](https://tfr.faa.gov/tfr3/?page=list), individual NOTAMs and [SUA schedules](https://sua.faa.gov/). Never use SkyScope for navigation or flight planning.
+
+**Network and storage.** The receiver fetches the selected layers on demand without an API key. FAA and its GIS provider receive the public IP of the receiver and the requested dataset or notice ID. No aircraft data or station coordinates are sent. The shared RAM cache holds the TFR list and polygons for up to five minutes, and each other dataset for up to 24 hours. Individual notice details are requested only for a selection and expire with the list. The server rejects TFR map timestamps older than ten minutes. Expired layers disappear on a failed refresh. Turn the layer off and on to retry, or wait for the automatic retry. No airspace files are written to the receiver SD card. These layers are disabled in demo mode and in the standalone preview.
+
 ## Airports, runways and measurements
 
 Open **Airports** above the Airspace map. At zoom 7 and above, the map shows medium and large airports. Zoom 9 adds smaller airfields. Select a code to center on the airport and zoom in. At zoom 11 and above, **Runways** draws open surfaces with usable endpoint coordinates. **Approach axes** adds a dashed five-kilometre extension with arrows toward each end. These are geometric illustrations only. They do not indicate the active runway, an instrument procedure, a cleared approach or current operating conditions. Never use SkyScope for navigation.
@@ -772,6 +789,7 @@ The **application code** uses the [MIT License](LICENSE). See [third-party notic
 | DWD | Observations, forecast, district warnings and optional radar | Deutscher Wetterdienst, see the linked reuse terms. |
 | AEMET | Coastal weather and optional regional radar | Fuente: AEMET. Authentication required for station records and regional radar. |
 | NOAA Aviation Weather Center | METAR, TAF, SIGMET | Public API with request limits. |
+| FAA | Optional TFR, SUA and ARTCC overlays | [FAA references and transformation notes](THIRD_PARTY_NOTICES.md#map-rendering-and-layers). |
 | NOAA nowCOAST | Optional infrared and US radar | [NOAA nowCOAST](https://nowcoast.noaa.gov/) time-enabled WMS. |
 | Iowa Environmental Mesonet | Optional US radar | [IEM tile services](https://mesonet.agron.iastate.edu/ogc/) for archived NEXRAD mosaics. |
 | RainViewer | Optional weather overlay | Past radar frames only. Intended for personal/educational/small community use per current API guidance; zoom 7 native, upscaled beyond it. Coverage may be incomplete. |
@@ -849,6 +867,7 @@ mictronics_data.py  optional aircraft identity cache importer
 server.py      read-only decoder HTTP server (stdlib)
 storage.py     recorder batching and Linux write counters
 storage-profile.sh  administrator helper for installed receivers
+us_airspace.py  on-demand FAA reference overlays and notice windows
 weather.py     regional selection, background cache and on-demand radar
 weather_sources.py   DWD, AEMET, NOAA, IEM and RainViewer adapters
 weather-setup.sh     local profile and optional AEMET key
@@ -871,6 +890,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.20.0** · [US airspace](#us-airspace).
 - **Shipped in 0.19.0** · [Satellite and weather playback](#satellite-and-weather-playback).
 - **Shipped in 0.18.0** · [Map Layer Center](#map-layer-center).
 - **Shipped in 0.17.2** · [German ultralights and ICAO special designators](#ultralight-aircraft).

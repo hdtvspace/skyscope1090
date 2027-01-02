@@ -1,5 +1,6 @@
 // SkyScope reference overlays. Only declarative geometry and short names are read.
 import {project,wrap,clamp} from './core.mjs';
+import {setupUS} from './us-layers.mjs';
 
 export const layerSource='https://github.com/wiedehopf/tar1090/tree/2658c46d962361cba11df30083af5d77ae73c21b/html/geojson';
 const rawLayers=layerSource.replace('github.com','raw.githubusercontent.com').replace('/tree/','/');
@@ -14,12 +15,13 @@ export const europeanLayers=[
 export function layerOpacity(value,def=75){
   return Number.isFinite(value)?clamp(Math.round(value),0,100):def;
 }
-export function readGeometry(doc){
+export function readGeometry(doc,faa=false){
   const shapes=[];
-  let budget=30000;
+  const maxShapes=faa?6000:1000;
+  let budget=faa?180000:30000,group='';
   const fail=()=>{throw Error('Use GeoJSON in longitude / latitude, up to 30,000 points and 1,000 shapes.')};
   function shape(paths,kind,label){
-    if(!Array.isArray(paths)||!paths.length||shapes.length>=1000)fail();
+    if(!Array.isArray(paths)||!paths.length||shapes.length>=maxShapes)fail();
     let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
     const coordinates=paths.map(path=>{
       if(!Array.isArray(path)||path.length<(kind==='area'?4:kind==='line'?2:1))fail();
@@ -38,7 +40,7 @@ export function readGeometry(doc){
       return points;
     });
     if(right-left>256)fail();
-    shapes.push({coordinates,kind,label,left,right,top,bottom});
+    shapes.push({coordinates,kind,label,group,left,right,top,bottom});
   }
   function geometry(g,label,depth=0){
     if(!g||depth>5)fail();
@@ -59,8 +61,9 @@ export function readGeometry(doc){
     }
   }
   const features=doc?.type==='FeatureCollection'?doc.features:[doc];
-  if(!Array.isArray(features)||features.length>1000)fail();
+  if(!Array.isArray(features)||features.length>maxShapes)fail();
   for(const entry of features){
+    group=faa?entry?.properties?.code||'':'';
     if(entry?.type!=='Feature'){geometry(entry,'');continue}
     const name=entry.properties?.name;
     if(entry.geometry!==null)geometry(entry.geometry,typeof name==='string'?name.trim().slice(0,55):'');
@@ -76,9 +79,12 @@ export function drawGeometry(map,sets,ink,halo){
   const [cx,cy]=project(...map.center,0),dy=h/2-cy*scale;
   const labels=[];
   ctx.save();
-  ctx.lineWidth=1.6;ctx.lineJoin='round';
-  for(const {shapes,color,opacity} of sets){
+  ctx.lineJoin='round';
+  for(const {shapes,color,opacity,us} of sets){
     if(!opacity)continue;
+    ctx.lineWidth=us==='tfr'?2.4:us==='sua'?1.1:1.6;
+    ctx.setLineDash?.(us==='artcc'?[6,4]:[]);
+    const minZoom=us==='tfr'?5:us==='artcc'?4:us==='sua'?7:6;
     ctx.strokeStyle=ctx.fillStyle=color;
     for(const {coordinates,kind,label,left,right,top,bottom} of shapes){
       const mid=(left+right)/2,dx=w/2+(wrap(mid-cx+128,256)-128-mid)*scale;
@@ -93,16 +99,23 @@ export function drawGeometry(map,sets,ink,halo){
         }
         if(kind==='area')ctx.closePath();
       }
-      if(kind!=='line'){
-        ctx.globalAlpha=opacity*(kind==='point'?1:.16);
+      if(kind!=='line'&&us!=='artcc'){
+        ctx.globalAlpha=opacity*(kind==='point'?1:us==='sua'?.09:us==='tfr'?.24:.16);
         ctx.fill('evenodd');
       }
       ctx.globalAlpha=opacity;ctx.stroke();
       const x=mid*scale+dx,y=(top+bottom)*scale/2+dy+(kind==='point'?16:0);
-      if(label&&zoom>=6&&labels.length<24&&x>0&&x<w&&y>0&&y<h&&
-        !labels.some(l=>Math.abs(x-l.x)<138&&Math.abs(y-l.y)<18))labels.push({x,y,label,opacity});
+      if(label&&zoom>=minZoom&&x>0&&x<w&&y>0&&y<h){
+        const hit=labels.findIndex(l=>Math.abs(x-l.x)<138&&Math.abs(y-l.y)<18);
+        if(hit<0&&labels.length<24)labels.push({x,y,label,opacity,us});
+        else if(us==='tfr'){
+          const i=hit<0?labels.findIndex(l=>l.us!=='tfr'):hit;
+          if(i>=0&&labels[i].us!=='tfr')labels[i]={x,y,label,opacity,us};
+        }
+      }
     }
   }
+  ctx.setLineDash?.([]);
   ctx.textAlign='center';ctx.font='600 11px system-ui';ctx.lineWidth=3;
   ctx.strokeStyle=halo;ctx.fillStyle=ink;
   for(const {x,y,label,opacity} of labels){
@@ -141,6 +154,7 @@ export class LayerCenter{
     el('euLayers').querySelector('summary').after(germany.box);
     this.addRow('usLayers','nexrad','NEXRAD','Iowa Environmental Mesonet','#5f9bea',null,62);
     this.addRow('usLayers','noaa','NOAA radar','nowCOAST reflectivity','#b392e3',null,62);
+    setupUS(this,readGeometry);
     for(const [id,title,file,year,color] of europeanLayers)
       this.addRow('euLayers',id,title,'Reference · '+year,color,file);
     el('disableLayers').onclick=()=>{
@@ -218,25 +232,28 @@ export class LayerCenter{
       const isRadar=['rain','dwd','noaa','nexrad'].includes(id),isAip=id==='aip';
       if(isRadar||id==='satellite')toggle.disabled=el('rain').disabled;
       else if(isAip)toggle.disabled=!cfg.aipKey||el('aip').disabled;
-      else toggle.disabled=!!row.file&&this.demo();
+      else toggle.disabled=!!(row.file||row.us)&&this.demo();
       toggle.checked=!toggle.disabled&&(isRadar?cfg.rain&&cfg.radarSource===id:isAip?cfg.aip:id==='satellite'?cfg.satellite===true:state.enabled===true);
       slider.value=layerOpacity(state.opacity,row.def);row.pct.textContent=slider.value+'%';
       slider.disabled=toggle.disabled;
+      const info=row.us?.sync();
       if(toggle.checked){
         active++;
         if(row.file&&!row.shapes&&!row.pending&&!row.error)this.load(row);
         if(row.error)failed++;
-        if(row.shapes)this.visible.push({shapes:row.shapes,color:row.color,opacity:Number(slider.value)/100,source:row.file});
+        if(row.shapes)this.visible.push({shapes:row.shapes,color:row.color,opacity:Number(slider.value)/100,source:row.file,us:row.us?id:null});
       }else if(row.pending){row.pending.abort();row.pending=null}
       meta.textContent=toggle.disabled?(isAip?'Add API key in Setup':this.demo()?'Available in live mode':'Disabled on receiver'):
         toggle.checked&&row.error?'Unavailable · toggle to retry':row.pending?'Loading…':
-        row.note+(row.shapes?' · '+row.shapes.length+' shapes':'');
+        info??(row.note+(row.shapes?' · '+row.shapes.length+' shapes':''));
       row.box.classList.toggle('overlay-active',toggle.checked);
     }
     el('layerCount').textContent=failed?'!':active||'';
     el('layerCount').hidden=!active;
     el('openLayers').title=failed?'A reference layer is unavailable':'Map Layer Center';
     el('disableLayers').disabled=!active;
+    const order={artcc:-2,sua:-1,tfr:1};
+    this.visible.sort((a,b)=>(order[a.us]||0)-(order[b.us]||0));
     this.map.overlays=this.visible;
     this.map.aipAlpha=this.opacity('aip',85);
     this.map.satelliteAlpha=this.opacity('satellite',48);

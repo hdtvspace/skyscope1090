@@ -89,6 +89,8 @@ function updateMapProvider(){
     const product=weatherProducts[track.source];
     if(product)link(product.credit,product.link);
   }
+  if(layerCenter.visible.some(row=>row.us==='artcc'||row.us==='sua'))link('FAA · Airspace','https://adds-faa.opendata.arcgis.com/');
+  if(layerCenter.visible.some(row=>row.us==='tfr'))link('FAA · TFR notices','https://tfr.faa.gov/tfr3/');
   if(layerCenter.visible.some(row=>row.source))link('Reference · tar1090 (historical)',layerSource);
   if(!a.childNodes.length)a.append('Offline geographic grid');
 }
