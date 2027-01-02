@@ -174,9 +174,9 @@ test('catalog designators are unique and resolve to drawable vector profiles',as
     for(const t of row.codes.split(' ')){
       assert.match(t,/^[A-Z0-9]{2,5}$/);
       assert.ok(!codes.has(t),t);codes.add(t);
-      const helicopter=row.role==='Helicopter';
-      const profile=markerProfile({t,category:helicopter?'A3':'A7'});
-      assert.equal(profile.kind==='rotorcraft',helicopter,t);
+      const rotorcraft=['Helicopter','Autogyro'].includes(row.role);
+      const profile=markerProfile({t,category:rotorcraft?'A3':'A7'});
+      assert.equal(profile.kind==='rotorcraft',rotorcraft,t);
       assert.notEqual(profile.kind,'unknown',t);
       assert.ok(record(profile,150).paths.length,t);
     }

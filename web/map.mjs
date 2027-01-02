@@ -317,7 +317,7 @@ export class RadarMap {
       ctx.globalAlpha=(a.seen_pos??0)>20?.5:1;
       drawSymbol(ctx,profile,size,fill,heading);
       ctx.restore();
-      if(this.opts.labels||this.selected)labels.push({hex:a.hex,caption:a.flight||a.hex,x,y,r:selected?radius:size/2,selected});
+      if(this.opts.labels||this.selected)labels.push({hex:a.hex,caption:a.flight||a.r||a.hex,x,y,r:selected?radius:size/2,selected});
     }
     this.drawLabels(labels,text,accent,mapBg);
     this.tools?.drawMeasure(mapBg,accent);

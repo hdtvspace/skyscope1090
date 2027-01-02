@@ -7,7 +7,7 @@ import re
 import sqlite3
 from standing_data import connect_readonly
 from mictronics_data import cache_path, optional_cache, metadata
-from targets import vehicle_name
+from targets import non_aircraft, vehicle_name
 
 
 def code(value):
@@ -93,6 +93,12 @@ PASSENGER_REFERENCE = {
     '4ACA07': ('SE-RPG', 'B738', 'Boeing', '737-8JP', '2016', '42077', '2'),
 }
 
+# Community reports without a verified model. A German UL registration does
+# not establish the narrower ICAO ULAC designator, engine or manufacturer.
+UL_REPORTS = {
+    '3FFD71': ('D-MMLW', 'Meine Liebe Wa Wa!'),
+}
+
 
 def type_code(value):
     value = code(value)
@@ -151,6 +157,22 @@ def resolve_identity(db, plane, secondary=None):
                     and not aircraft.get('model')):
                 aircraft['model'] = found['description']
                 aircraft['mictronics'] = True
+    # Apply reports last, after both databases. Do not mix a nickname with
+    # another registration or silently assign a type to the logbook.
+    report = UL_REPORTS.get(ident)
+    if (report and not non_aircraft(plane) and typ in ('', 'ULAC')
+            and code(plane.get('category')) in ('', 'A0', 'A1', 'B0', 'B4', 'C0')
+            and not any(re.fullmatch(r'[HAGST][1-8][JPT]|L[2-8][JPT]|L1J', code(label))
+                        for label in (plane.get('desc'), plane.get('model'), aircraft.get('model')))):
+        reported_reg, nickname = report
+        compact = reported_reg.replace('-', '')
+        flight = code(plane.get('flight'))
+        different_reg = re.fullmatch(r'D-?M[A-Z]{3}', flight) and flight.replace('-', '') != compact
+        if not different_reg and reg in ('', reported_reg, compact):
+            if not reg:
+                reg = reported_reg
+                aircraft['identity_reference'] = True
+            aircraft['reported_nickname'] = nickname
     return typ, reg, aircraft, reference, False
 
 
@@ -166,7 +188,8 @@ def enrich_snapshot(path, snapshot):
             if isinstance(plane, dict) and code(plane.get('hex')) in DISPUTED:
                 result.append(dict(plane, disputed_label=DISPUTED[code(plane['hex'])]))
                 continue
-            if not isinstance(plane, dict) or (type_code(plane.get('t')) and registration(plane.get('r'))):
+            if not isinstance(plane, dict) or (type_code(plane.get('t')) and registration(plane.get('r'))
+                                               and code(plane.get('hex')) not in UL_REPORTS):
                 result.append(plane)
                 continue
             typ, reg, identity, _, mismatch = resolve_identity(db, plane, secondary)
@@ -181,6 +204,8 @@ def enrich_snapshot(path, snapshot):
             if additions:
                 additions['identity_source'] = ('mictronics' if identity.get('identity_mictronics') else
                                                 'reference' if identity.get('identity_reference') else 'vrs')
+            if identity.get('reported_nickname'):
+                additions['reported_nickname'] = identity['reported_nickname']
             result.append(dict(plane, **additions) if additions else plane)
         return dict(snapshot, aircraft=result)
 
@@ -292,11 +317,14 @@ def lookup(path, plane, *, secondary_path=None):
             data.update(reference=True, serial=aircraft.get('serial'),
                         category='General aviation' if ident in REFERENCE else 'Passenger')
             engines, engine_name = engines or aircraft.get('engines'), engine_name or ('Piston' if ident in REFERENCE else 'Jet')
+        if aircraft.get('reported_nickname'):
+            data.update(reported_nickname=aircraft['reported_nickname'], category='Ultralight',
+                        family='Ultralight aircraft')
         # These individual GA aircraft have no verified scheduled route. A
         # school, registration or reused callsign is not evidence of a destination.
         if ident in DISPUTED:
             route = {'status': 'disputed'}
-        elif reference and ident in REFERENCE:
+        elif (reference and ident in REFERENCE) or aircraft.get('reported_nickname'):
             route = {'status': 'general-aviation'}
         else:
             route = route_info(db, flight, reg) if db else {'status': 'unknown'}

@@ -111,6 +111,14 @@ try{
   check(symbol.dataset.shape==='a220'&&el('selectedModel').textContent==='BD-500-1A10','parked A220');
   check(el('selectedSpecs').textContent.includes('Airbus A220-100'),'recognizable family');
   filter('all');
+  el('search').value='little wing';
+  el('search').dispatchEvent(new Event('input'));
+  check(el('rows').children.length===1,'UL nickname search');
+  select('D-MABC');
+  check(symbol.dataset.shape==='ultralight'&&el('selectedModel').textContent==='Ultralight aircraft','UL symbol');
+  check(el('selectedSpecs').textContent.includes('Little Wing')&&el('selectedType').hidden,'UL report without type');
+  el('search').value='';
+  el('search').dispatchEvent(new Event('input'));
   select('CHX42');
   check(el('photoBox').hidden&&el('spotBadge').hidden,'no external photos or local log in demo');
   const follows=()=>el('follow').getAttribute('aria-pressed')==='true';
@@ -230,7 +238,12 @@ class DemoHandler(Handler):
         elif self.path.startswith('/analytics.html?demo=1'):
             payload = payload.replace(b'</body>', HISTORY_CHECK+b'</body>')
         elif self.path == '/demo.mjs':
-            payload = payload.replace(b'const period=(seconds)', b"aircraft[6].flight='7777XCAN';const period=(seconds)")
+            payload = payload.replace(b'const period=(seconds)', (
+                b"aircraft[6].flight='7777XCAN';"
+                b"Object.assign(aircraft[11],{flight:'',r:'D-MABC',t:'',category:'B4',reported_nickname:'Little Wing'});"
+                b"const period=(seconds)"))
+            payload = payload.replace(b'function demoDetails(a){',
+                                      b'function demoDetails(a){if(a.reported_nickname)return {reported_nickname:a.reported_nickname};')
         return super().respond(code, payload, *args, **kwargs)
 
 

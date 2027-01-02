@@ -145,6 +145,10 @@ catalogue, analytics provider or additional runtime library is used.
   Historical registrations are documented by the [Finnish Aviation Museum (OH-FIN)](https://ilmailumuseo.fi/en/pallo/)
   and [Swiss safety investigation report (HB-QIK), p. 16](https://www.sust-stsb.admin.ch/media/publications/aviation/reports/AV_20120915_01/1330-de.pdf#page=16).
   These examples establish no current assignment. The guide includes no flight tracks or third-party images.
+- The D-MMLW registration, ICAO24 address and nickname are a community report.
+  The [DAeC registration guide](https://lsgb.daec.de/media/files/2012/luftsportgeraete_buero/formulare/technik/Kennzeichen_kurz_2009-10.pdf)
+  documents the German D-M format. [ICAO special designators](https://www.icao.int/operational-safety/doc-8643-aircraft-type-designators/special-designators)
+  describe the ULAC, UHEL and GYRO codes. Neither source verifies this individual address or a specific airframe model.
 - The additional D-EIIH reference uses the [Itzehoer Luftsportverein aircraft page](https://fliegen-itzehoe.de/der-ilv/motorflug/)
   and [club airfield website](https://fliegen-itzehoe.de/). The individual ICAO24
   match was checked against the public [D-EIIH record](https://www.flightradar24.com/data/aircraft/d-eiih).

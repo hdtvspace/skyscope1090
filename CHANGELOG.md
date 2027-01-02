@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.2 — German ultralights
+
+- Add the community report for D-MMLW (3FFD71) and show its searchable nickname separately from the model. Keep the type field empty when no type is known.
+- Recognize German D-M registrations in the live view and replay. Add a compact ultralight symbol and recognize the ICAO special designators ULAC, UHEL and GYRO.
+- Use the registration as the display label when a callsign is missing. Raw decoder data and callsign fields remain unchanged.
+
 ## 0.17.1 — Aircraft photos and MapLibre source maps
 
 - Request photo metadata from the official Planespotters API through the receiver after a click. Accept the provider's separate thumbnail host, show specific failure messages and retain a manual photo link.

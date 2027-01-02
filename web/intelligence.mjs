@@ -1,6 +1,6 @@
 // Local aircraft selection, conservative route estimates and presentation (MIT).
 import {flightIDEntry} from './flight-ids.mjs';
-import {aircraftFamily,isGroundStation,groundVehicle,displayType,markerProfile,h145Variant,coord,finite,haversine,rad,longitude,destination,clamp} from './core.mjs';
+import {aircraftFamily,isGroundStation,groundVehicle,displayType,germanUltralight,markerProfile,h145Variant,coord,finite,haversine,rad,longitude,destination,clamp} from './core.mjs';
 
 export class SelectionLookup {
   constructor(fetchJSON, changed) {
@@ -181,6 +181,7 @@ export function aircraftName(a,data={}){
   if(!type&&!usable(model)){
     if(flightIDEntry(data.flight_id)?.group==='Helicopters')return 'Rescue helicopter · callsign match';
     if(markerProfile({...a,model:a.model||data.model}).kind==='rotorcraft')return 'Helicopter';
+    if(germanUltralight(a,data))return 'Ultralight aircraft';
   }
   if(model)return !maker||model.toUpperCase().startsWith(maker.toUpperCase())?model:maker+' '+model;
   const family=modelFamilies.get(type);

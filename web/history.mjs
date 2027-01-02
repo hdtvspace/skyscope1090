@@ -167,7 +167,7 @@ async function loadTrack(id,manual=false){
     const s=data.session;
     txt('sessionLabel',s.hex+' · '+sources(s.sources)+' · '+fmt(s.samples)+' samples');
     txt('flightTitle',s.flight||s.reg||s.hex);
-    const model=aircraftName({t:s.type,desc:s.description});
+    const model=aircraftName({t:s.type,r:s.reg,desc:s.description});
     txt('flightModel',[s.reg,s.type,model].filter(Boolean).join(' · '));
     $('mapEmpty').hidden=true;
     $('timeline').min=String(trail[0].time);$('timeline').max=String(trail.at(-1).time);
@@ -198,7 +198,7 @@ function renderPlayback(){
   txt('altitude',p?.ground?'Ground':value(p?.alt_ft,'alt'));txt('groundSpeed',value(p?.gs_kt,'speed'));
   txt('distance',value(p?.range_km,'dist',1));txt('rssi',finite(p?.rssi_dbfs)?fmt(p.rssi_dbfs,1)+' dBFS':'—');
   txt('pointSource',p?SOURCE_NAMES[p.source]||p.source:'—');
-  const markers=p?[{hex:s.hex,flight:s.flight||s.reg,t:s.type,lat:p.lat,lon:p.lon,position:true,
+  const markers=p?[{hex:s.hex,flight:s.flight||s.reg,r:s.reg,t:s.type,desc:s.description,lat:p.lat,lon:p.lon,position:true,
     seen_pos:0,track:p.track,altitude:p.ground?'ground':p.alt_ft,source:SOURCE_NAMES[p.source]||'Other'}]:[];
   map.setData(markers,null,s.hex,trail);drawProfile();
 }

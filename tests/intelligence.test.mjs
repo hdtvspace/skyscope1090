@@ -3,12 +3,34 @@ import assert from 'node:assert/strict';
 import {estimateLeg,aircraftName,airportFlag,SelectionLookup,drawItinerary} from '../web/intelligence.mjs';
 import {demo,demoDetails} from '../web/demo.mjs';
 import {RadarMap} from '../web/map.mjs';
-import {normalize,converted} from '../web/core.mjs';
+import {normalize,converted,displayType,markerProfile,matchesAircraftSearch} from '../web/core.mjs';
 
 const from={lat:50,lon:7}, to={lat:49,lon:7,iata:'XYZ'};
 const route={status:'probable',stops:[from,to]};
 const plane={hex:'AAAAAA',flight:'XYZ101',position:true,lat:49.9,lon:7,track:180,seen_pos:1,gs:200};
 const now=Date.UTC(2026,1,1,23,55);
+
+test('German UL registrations supply a searchable display class without inventing a type',()=>{
+  const a={hex:'3FFD71',r:'D-MMLW',t:'ZZZZ',desc:'L1P',reported_nickname:'Meine Liebe Wa Wa!'};
+  for(const q of ['D-MMLW','DMMLW','3ffd71','Wa Wa!','ultralight'])assert.ok(matchesAircraftSearch(a,q),q);
+  assert.equal(displayType(a),'');
+  for(const r of ['D-MMLW','dmmlw',' D-MAbC ']){
+    assert.equal(aircraftName({...a,r}),'Ultralight aircraft');
+    assert.equal(markerProfile({...a,r}).shape,'ultralight');
+  }
+  assert.equal(aircraftName({r:a.r,model:'Ikarus C42'}),'Ikarus C42');
+  assert.equal(aircraftName({r:a.r,t:'DA40'}),'Diamond DA40 Diamond Star');
+  assert.equal(aircraftName({t:'ULAC'}),'Ultralight aircraft');
+  assert.equal(aircraftName({t:'UHEL'}),'Ultralight helicopter');
+  assert.equal(aircraftName({t:'GYRO'}),'Ultralight autogyro');
+  for(const t of ['UHEL','GYRO'])assert.equal(markerProfile({t,r:a.r}).kind,'rotorcraft');
+  for(const other of [{flight:'DMMLW'},{r:'D-MABCX'},{r:'D-MA12'},{r:'D-MAB'},{r:'D-EABC'},
+    {r:a.r,t:'A320'},{r:a.r,category:'C2'},{r:a.r,category:'A7'},{r:a.r,desc:'L2J'},
+    {r:a.r,disputed_label:'D-TEST'},{r:a.r,flight:'7777XCAN'}]){
+    assert.notEqual(aircraftName(other),'Ultralight aircraft');
+    assert.notEqual(markerProfile(other).shape,'ultralight');
+  }
+});
 
 test('business jet names work offline and avionics require explicit model data',()=>{
   assert.equal(aircraftName({t:'fa8x',flight:'EASYIII',desc:'L3J'}),'Dassault Falcon 8X');

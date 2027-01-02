@@ -65,6 +65,16 @@ class MictronicsTests(unittest.TestCase):
             self.assertEqual(result[1:3], original['aircraft'][1:3])
             self.assertEqual(result[3]['r'], 'N123')
 
+    def test_ultralight_report_yields_to_imported_registration(self):
+        with sqlite3.connect(self.secondary) as db:
+            db.execute("INSERT INTO aircraft VALUES ('3FFD71', 'D-MABC', 'ULAC', '')")
+        plane = {'hex': '3ffd71'}
+        data = lookup(self.primary, plane)
+        self.assertEqual(data['registration'], 'D-MABC')
+        self.assertNotIn('reported_nickname', data)
+        row, = enrich_snapshot(self.primary, {'aircraft':[plane]})['aircraft']
+        self.assertEqual(row, dict(plane, r='D-MABC', t='ULAC', identity_source='mictronics'))
+
     def test_two_reported_passenger_aircraft_keep_routes(self):
         self.make_primary()
         for ident, call, stops in [('4AC9EB', 'SAS827', ['ENGM','EHAM']), ('4ACA07', 'NSZ5422', ['LEAL','EFHK'])]:

@@ -133,6 +133,41 @@ class StandingDataTests(unittest.TestCase):
         self.assertFalse(data.get('reference'))
         self.assertNotIn('serial', data)
 
+    def test_ultralight_registration_only_report(self):
+        for path in (None, self.db):
+            raw = {'hex': '3ffd71', 'flight': 'XYZ1', 'category': 'B4', 't': 'ZZZZ'}
+            data = lookup(path, raw)
+            self.assertEqual((data['registration'], data['reported_nickname']),
+                             ('D-MMLW', 'Meine Liebe Wa Wa!'))
+            self.assertEqual(data['category'], 'Ultralight')
+            self.assertEqual(data['route'], {'status': 'general-aviation'})
+            for key in ('type', 'model', 'maker', 'engine', 'engines', 'year', 'serial'):
+                self.assertFalse(data.get(key), key)
+            row, = enrich_snapshot(path, {'aircraft': [raw]})['aircraft']
+            self.assertEqual(row, dict(raw, r='D-MMLW', identity_source='reference',
+                                       reported_nickname='Meine Liebe Wa Wa!'))
+            self.assertNotIn('r', raw)
+            confirmed = dict(hex='3FFD71', t='ULAC', r='DMMLW')
+            row, = enrich_snapshot(path, {'aircraft': [confirmed]})['aircraft']
+            self.assertEqual(row, dict(confirmed, reported_nickname='Meine Liebe Wa Wa!'))
+            self.assertEqual(lookup(path, confirmed)['type'], 'ULAC')
+
+    def test_ultralight_conflicts_and_callsigns_never_supply_identity(self):
+        for delta in [dict(hex='~3FFD71'), dict(hex='3FFD710'), dict(hex='123456', flight='DMMLW'),
+                      dict(flight='D-MABC'), dict(r='D-MABC'), dict(t='B738'), dict(desc='L2J'),
+                      dict(category='A7'), dict(category='C2'), dict(flight='7777XCAN')]:
+            plane = {'hex': '3FFD71', **delta}
+            data = lookup(None, plane)
+            self.assertNotIn('reported_nickname', data, delta)
+            self.assertEqual(data['registration'], plane.get('r',''))
+            self.assertEqual(enrich_snapshot(None, {'aircraft':[plane]})['aircraft'], [plane])
+        import sqlite3
+        with sqlite3.connect(self.db) as db:
+            db.execute("INSERT INTO aircraft VALUES ('3FFD71','D-MNEW','C42','Ikarus','C42','','')")
+        data = lookup(self.db, {'hex':'3FFD71'})
+        self.assertEqual((data['registration'], data['type']), ('D-MNEW','C42'))
+        self.assertNotIn('reported_nickname', data)
+
     def test_itz_reference_and_disputed_address_stay_separate(self):
         import sqlite3
         with sqlite3.connect(self.db) as db:
@@ -353,7 +388,8 @@ class StandingDataTests(unittest.TestCase):
         original = json.dumps({'aircraft': [{'hex': 'abcdef', 'flight': 'XYZ1'},
                                              {'hex': '3472CA', 'flight': 'CNA10'},
                                              {'hex': 'A00001', 'flight': 'RCH123'},
-                                             {'hex': 'A00002', 'flight': 'CHX42', 'category': 'A7'}]})
+                                             {'hex': 'A00002', 'flight': 'CHX42', 'category': 'A7'},
+                                             {'hex': '3ffd71'}]})
         path.write_text(original)
         with urlopen(endpoint+'A00002') as response:
             result = json.load(response)
@@ -365,7 +401,14 @@ class StandingDataTests(unittest.TestCase):
             self.assertTrue(data['reference'])
             self.assertEqual(data['route']['status'], 'general-aviation')
         with urlopen(base+'api/aircraft') as response:
-            self.assertEqual(json.load(response)['aircraft'][1]['r'], 'EC-NUV')
+            aircraft = json.load(response)['aircraft']
+            self.assertEqual(aircraft[1]['r'], 'EC-NUV')
+            self.assertEqual(aircraft[-1]['r'], 'D-MMLW')
+            self.assertNotIn('t', aircraft[-1])
+        with urlopen(endpoint+'3FFD71') as response:
+            data = json.load(response)
+            self.assertEqual(data['reported_nickname'], aircraft[-1]['reported_nickname'])
+            self.assertEqual(data['registration'], 'D-MMLW')
         with urlopen(base+'data/aircraft.json') as response:
             self.assertEqual(response.read(), original.encode())
         server.intelligence_db = self.db
@@ -393,6 +436,8 @@ class StandingDataTests(unittest.TestCase):
             with urlopen(base+key) as response:
                 self.assertTrue(response.read())
         self.db.write_bytes(b'bad cache')
+        with urlopen(endpoint+'3ffd71') as response:
+            self.assertEqual(json.load(response)['registration'], 'D-MMLW')
         with urlopen(endpoint+'A00001') as response:
             self.assertEqual(json.load(response)['flight_id'], 'RCH')
         with urlopen(endpoint+'3472CA') as response:

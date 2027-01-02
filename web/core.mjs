@@ -32,6 +32,7 @@ export function resolveMlatColor(theme, configured, automatic=true){
 const markerProfiles = Object.freeze(Object.fromEntries([
   // Profile, nominal extent, vector shape, optional broader class
   ['light',18,'prop'], ['lightTwin',21,'twinProp','light'],
+  ['ultralight',17,'ultralight','light'],
   ['commander',21,'commander','light'],
   ['singleTurbine',21,'singleTurbine','light'], ['small',21,'generic'],
   ['smallBusiness',20,'smallBusiness','business'], ['business',22,'business'],
@@ -141,6 +142,22 @@ export function displayType(a,data={}){
   const supplied=String(a.t??'').trim().toUpperCase();
   return /^(?:|ZZZZ|UNKN|UNKNOWN|N\/A|-|\?)$/.test(supplied)?String(data.type??'').trim().toUpperCase():supplied;
 }
+// A registration is only a display hint. Never turn it into a type code,
+// infer an identity from a flight ID or override a more specific target.
+export function germanUltralight(a,data={}){
+  return /^D-?M[A-Z]{3}$/i.test(String(a.r||data.registration||'').trim())&&
+    !displayType(a,data)&&!a.disputed_label&&!data.identity_warning&&!data.conflict&&
+    !isGroundStation(a)&&/^(?:A[01]|B[04]|C0)?$/i.test(String(a.category||'').trim())&&
+    ![a.model,a.desc,data.model].some(v=>/^(?:[HAGST][1-8][JPT]|L[2-8][JPT]|L1J)$/i.test(String(v||'').trim()));
+}
+export function matchesAircraftSearch(a,query){
+  if(!query)return true;
+  const q=query.toLowerCase();
+  if(/^d-?m[a-z]{3}$/.test(q)&&q.replace('-','')===String(a.r||'').trim().toLowerCase().replace('-',''))return true;
+  return [a.flight,a.hex,a.t,a.r,a.squawk,a.disputed_label,a.desc,a.model,
+    a.reported_nickname,groundVehicle(a)?.name,aircraftFamily(a.t)?.name,
+    germanUltralight(a)?'Ultralight aircraft':''].some(x=>String(x||'').toLowerCase().includes(q));
+}
 export function h145Variant(type,labels){
   if(type&&!['EC45','H145','BK17','BK117'].includes(type))return '';
   for(const label of labels){
@@ -163,6 +180,7 @@ export function markerProfile(a={}){
       }
     }
   }
+  if(!type&&germanUltralight(a))return markerProfiles.ultralight;
   return typeMarkers.get(type)??markerProfiles[categoryKinds.get(category)??'unknown'];
 }
 

@@ -2,7 +2,7 @@
 
 A small, independent, modern web interface for **readsb** and **dump1090-fa** receivers. Run it beside your current feeder and web interface without changing either. It uses standard browser APIs, a lightweight Canvas/Web Mercator aircraft renderer, optional locally installed MapLibre GL JS vector basemaps, and a read-only decoder HTTP server with optional local SQLite receiver analytics. No framework, npm build, external database server, runtime JavaScript CDN, or paid software subscription is required.
 
-**Early release – v0.17.1.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
+**Early release – v0.17.2.** The interface is independent and is not affiliated with tar1090, readsb, FlightAware, or any map provider. It is for local receiver monitoring, not aviation navigation.
 
 [MIT software license](LICENSE) · [Data sources and third-party notices](THIRD_PARTY_NOTICES.md) · [Changes](CHANGELOG.md)
 
@@ -543,6 +543,12 @@ Two additional community-reported airframes are available immediately even witho
 
 These are exact-address references, not assignments to SAS827 or NSZ5422. Aircraft can change between flights; the normal callsign route lookup still applies.
 
+### Ultralight aircraft
+
+SkyScope recognizes **ULAC** (ultralight aircraft), **UHEL** (ultralight helicopter) and **GYRO** (ultralight autogyro). When a type is missing, a compatible German **D-M** registration with three further letters gives a visual UL hint on the map and in replay. A callsign alone never supplies a registration. The hint leaves the ICAO type field empty in statistics and exports.
+
+The local supplement includes the community report **3FFD71 · D-MMLW · “Meine Liebe Wa Wa!”**. Search the live table by address, registration or nickname when the target is present. The nickname is displayed separately from the model. This address association has not been independently confirmed. Conflicting decoder, VRS or Mictronics identification takes precedence. The report supplies no manufacturer, model, engine or scheduled route.
+
 ### General aviation reference supplement
 
 The ICAO type reference table can contain a model family even when no individual airframe exists in the public VRS aircraft subset. ADS-B broadcasts a 24-bit address; registration and model generally come from separate reference data. Missing type/registration can therefore also affect the map silhouette and aircraft filter.
@@ -837,6 +843,7 @@ THIRD_PARTY_NOTICES.md  source credits and separate terms
 
 ## Roadmap
 
+- **Shipped in 0.17.2** · [German ultralights and ICAO special designators](#ultralight-aircraft).
 - **Shipped in 0.17.1** · Aircraft photo loading and MapLibre source maps.
 - **Shipped in 0.17.0** · [Airports, runways and measurements](#airports-runways-and-measurements).
 - **Shipped in 0.16.0** · [Rare aircraft, first sightings and optional photos](#rare-aircraft-and-first-sightings).

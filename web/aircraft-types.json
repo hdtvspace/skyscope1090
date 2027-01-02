@@ -1,4 +1,7 @@
 [
+  {"codes":"ULAC","name":"Ultralight aircraft","profile":"ultralight","role":"Ultralight"},
+  {"codes":"UHEL","name":"Ultralight helicopter","profile":"lightRotor","role":"Helicopter"},
+  {"codes":"GYRO","name":"Ultralight autogyro","profile":"lightRotor","role":"Autogyro"},
   {"codes":"C172","name":"Cessna 172 Skyhawk","profile":"light","role":"General aviation"},
   {"codes":"P06T","name":"Tecnam P2006T","profile":"lightTwin","role":"General aviation"},
   {"codes":"DA62","name":"Diamond DA62","profile":"lightTwin","role":"General aviation"},
